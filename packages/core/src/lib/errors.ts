@@ -1,27 +1,36 @@
 import type { FastifyError, FastifyInstance } from 'fastify';
 import { ZodError } from 'zod';
 
+/** Datos opcionales de un error que también viajan en la respuesta. */
+export interface ErrorDetails {
+  /** Cuándo se reinicia un límite de uso, en ISO 8601. */
+  resetAt?: string;
+}
+
 /** Error de aplicación con código estable, mensaje y estado HTTP. */
 export class AppError extends Error {
   readonly code: string;
   readonly status: number;
+  readonly resetAt?: string;
 
-  constructor(code: string, message: string, status: number) {
+  constructor(code: string, message: string, status: number, details: ErrorDetails = {}) {
     super(message);
     this.name = 'AppError';
     this.code = code;
     this.status = status;
+    this.resetAt = details.resetAt;
   }
 }
 
-export interface ErrorBody {
+export interface ErrorBody extends ErrorDetails {
   code: string;
   message: string;
 }
 
 /**
  * Registra el manejador uniforme de errores: toda respuesta de error tiene forma
- * `{ code, message }`. Los errores no previstos no filtran detalles internos.
+ * `{ code, message }`, más `resetAt` si el error lo trae. Los errores no previstos no filtran
+ * detalles internos.
  */
 export function registerErrorHandling(app: FastifyInstance): void {
   app.setNotFoundHandler((_request, reply) => {
@@ -32,6 +41,7 @@ export function registerErrorHandling(app: FastifyInstance): void {
   app.setErrorHandler((error: FastifyError | AppError | ZodError, request, reply) => {
     if (error instanceof AppError) {
       const body: ErrorBody = { code: error.code, message: error.message };
+      if (error.resetAt) body.resetAt = error.resetAt;
       return reply.code(error.status).send(body);
     }
     if (error instanceof ZodError) {

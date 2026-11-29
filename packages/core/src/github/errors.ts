@@ -70,6 +70,7 @@ export function translateGitHubError(error: unknown): AppError {
           ? `GitHub alcanzó el límite de uso. Se reinicia a las ${reset}.`
           : 'GitHub alcanzó el límite de uso. Reintente más tarde.',
         429,
+        reset ? { resetAt: reset } : {},
       );
     }
     case 'unavailable':

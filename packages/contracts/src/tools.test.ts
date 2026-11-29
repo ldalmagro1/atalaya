@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SettingsValidationResult, ToolManifest } from './tools.js';
+import { defaultRepoConfig } from './repoConfig.js';
+import { RepoDetail, RepoDetailView, SettingsValidationResult, ToolManifest } from './tools.js';
 
 const manifest = {
   id: 'pr_reviewer',
@@ -32,5 +33,25 @@ describe('SettingsValidationResult', () => {
     ).toBe(true);
     expect(SettingsValidationResult.safeParse({ ok: true }).success).toBe(false);
     expect(SettingsValidationResult.safeParse({ ok: false }).success).toBe(false);
+  });
+});
+
+describe('RepoDetailView', () => {
+  const repo = {
+    id: 1,
+    owner: 'octo',
+    name: 'demo',
+    config: defaultRepoConfig(),
+    createdAt: '2026-01-01 00:00:00',
+    updatedAt: '2026-01-01 00:00:00',
+  };
+
+  it('admite el detalle sin toolsResolved, que RepoDetail exige', () => {
+    expect(RepoDetailView.safeParse(repo).success).toBe(true);
+    expect(RepoDetail.safeParse(repo).success).toBe(false);
+  });
+
+  it('valida toolsResolved cuando viene', () => {
+    expect(RepoDetailView.safeParse({ ...repo, toolsResolved: { x: 1 } }).success).toBe(false);
   });
 });

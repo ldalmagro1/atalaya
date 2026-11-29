@@ -61,6 +61,12 @@ describe('translateGitHubError', () => {
       httpError(403, { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(reset) }),
     );
     expect(translated.message).toContain(new Date(reset * 1000).toISOString());
+    expect(translated.resetAt).toBe(new Date(reset * 1000).toISOString());
+  });
+
+  it('sin datos de reinicio, o con otro error, no hay resetAt', () => {
+    expect(translateGitHubError(httpError(429)).resetAt).toBeUndefined();
+    expect(translateGitHubError(httpError(500)).resetAt).toBeUndefined();
   });
 
   it('el token nunca aparece en el mensaje traducido', () => {
