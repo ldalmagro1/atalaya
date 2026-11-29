@@ -1,9 +1,28 @@
 # Herramientas de la web
 
 Hay una sola app web para todas las herramientas de Atalaya. El código de cada herramienta vive
-en su propia carpeta: `web/src/tools/<toolId>/` (por ejemplo `web/src/tools/pr-reviewer/`).
+en su propia carpeta: `web/src/tools/<carpeta>/`, con el nombre de la carpeta de su servicio (por
+ejemplo `web/src/tools/pr-reviewer/`, cuyo `toolId` es `pr_reviewer`).
+
+## Sumar una herramienta
+
+1. Exportar su módulo (`WebToolModule`, en `types.ts`) desde `web/src/tools/<carpeta>/index.ts`.
+2. Agregarlo con una línea en `registry.ts`. El orden del registro es el de las pestañas.
+3. Sumar la carpeta a la lista `webTools` de `eslint.config.js`.
+
+No hace falta tocar `App.tsx` ni `Layout`:
+
+| Campo               | Efecto                                                                                                                |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `toolId`            | El id del registro del gateway. No se repite.                                                                         |
+| `routes`            | Se montan bajo `/tools/:toolId/`; lo que no coincida muestra la página 404.                                           |
+| `repoTabs`          | Pantallas en `/repos/:id` al elegir la herramienta; con más de una, pestañas (`?tab=`, así que su `id` no se repite). |
+| `navPath`           | Sin uso: la barra solo abre herramientas dentro de un repositorio.                                                    |
+| `SettingsComponent` | Formulario de sus settings (lo usa la configuración del repo, ATAL-19).                                               |
 
 ## Regla de aislamiento
+
+- Fuera de estas carpetas, solo `registry.ts` puede importar de ellas (lo hace cumplir ESLint).
 
 - Una herramienta **no importa** de la carpeta de otra (`tools/a/` no importa de `tools/b/`).
   ESLint lo hace cumplir con `no-restricted-imports`.

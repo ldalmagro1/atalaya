@@ -53,3 +53,15 @@ describe('contraste del texto y los enlaces sobre las tarjetas (background-100)'
     },
   );
 });
+
+describe('contraste del botón de GitHub', () => {
+  it.each([
+    ['claro', ':root'],
+    ['oscuro', '.dark'],
+  ] as const)('tema %s cumple al menos 4,5:1, también con hover', (_name, selector) => {
+    const text = token(selector, 'github-text');
+    for (const background of ['background-50', 'background-100', 'github-hover']) {
+      expect(contrast(token(selector, background), text), background).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});

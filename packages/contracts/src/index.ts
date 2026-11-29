@@ -9,7 +9,12 @@ export function serviceBanner(service: string): string {
 }
 
 /** Forma de los errores de API: `{ code, message }`. */
-export const apiErrorSchema = z.object({ code: z.string(), message: z.string() });
+export const apiErrorSchema = z.object({
+  code: z.string(),
+  message: z.string(),
+  /** Solo en límites de uso: cuándo se reinicia, en ISO 8601. */
+  resetAt: z.string().optional(),
+});
 export type ApiError = z.infer<typeof apiErrorSchema>;
 
 /** Respuesta de `GET /api/health` del gateway (salud agregada). */

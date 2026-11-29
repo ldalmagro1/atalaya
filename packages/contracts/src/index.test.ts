@@ -45,4 +45,9 @@ describe('schemas del gateway', () => {
     expect(apiErrorSchema.safeParse({ code: 'X', message: 'm' }).success).toBe(true);
     expect(apiErrorSchema.safeParse({ code: 'X' }).success).toBe(false);
   });
+
+  it('conserva resetAt en un error de límite de uso', () => {
+    const error = { code: 'GITHUB_RATE_LIMIT', message: 'm', resetAt: '2027-01-15T08:00:00.000Z' };
+    expect(apiErrorSchema.parse(error)).toEqual(error);
+  });
 });

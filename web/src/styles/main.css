@@ -59,6 +59,8 @@
     --accent-800: 19 93 59;
     --accent-900: 10 51 32;
     --accent-950: 5 25 16;
+    --github-hover: 239 242 245;
+    --github-text: 37 41 46;
   }
   .dark {
     --text-50: 14 17 16;
@@ -116,6 +118,8 @@
     --accent-800: 192 242 218;
     --accent-900: 225 249 238;
     --accent-950: 242 252 248;
+    --github-hover: 38 44 54;
+    --github-text: 240 246 252;
   }
   body {
     @apply bg-background-50 text-text-900 font-body font-normal text-base antialiased;

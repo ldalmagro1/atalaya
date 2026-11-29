@@ -49,3 +49,7 @@ export const RepoDetail = Repo.extend({
   toolsResolved: z.record(ToolId, ResolvedToolConfig),
 });
 export type RepoDetail = z.infer<typeof RepoDetail>;
+
+/** Detalle de un repo para clientes que funcionan aunque `toolsResolved` no venga. */
+export const RepoDetailView = RepoDetail.partial({ toolsResolved: true });
+export type RepoDetailView = z.infer<typeof RepoDetailView>;

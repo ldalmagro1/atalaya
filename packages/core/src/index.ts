@@ -1,6 +1,11 @@
 export const CORE_PACKAGE = '@atalaya/core';
 
-export { AppError, registerErrorHandling, type ErrorBody } from './lib/errors.js';
+export {
+  AppError,
+  registerErrorHandling,
+  type ErrorBody,
+  type ErrorDetails,
+} from './lib/errors.js';
 export { openDatabase, type Db, type OpenDatabaseOptions } from './db/open.js';
 export { runMigrations, type RunMigrationsOptions } from './db/migrate.js';
 export { runCoreMigrations } from './db/core-migrations.js';

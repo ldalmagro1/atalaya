@@ -8,7 +8,7 @@ export function buildApp(
 ): FastifyInstance {
   return createServiceApp({
     id: 'pr_reviewer',
-    name: 'Revisor de pull requests',
+    name: 'Revisor de PR',
     description: 'Lee pull requests de GitHub y ayuda a revisarlos con Claude.',
     version: '0.0.0',
     defaultSettings,

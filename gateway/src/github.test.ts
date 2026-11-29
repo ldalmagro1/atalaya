@@ -167,6 +167,9 @@ describe('GitHub', () => {
       expect(res.statusCode).toBe(status);
       expect(res.json()).toMatchObject({ code });
       expect(res.json().message.length).toBeGreaterThan(10);
+      expect(res.json().resetAt).toBe(
+        code === 'GITHUB_RATE_LIMIT' ? new Date(1_800_000_000 * 1000).toISOString() : undefined,
+      );
     });
   });
 
