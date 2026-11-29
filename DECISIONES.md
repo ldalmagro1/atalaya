@@ -186,3 +186,19 @@ Decisiones tomadas durante ATAL-5 que la historia no fijaba.
 - **`pull-requests: write` solo en Dependencias**, que lo necesita para comentar el motivo.
 - **Alertas de CodeQL del código existente: tres falsos positivos, descartados en GitHub.** `js/remote-property-injection` en `repo-tools.ts` (`toolId` validado y registrado), `js/unvalidated-dynamic-method-call` en `create-service-app.ts` (el manejador sale de un `Map`; si no existe, 404) y `js/reflected-xss` en `service.test.ts` (ruta de un test que responde JSON validado).
 - **El resultado de CodeQL en un PR no cubre todo el código.** El PR de la historia informó 0 alertas y el análisis de `main` tras la fusión encontró las tres. Las alertas existentes se revisan en la pestaña Security.
+
+## ATAL-34
+
+- **Barra superior (diseño de Lucas).** «Atalaya», un desplegable **Repositorios** (inicio y cada repo guardado) y la fila de herramientas con su estado. La historia solo pedía un enlace «Repositorios» a `/`. El desplegable es un botón con `aria-expanded` y una lista de enlaces; se cierra con Escape, al hacer click fuera, al salir con Tab y al navegar.
+- **Herramientas caídas (elegido por Lucas).** `GET /api/tools` las omite (ATAL-6), así que la barra suma los ids que solo vienen en `/api/health`, con el id como nombre y «sin respuesta». Si la salud falla, el estado es «desconocido».
+- **Campos de salud obligatorios (elegido por Lucas).** La historia pide que `githubConfigured` y `jiraConfigured` sean opcionales y que sin ellos no se muestre nada; se conservan obligatorios (ATAL-15 y ATAL-17). Esa parte del criterio no se cumple: una respuesta sin esos campos es inválida. `HealthBanner` avisa solo cuando vienen en `false`.
+- **`resetAt` en los errores (pedido por Lucas, amplía la historia).** `AppError` admite `resetAt`, la respuesta de error lo incluye solo si existe, `translateGitHubError` lo completa en `GITHUB_RATE_LIMIT` y `apiErrorSchema` lo declara opcional. La web no lee la fecha del texto del mensaje. Muestra la hora local y suma el día si no es hoy.
+- **`RepoDetailView` en `contracts`.** `RepoDetail` con `toolsResolved` opcional, para que la página del repo funcione sin el campo; el gateway sigue usando `RepoDetail`.
+- **Datos compartidos.** `Layout` pide salud, herramientas y repos una sola vez para la barra y las páginas, y los vuelve a pedir al cambiar de página. «Reintentar» recarga los tres.
+- **`HealthBanner` solo en el inicio.** Sin token de GitHub ahí hay dos avisos (el de salud y el de estado de GitHub), porque la historia pide ambos.
+- **Errores del alta.** Además de 400, 409 y 404, junto al campo se muestran el 503 sin token y los demás errores de GitHub (ATAL-16). Una entrada que no sea `owner/nombre` se rechaza sin llamar al gateway.
+- **Herramientas habilitadas.** La página del repo muestra solo las habilitadas y marca «sin respuesta» las que vienen con `unavailable`. Las pestañas de un módulo aparecen estén o no habilitadas (la historia deja eso a cada herramienta).
+- **Ids de pestaña únicos.** Van en `?tab=`, así que un test exige que no se repitan entre módulos, además del `toolId`. Un `?tab=` desconocido muestra la primera.
+- **Regla de ESLint.** Cubre todo `web/src` fuera de las carpetas de herramienta, no solo las cinco que nombra la historia; `types.ts` y `registry.ts` se pueden importar desde cualquier lado. Usa expresiones regulares, así que vale para carpetas nuevas sin mantener una lista.
+- **React Router.** El proyecto ya usa la serie 7 (actualización de Dependabot, PR #13); reemplaza lo anotado en ATAL-25.
+- **`package-lock.json`.** Se incluye la reescritura de las marcas `peer` que deja `npm install` (pedido por Lucas); no cambia ninguna versión.

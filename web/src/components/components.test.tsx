@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PlatformProvider } from '../hooks/usePlatform';
 import { ThemeProvider } from '../theme/ThemeProvider';
 import { HealthBanner } from './HealthBanner';
 import { Layout } from './Layout';
@@ -94,13 +95,22 @@ describe('Tabs', () => {
   });
 });
 
+const renderBanner = () =>
+  render(
+    <MemoryRouter>
+      <PlatformProvider>
+        <HealthBanner />
+      </PlatformProvider>
+    </MemoryRouter>,
+  );
+
 describe('HealthBanner', () => {
   it('informa que el gateway no responde en lugar de romperse', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))),
     );
-    render(<HealthBanner />);
+    renderBanner();
     expect((await screen.findByRole('alert')).textContent).toContain('El gateway no responde');
   });
 
@@ -111,8 +121,8 @@ describe('HealthBanner', () => {
         Promise.resolve(
           jsonResponse({
             ok: false,
-            githubConfigured: false,
-            jiraConfigured: false,
+            githubConfigured: true,
+            jiraConfigured: true,
             tools: [
               { id: 'pr_reviewer', ok: false, version: null },
               { id: 'otra', ok: true, version: '1.0.0' },
@@ -121,7 +131,7 @@ describe('HealthBanner', () => {
         ),
       ),
     );
-    render(<HealthBanner />);
+    renderBanner();
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('pr_reviewer');
     expect(alert.textContent).not.toContain('otra');
@@ -141,8 +151,8 @@ describe('HealthBanner', () => {
         ),
       ),
     );
-    render(<HealthBanner />);
-    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('responden'));
+    renderBanner();
+    await waitFor(() => expect(screen.getByText('Todas las herramientas responden.')).toBeTruthy());
   });
 });
 
@@ -151,6 +161,10 @@ describe('Layout', () => {
     vi.stubGlobal(
       'matchMedia',
       vi.fn(() => ({ matches: false })),
+    );
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))),
     );
     render(
       <ThemeProvider>

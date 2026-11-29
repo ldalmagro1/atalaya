@@ -4,7 +4,7 @@
 
 Atalaya se conecta a tu backlog y a tu repositorio, trae los datos tal cual están y agrega lo que Jira, Linear o GitHub no te dan: avisos sobre historias mal escritas, una probabilidad de cierre para el sprint, huecos de trazabilidad y revisiones de pull requests con contexto del proyecto. No es un gestor de tareas propio: lee y analiza lo que ya vive en tus herramientas.
 
-> **Estado: en desarrollo temprano (Sprint 0).** El esqueleto del monorepo compila, linta y testea, pero todavía no hay funcionalidad: gateway, web y `pr-reviewer` son placeholders. El repositorio contiene además la documentación del proyecto y las decisiones de arquitectura.
+> **Estado: en desarrollo temprano.** Funcionan la base de la plataforma (gateway, servidor MCP y la web para agregar repositorios y verificar el acceso a GitHub); el revisor de pull requests todavía no revisa. El repositorio contiene además la documentación del proyecto y las decisiones de arquitectura.
 
 ## Por qué existe
 
@@ -108,6 +108,19 @@ Se corren desde la raíz del repositorio, después de `npm install`.
 | `npm run format:check` | Verifica que el formato cumpla con Prettier (lo exige el CI)                          |
 | `npm run format`       | Aplica el formato de Prettier a los archivos del repositorio                          |
 
+## Web
+
+Con `npm run dev`, la web queda en `http://127.0.0.1:5173` y habla solo con el gateway.
+
+| Ruta               | Qué muestra                                                                           |
+| ------------------ | ------------------------------------------------------------------------------------- |
+| `/`                | Avisos de salud y de GitHub, los repositorios guardados y el alta de uno nuevo        |
+| `/repos/:id`       | El repositorio, la verificación de acceso a GitHub y las pestañas de las herramientas |
+| `/tools/:toolId/*` | Las páginas propias de cada herramienta                                               |
+| `/dev/componentes` | Muestra de componentes; solo en desarrollo, no existe en el build de producción       |
+
+La barra superior tiene el desplegable de repositorios y las herramientas con su estado. Cómo suma sus pantallas una herramienta está en [`web/src/tools/README.md`](web/src/tools/README.md).
+
 ## Servidor MCP (Claude Code)
 
 Atalaya expone sus herramientas a Claude mediante un único servidor MCP (ADR-002). Es un proceso liviano por stdio que lee el manifiesto del gateway (`GET /api/mcp/manifest`) y reenvía cada llamada (`POST /api/mcp/tools/:name`) con el encabezado `X-Atalaya-Client: mcp`. **El gateway tiene que estar corriendo** (`npm run dev`); si no, el servidor MCP responde con un error que lo explica.
@@ -141,7 +154,7 @@ atalaya/
 
 ## Configuración por repositorio
 
-El alta (`POST /api/repos` con `{ owner, name }`) verifica que el repositorio exista en GitHub, por lo que requiere `GITHUB_TOKEN`. Sin token responde 503 `GITHUB_NOT_CONFIGURED`; si el repositorio no existe o el token no tiene acceso, 404 `REPO_NOT_FOUND_OR_NO_ACCESS`. En esos casos no se guarda nada.
+El alta (`POST /api/repos` con `{ owner, name }`) verifica que el repositorio exista en GitHub, por lo que requiere `GITHUB_TOKEN`. Sin token responde 503 `GITHUB_NOT_CONFIGURED`; si el repositorio no existe o el token no tiene acceso, 404 `REPO_NOT_FOUND_OR_NO_ACCESS`. En esos casos no se guarda nada. Los errores tienen la forma `{ code, message }`; un 429 `GITHUB_RATE_LIMIT` suma `resetAt` (ISO 8601) cuando GitHub informa cuándo se reinicia el límite.
 
 Cada repositorio tiene una sección por herramienta (`enabled` y `settings`) que se escribe con `PUT /api/repos/:id/tools/:toolId`. El gateway pide la validación al servicio (`POST /internal/settings/validate`) y guarda los valores normalizados:
 

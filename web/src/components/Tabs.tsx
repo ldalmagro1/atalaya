@@ -7,9 +7,22 @@ export interface TabItem {
   content: ReactNode;
 }
 
-export function Tabs({ tabs, initialId }: { tabs: TabItem[]; initialId?: string }) {
+interface TabsProps {
+  tabs: TabItem[];
+  initialId?: string;
+  /** Con `activeId`, la pestaña activa la decide quien usa el componente (p. ej. la URL). */
+  activeId?: string;
+  onChange?: (id: string) => void;
+}
+
+export function Tabs({ tabs, initialId, activeId: controlledId, onChange }: TabsProps) {
   const base = useId();
-  const [activeId, setActiveId] = useState(initialId ?? tabs[0]?.id);
+  const [ownId, setOwnId] = useState(initialId ?? tabs[0]?.id);
+  const activeId = controlledId ?? ownId;
+  const select = (id: string) => {
+    setOwnId(id);
+    onChange?.(id);
+  };
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     let next = index;
@@ -21,7 +34,7 @@ export function Tabs({ tabs, initialId }: { tabs: TabItem[]; initialId?: string 
     event.preventDefault();
     const tab = tabs[next];
     if (!tab) return;
-    setActiveId(tab.id);
+    select(tab.id);
     document.getElementById(`${base}-tab-${tab.id}`)?.focus();
   };
 
@@ -39,7 +52,7 @@ export function Tabs({ tabs, initialId }: { tabs: TabItem[]; initialId?: string 
               aria-selected={selected}
               aria-controls={`${base}-panel-${tab.id}`}
               tabIndex={selected ? 0 : -1}
-              onClick={() => setActiveId(tab.id)}
+              onClick={() => select(tab.id)}
               onKeyDown={(event) => onKeyDown(event, index)}
               className={`-mb-px rounded-t-xl border-b-2 px-4 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 ${
                 selected
