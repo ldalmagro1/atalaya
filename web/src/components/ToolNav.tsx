@@ -1,91 +1,77 @@
-import { NavLink } from 'react-router-dom';
-import type { HealthResponse, ToolsResponse } from '@atalaya/contracts';
+import { Link, useSearchParams } from 'react-router-dom';
+import type { HealthResponse, RepoDetailView, ToolsResponse } from '@atalaya/contracts';
 import { usePlatform } from '../hooks/usePlatform';
-import { webTools } from '../tools/registry';
-
-type ToolStatus = 'up' | 'down' | 'unknown';
-
-const STATUS: Record<ToolStatus, string> = {
-  up: 'disponible',
-  down: 'sin respuesta',
-  unknown: 'estado desconocido',
-};
 
 interface ToolItem {
   id: string;
   name: string;
-  status: ToolStatus;
+  /** Por qué no se puede abrir; `null` si se puede. */
+  blocked: 'sin respuesta' | 'no habilitada' | null;
 }
 
 /**
- * Las herramientas del gateway con su estado. `GET /api/tools` omite las que no responden, así que
- * esas se suman desde la salud, con el id como nombre.
+ * Las herramientas del gateway para el repo elegido. `GET /api/tools` omite las que no responden,
+ * así que esas se suman desde la salud, con el id como nombre. Solo se abren las habilitadas.
  */
-function listTools(tools: ToolsResponse | null, health: HealthResponse | null): ToolItem[] {
+function listTools(
+  repo: RepoDetailView,
+  tools: ToolsResponse | null,
+  health: HealthResponse | null,
+): ToolItem[] {
   const names = new Map((tools?.tools ?? []).map((tool) => [tool.id, tool.name]));
   const states = new Map((health?.tools ?? []).map((tool) => [tool.id, tool.ok]));
   const ids = new Set([...names.keys(), ...states.keys()]);
   return [...ids].map((id) => {
-    const ok = states.get(id);
-    const status = ok === undefined ? 'unknown' : ok ? 'up' : 'down';
-    return { id, name: names.get(id) ?? id, status };
+    const config = repo.toolsResolved?.[id];
+    const down = states.get(id) === false || config?.unavailable === true;
+    const blocked = down ? 'sin respuesta' : config?.enabled ? null : 'no habilitada';
+    return { id, name: names.get(id) ?? id, blocked };
   });
 }
 
-function toolPath(id: string): string | null {
-  const navPath = webTools.find((tool) => tool.toolId === id)?.navPath;
-  return navPath === undefined ? null : `/tools/${id}/${navPath.replace(/^\/+/, '')}`;
-}
+const itemClass = 'inline-flex items-center rounded-xl px-3 py-2 text-base';
 
+/** Selector de herramienta de la barra: solo existe con un repositorio elegido. */
 export function ToolNav() {
-  const { tools, health } = usePlatform();
-  // Con un error, la salud anterior ya no vale: el estado pasa a desconocido.
-  const items = listTools(tools.data, health.error ? null : health.data);
-  const loading = tools.loading || health.loading;
+  const { selected, tools, health } = usePlatform();
+  const [searchParams] = useSearchParams();
+  if (!selected.repo) return null;
+
+  const { repo } = selected;
+  // Con un error, la salud anterior ya no vale.
+  const items = listTools(repo, tools.data, health.error ? null : health.data);
+  const current = searchParams.get('tool');
 
   return (
-    <nav aria-label="Herramientas" className="flex flex-wrap items-center gap-x-1 gap-y-1">
-      <span className="px-4 py-2 text-base text-text-800">Herramientas</span>
-      {items.length === 0 ? (
-        <span className="text-base text-text-600">{loading ? 'Cargando…' : 'No disponibles'}</span>
-      ) : (
-        <ul className="flex flex-wrap items-center gap-2">
-          {items.map((item) => {
-            const path = toolPath(item.id);
-            const label = STATUS[item.status];
-            const content = (
-              <>
-                {item.name}
-                <span className={item.status === 'up' ? 'sr-only' : 'text-sm text-text-600'}>
-                  ({label})
-                </span>
-              </>
-            );
-            return (
-              <li key={item.id} title={`${item.name}: ${label}`}>
-                {path ? (
-                  <NavLink
-                    to={path}
-                    className={({ isActive }) =>
-                      `inline-flex items-center gap-2 rounded-xl px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 ${
-                        isActive
-                          ? 'bg-background-200 font-bold text-text-900'
-                          : 'text-accent-600 hover:bg-background-200'
-                      }`
-                    }
-                  >
-                    {content}
-                  </NavLink>
-                ) : (
-                  <span className="inline-flex items-center gap-2 px-3 py-2 text-text-800">
-                    {content}
-                  </span>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
+    <nav aria-label="Herramientas">
+      <ul className="flex flex-wrap items-center gap-1">
+        {items.map(({ id, name, blocked }) => (
+          <li key={id}>
+            {blocked ? (
+              <span
+                aria-disabled="true"
+                title={`${name}: ${blocked}${blocked === 'no habilitada' ? ' en este repositorio' : ''}`}
+                className={`${itemClass} cursor-not-allowed text-text-600 opacity-50`}
+              >
+                {name}
+                <span className="sr-only"> ({blocked})</span>
+              </span>
+            ) : (
+              <Link
+                to={`/repos/${repo.id}?tool=${id}`}
+                aria-current={current === id ? 'page' : undefined}
+                className={`${itemClass} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 ${
+                  current === id
+                    ? 'bg-background-200 font-bold text-text-900'
+                    : 'text-text-800 hover:bg-background-200'
+                }`}
+              >
+                {name}
+              </Link>
+            )}
+          </li>
+        ))}
+      </ul>
     </nav>
   );
 }

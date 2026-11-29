@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { RepoCheckResult } from '@atalaya/contracts';
 import { api } from '../api/client';
 import { describeApiError } from '../api/errorMessages';
@@ -20,13 +21,16 @@ const PERMISSIONS = [
   { key: 'canReadContents', label: 'Leer el contenido' },
 ] as const;
 
-/** Botón que verifica el acceso del token a un repo y muestra cada permiso. */
+/** Verifica el acceso del token a un repo y muestra cada permiso encima de los botones. */
 export function GitHubAccessCheck({
   repoId,
   onChecked,
   autoRun = false,
+  actions,
 }: {
   repoId: number;
+  /** Otros botones que comparten la fila con el de verificar. */
+  actions?: ReactNode;
   /** Verifica al mostrarse, sin esperar el click (tras el alta de un repo). */
   autoRun?: boolean;
   /** El gateway guarda la rama por defecto al verificar: permite volver a leer el repo. */
@@ -55,14 +59,6 @@ export function GitHubAccessCheck({
 
   return (
     <div className="space-y-3 font-github">
-      <div className="flex flex-wrap items-center gap-3">
-        <Button variant="github" onClick={check} disabled={state.status === 'checking'}>
-          <GitHubIcon />
-          Verificar acceso a GitHub
-        </Button>
-        {state.status === 'checking' && <Spinner label="Verificando…" />}
-      </div>
-
       {state.status === 'failed' && (
         <ErrorBox title="No se pudo verificar el acceso">{state.message}</ErrorBox>
       )}
@@ -89,6 +85,14 @@ export function GitHubAccessCheck({
           </ul>
         </div>
       )}
+      <div className="flex flex-wrap items-center gap-3">
+        {actions}
+        <Button variant="github" onClick={check} disabled={state.status === 'checking'}>
+          <GitHubIcon />
+          Verificar acceso a GitHub
+        </Button>
+        {state.status === 'checking' && <Spinner label="Verificando…" />}
+      </div>
     </div>
   );
 }

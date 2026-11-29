@@ -5,10 +5,12 @@ import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { ErrorBox } from '../components/ErrorBox';
 import { GitHubName } from '../components/GitHub';
-import { GitHubStatusNotice } from '../components/GitHubStatusNotice';
+import { GitHubConnection, GitHubStatusNotice } from '../components/GitHubStatusNotice';
 import { HealthBanner } from '../components/HealthBanner';
 import { Spinner } from '../components/Spinner';
 import { buttonClass } from '../components/buttonClass';
+import { api } from '../api/client';
+import { useAsync } from '../hooks/useAsync';
 import { usePlatform } from '../hooks/usePlatform';
 
 /** Fecha de alta: el gateway la guarda en UTC como `AAAA-MM-DD HH:MM:SS`. */
@@ -75,10 +77,12 @@ function RepoList() {
 }
 
 export function HomePage() {
+  const github = useAsync((signal) => api.githubStatus(signal));
+
   return (
     <>
       <HealthBanner problemsOnly />
-      <GitHubStatusNotice />
+      <GitHubStatusNotice status={github} />
 
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -89,6 +93,8 @@ export function HomePage() {
         </div>
         <RepoList />
       </section>
+
+      <GitHubConnection status={github} />
     </>
   );
 }

@@ -61,7 +61,9 @@ describe('Inicio: avisos', () => {
   it('muestra el usuario de GitHub si el token es válido', async () => {
     fakeGateway();
     renderApp();
-    expect(await screen.findByText('persona-ejemplo')).toBeTruthy();
+    const login = await screen.findByText('persona-ejemplo');
+    // Dato informativo: fijo en la esquina inferior derecha.
+    expect(login.closest('p')?.className).toContain('fixed bottom-2 right-3');
   });
 
   it.each([

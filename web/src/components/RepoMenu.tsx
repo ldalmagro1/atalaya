@@ -10,7 +10,7 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
 
 /** Desplegable de la barra con los repositorios guardados. */
 export function RepoMenu() {
-  const { repos } = usePlatform();
+  const { repos, selected } = usePlatform();
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -43,6 +43,8 @@ export function RepoMenu() {
   }, [open]);
 
   const list = repos.data?.repos ?? [];
+  // Con un repo elegido, el botón muestra su nombre.
+  const current = list.find((repo) => repo.id === selected.id) ?? selected.repo;
 
   return (
     <div ref={containerRef} className="relative">
@@ -53,7 +55,14 @@ export function RepoMenu() {
           aria-controls={panelId}
           onClick={() => setOpen((current) => !current)}
         >
-          Repositorios <span aria-hidden="true">▾</span>
+          {current ? (
+            <span className="font-bold" title={`${current.owner}/${current.name}`}>
+              {current.name}
+            </span>
+          ) : (
+            'Repositorios'
+          )}{' '}
+          <span aria-hidden="true">▾</span>
         </Button>
       </div>
       <nav

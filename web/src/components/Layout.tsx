@@ -47,7 +47,7 @@ export function Layout() {
             </div>
           </div>
         </header>
-        <main className="mx-auto max-w-5xl space-y-6 px-4 py-6">
+        <main className="mx-auto max-w-5xl space-y-6 px-4 pb-12 pt-6">
           <Outlet />
         </main>
       </div>

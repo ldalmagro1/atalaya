@@ -12,13 +12,13 @@ ejemplo `web/src/tools/pr-reviewer/`, cuyo `toolId` es `pr_reviewer`).
 
 No hace falta tocar `App.tsx` ni `Layout`:
 
-| Campo               | Efecto                                                                           |
-| ------------------- | -------------------------------------------------------------------------------- |
-| `toolId`            | El id del registro del gateway. No se repite.                                    |
-| `routes`            | Se montan bajo `/tools/:toolId/`; lo que no coincida muestra la página 404.      |
-| `repoTabs`          | Pestañas de `/repos/:id`; la activa va en `?tab=`, así que su `id` no se repite. |
-| `navPath`           | Convierte a la herramienta en enlace en la barra (`''` es la raíz de sus rutas). |
-| `SettingsComponent` | Formulario de sus settings (lo usa la configuración del repo, ATAL-19).          |
+| Campo               | Efecto                                                                                                                |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `toolId`            | El id del registro del gateway. No se repite.                                                                         |
+| `routes`            | Se montan bajo `/tools/:toolId/`; lo que no coincida muestra la página 404.                                           |
+| `repoTabs`          | Pantallas en `/repos/:id` al elegir la herramienta; con más de una, pestañas (`?tab=`, así que su `id` no se repite). |
+| `navPath`           | Sin uso: la barra solo abre herramientas dentro de un repositorio.                                                    |
+| `SettingsComponent` | Formulario de sus settings (lo usa la configuración del repo, ATAL-19).                                               |
 
 ## Regla de aislamiento
 

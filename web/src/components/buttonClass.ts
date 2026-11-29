@@ -8,12 +8,14 @@ const variants: Record<ButtonVariant, string> = {
   secondary: 'bg-background-200 hover:bg-background-300 text-text-900',
   danger: 'bg-red-600 hover:bg-red-700 text-white font-bold dark:bg-red-700 dark:hover:bg-red-600',
   ghost: 'hover:bg-background-200 text-text-800',
-  // El botón secundario de GitHub, para las acciones que se refieren a GitHub.
-  github:
-    'border border-github-border bg-github-button hover:bg-github-hover text-github-text font-github font-bold',
+  // Para las acciones que se refieren a GitHub: solo borde, para que no compitan con el contenido.
+  github: 'border border-github-border hover:bg-github-hover text-github-text font-github',
 };
+
+const DEFAULT_SIZE = 'px-4 py-2 text-base';
+const sizes: Partial<Record<ButtonVariant, string>> = { github: 'px-3 py-1 text-sm' };
 
 /** Clases de un botón; sirve también para los enlaces que se ven como uno. */
 export function buttonClass(variant: ButtonVariant = 'primary', className = ''): string {
-  return `inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 disabled:cursor-not-allowed disabled:opacity-50 ${variants[variant]} ${className}`;
+  return `inline-flex items-center justify-center gap-2 rounded-xl ${sizes[variant] ?? DEFAULT_SIZE} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 disabled:cursor-not-allowed disabled:opacity-50 ${variants[variant]} ${className}`;
 }

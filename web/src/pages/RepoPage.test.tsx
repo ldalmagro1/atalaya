@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiError, fakeGateway, fakeRepo, jsonResponse, renderApp } from '../test-gateway';
@@ -31,45 +31,32 @@ const testModule: WebToolModule = {
 const location = () => screen.getByTestId('location').textContent;
 
 describe('página de repositorio', () => {
-  it('muestra el encabezado y explica que no hay pestañas', async () => {
-    fakeGateway(detail());
+  it('muestra el título, sin rama ni herramientas habilitadas todavía', async () => {
+    fakeGateway(detail({ toolsResolved: {} }));
     renderApp('/repos/1');
     expect(await screen.findByRole('heading', { name: 'octo-ejemplo/demo' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Ver en GitHub' }).getAttribute('href')).toBe(
-      'https://github.com/octo-ejemplo/demo',
-    );
     expect(screen.queryByText(/Rama por defecto/)).toBeNull();
-    expect(screen.getByText(/Todavía no hay pestañas/)).toBeTruthy();
+    expect(screen.getByText(/No hay herramientas habilitadas/)).toBeTruthy();
+    expect(screen.queryByRole('tab')).toBeNull();
   });
 
   it('funciona sin toolsResolved', async () => {
     fakeGateway(detail());
     renderApp('/repos/1');
     await screen.findByRole('heading', { name: 'octo-ejemplo/demo' });
-    expect(screen.queryByText(/Herramientas habilitadas|herramientas habilitadas/)).toBeNull();
+    expect(screen.queryByText(/herramientas habilitadas/)).toBeNull();
   });
 
-  it('con toolsResolved muestra solo las herramientas habilitadas', async () => {
-    fakeGateway(
-      detail({
-        toolsResolved: {
-          pr_reviewer: { enabled: true, settings: {} },
-          apagada: { enabled: false, settings: {} },
-          caida: { enabled: true, settings: {}, unavailable: true },
-        },
-      }),
-    );
-    renderApp('/repos/1');
-    const list = await screen.findByRole('list', { name: 'Herramientas habilitadas' });
-    expect(await within(list).findByText('Revisor de PR')).toBeTruthy();
-    expect(within(list).getByText('caida (sin respuesta)')).toBeTruthy();
-    expect(within(list).queryByText('apagada')).toBeNull();
-  });
-
-  it('informa si no hay ninguna habilitada', async () => {
+  it('deja los dos botones de GitHub juntos, al final y fuera de una tarjeta', async () => {
     fakeGateway(detail({ toolsResolved: {} }));
     renderApp('/repos/1');
-    expect(await screen.findByText(/No hay herramientas habilitadas/)).toBeTruthy();
+    const link = await screen.findByRole('link', { name: 'Ver en GitHub' });
+    const button = screen.getByRole('button', { name: 'Verificar acceso a GitHub' });
+    expect(link.getAttribute('href')).toBe('https://github.com/octo-ejemplo/demo');
+    expect(link.parentElement).toBe(button.parentElement);
+    expect(link.closest('.shadow-sm')).toBeNull();
+    const main = screen.getByRole('main');
+    expect(main.textContent?.endsWith('Verificar acceso a GitHub')).toBe(true);
   });
 
   it('al verificar el acceso vuelve a leer el repo y muestra la rama por defecto', async () => {
@@ -133,7 +120,7 @@ describe('página de repositorio', () => {
     });
     renderApp('/repos/1');
     await screen.findByRole('heading', { name: 'octo-ejemplo/demo' });
-    await userEvent.click(screen.getByRole('button', { name: /Repositorios/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^demo/ }));
     await userEvent.click(await screen.findByRole('link', { name: 'octo-ejemplo/otro' }));
     expect(await screen.findByRole('heading', { name: 'octo-ejemplo/otro' })).toBeTruthy();
     expect(location()).toBe('/repos/2');
@@ -141,36 +128,56 @@ describe('página de repositorio', () => {
 });
 
 describe('módulos registrados', () => {
-  it('suma sus pestañas y guarda la activa en ?tab=', async () => {
+  const resolved = { herramienta_prueba: { enabled: true, settings: {} } };
+  const gateway = () =>
+    fakeGateway({
+      ...detail({ toolsResolved: resolved }),
+      'GET /api/tools': () =>
+        jsonResponse({
+          tools: [
+            {
+              id: 'herramienta_prueba',
+              name: 'Herramienta de prueba',
+              description: 'd',
+              version: '0.0.0',
+              defaultSettings: {},
+            },
+          ],
+        }),
+    });
+  const open = '/repos/1?tool=herramienta_prueba';
+
+  it('abre sus pestañas desde la barra y guarda la activa en ?tab=', async () => {
     webTools.push(testModule);
-    fakeGateway(detail());
+    gateway();
     renderApp('/repos/1');
-    expect(await screen.findByText('pestaña primera de demo')).toBeTruthy();
+    await userEvent.click(await screen.findByRole('link', { name: 'Herramienta de prueba' }));
+    expect(screen.getByText('pestaña primera de demo')).toBeTruthy();
     await userEvent.click(screen.getByRole('tab', { name: 'Segunda' }));
     expect(screen.getByText('pestaña segunda')).toBeTruthy();
-    expect(location()).toBe('/repos/1?tab=segunda');
+    expect(location()).toBe(`${open}&tab=segunda`);
   });
 
-  it('respeta ?tab= al cargar y el orden del registro', async () => {
-    webTools.push(testModule, {
-      toolId: 'otra',
-      repoTabs: [{ id: 'tercera', label: 'Tercera', component: () => <p>pestaña tercera</p> }],
-    });
-    fakeGateway(detail());
-    renderApp('/repos/1?tab=tercera');
-    expect(await screen.findByText('pestaña tercera')).toBeTruthy();
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
-      'Primera',
-      'Segunda',
-      'Tercera',
-    ]);
+  it('respeta ?tab= al cargar', async () => {
+    webTools.push(testModule);
+    gateway();
+    renderApp(`${open}&tab=segunda`);
+    expect(await screen.findByText('pestaña segunda')).toBeTruthy();
   });
 
   it('con un ?tab= desconocido muestra la primera', async () => {
     webTools.push(testModule);
-    fakeGateway(detail());
-    renderApp('/repos/1?tab=nada');
+    gateway();
+    renderApp(`${open}&tab=nada`);
     expect(await screen.findByText('pestaña primera de demo')).toBeTruthy();
+  });
+
+  it('con una sola pantalla no muestra pestañas', async () => {
+    webTools.push({ ...testModule, repoTabs: testModule.repoTabs?.slice(0, 1) });
+    gateway();
+    renderApp(open);
+    expect(await screen.findByText('pestaña primera de demo')).toBeTruthy();
+    expect(screen.queryByRole('tab')).toBeNull();
   });
 
   it('monta sus rutas bajo /tools/:toolId/', async () => {

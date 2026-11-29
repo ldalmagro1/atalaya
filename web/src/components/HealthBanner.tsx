@@ -8,12 +8,13 @@ import { Spinner } from './Spinner';
  * configuración falta. Con `problemsOnly` calla mientras no haya nada que corregir.
  */
 export function HealthBanner({ problemsOnly = false }: { problemsOnly?: boolean }) {
-  const { health, tools, repos } = usePlatform();
+  const { health, tools, repos, selected } = usePlatform();
   const { data, error, loading } = health;
   const retry = () => {
     health.reload();
     tools.reload();
     repos.reload();
+    selected.reload();
   };
   const retryButton = (
     <Button variant="secondary" onClick={retry}>
