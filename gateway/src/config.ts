@@ -21,6 +21,8 @@ const schema = z.object({
     .min(32, 'debe tener al menos 32 caracteres'),
   DB_PATH: z.string().min(1).default('./data/atalaya.db'),
   PR_REVIEWER_PORT: port.default(3101),
+  /** `1` en producción (lo pone `npm start`): el gateway sirve `web/dist`. */
+  SERVE_WEB: optional(z.enum(['0', '1'], { error: 'debe ser 0 o 1' })),
   /** Opcional: sin token, el gateway arranca y las rutas de GitHub lo informan. */
   GITHUB_TOKEN: z.string().optional(),
   /** Opcionales: sin las tres, el gateway arranca y `jira/check` informa que falta configurar. */
@@ -49,6 +51,8 @@ export interface GatewayConfig {
   readonly internalToken: string;
   /** Ruta absoluta; una ruta relativa en `.env` se resuelve desde la raíz del repo. */
   readonly dbPath: string;
+  /** Carpeta de la web compilada si el gateway debe servirla; si no, `null`. */
+  readonly webDir: string | null;
   /** Puerto de cada herramienta registrada, por id. */
   readonly toolPorts: Readonly<Record<string, number>>;
   /** Token de GitHub (fine-grained PAT) o `null` si no está configurado. Nunca se registra. */
@@ -75,6 +79,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
     INTERNAL_TOKEN,
     DB_PATH,
     PR_REVIEWER_PORT,
+    SERVE_WEB,
     GITHUB_TOKEN,
     JIRA_BASE_URL,
     JIRA_EMAIL,
@@ -92,6 +97,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
     port: GATEWAY_PORT,
     internalToken: INTERNAL_TOKEN,
     dbPath: resolve(REPO_ROOT, DB_PATH),
+    webDir: SERVE_WEB === '1' ? resolve(REPO_ROOT, 'web', 'dist') : null,
     toolPorts: Object.freeze({ pr_reviewer: PR_REVIEWER_PORT }),
     githubToken: GITHUB_TOKEN?.trim() ? GITHUB_TOKEN.trim() : null,
     jira,

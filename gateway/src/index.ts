@@ -29,6 +29,7 @@ const app = await buildApp({
   tools: registeredTools(config),
   githubToken: config.githubToken,
   jira: config.jira,
+  webDir: config.webDir,
 });
 app.addHook('onClose', async () => {
   db.close();

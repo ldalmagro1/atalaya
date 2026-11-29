@@ -1,0 +1,225 @@
+# Instalación permanente de Atalaya
+
+Cómo dejar Atalaya funcionando en una computadora sin `npm run dev`: arranca al encender, se relanza si se cae y se actualiza sola desde `main`. Corresponde a los escalones A y B de [ADR-004](adr/ADR-004-hosting-y-acceso.md). Todo escucha solo en `127.0.0.1`; publicarla fuera del equipo (Cloudflare Tunnel y Access) es otra historia.
+
+Probado en Windows 11. La sección de Linux no está probada.
+
+## Cómo queda
+
+- Un **clon aparte** en `main`, distinto de la carpeta donde se desarrolla, con su propio `.env` y su propia base.
+- La tarea **Servicio** corre al encender el equipo, sin iniciar sesión, y se vuelve a lanzar cada minuto si se cayó. Mantiene vivos el gateway (que sirve la web en `http://127.0.0.1:3001`) y las herramientas.
+- La tarea **Actualización** revisa `main` todos los días a las 4:00.
+
+> **Riesgo de la actualización automática:** todo lo que llegue a `main` se ejecuta en este equipo, con acceso a los tokens del `.env`, incluidas las dependencias que se fusionen desde Dependabot. Mantén la protección de `main` (PR obligatorio y chequeos en verde) y el doble factor en la cuenta de GitHub. Para actualizar solo a mano, deshabilita la tarea Actualización en el Programador de tareas.
+
+## 1. Requisitos
+
+- Node.js 24 o superior, instalado para el usuario que correrá Atalaya.
+- Git en el `PATH`.
+
+Comprobación: `node -v` muestra `v24` o más y `git --version` responde.
+
+## 2. Clonar
+
+En una carpeta propia, que no se use para desarrollar:
+
+```powershell
+git clone <url-del-repositorio> atalaya-prod
+cd atalaya-prod
+```
+
+Comprobación: `git status` dice que estás en `main` y sin cambios.
+
+## 3. Crear el `.env`
+
+```powershell
+Copy-Item .env.example .env
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+notepad .env
+```
+
+- `INTERNAL_TOKEN`: pega el valor que imprimió el segundo comando.
+- `GITHUB_TOKEN`: un fine-grained PAT con los permisos que indica `.env.example`.
+- `JIRA_BASE_URL`, `JIRA_EMAIL` y `JIRA_API_TOKEN`: las tres, o deja vacías las dos últimas.
+- Cuando exista `WEB_BASE_URL` (ATAL-8), apunta al origen del gateway: `http://127.0.0.1:3001`.
+
+El `.env` no se sube a Git. No lo copies a un chat, un correo ni una carpeta sincronizada sin cifrar.
+
+Comprobación: `git status` sigue sin cambios.
+
+## 4. Primera instalación
+
+```powershell
+npm run actualizar
+```
+
+Instala las dependencias, compila y anota la versión instalada. Comprobación: la última línea es `Resultado: actualizada.` (el aviso de que el servicio no está corriendo es esperable).
+
+## 5. Instalar las tareas
+
+En una consola de PowerShell **como administrador**, dentro del clon:
+
+```powershell
+npm run servicio:instalar
+```
+
+Las tareas corren con tu usuario sin guardar la contraseña (inicio de sesión S4U). Quedan en el Programador de tareas, carpeta `Atalaya`.
+
+Comprobaciones:
+
+1. `npm run servicio:estado` informa `Salud: bien`.
+2. `http://127.0.0.1:3001` abre la web, y recargar en `http://127.0.0.1:3001/configuracion` sigue funcionando.
+3. `npm run servicio:tareas` muestra las dos tareas y la próxima actualización a las 4:00.
+
+## 6. Energía del equipo
+
+Para que Atalaya esté disponible y la actualización corra a su hora, desactiva la suspensión con el equipo enchufado (consola como administrador):
+
+```powershell
+powercfg /change standby-timeout-ac 0
+powercfg /change hibernate-timeout-ac 0
+```
+
+En una portátil, para que tampoco se suspenda al cerrar la tapa:
+
+```powershell
+powercfg /setacvalueindex SCHEME_CURRENT SUB_BUTTONS LIDACTION 0
+powercfg /setactive SCHEME_CURRENT
+```
+
+Comprobación: `powercfg /query SCHEME_CURRENT SUB_SLEEP STANDBYIDLE` muestra `0x00000000` en corriente alterna.
+
+Si el equipo estaba apagado o suspendido a las 4:00, la actualización corre apenas esté disponible; la tarea no lo despierta.
+
+**Inicio rápido de Windows.** Con el inicio rápido activo, apagar y encender puede no disparar el arranque; el disparador de cada minuto lo cubre. Para un arranque completo siempre, desactívalo en Panel de control → Opciones de energía → Elegir la acción de los botones.
+
+### Encendido tras un corte de luz
+
+- **Equipo de escritorio:** en el BIOS o UEFI, busca _Restore on AC Power Loss_ (o _AC Back_) y elige _Power On_. Comprobación: desenchufa el equipo apagado, enchúfalo y debe encender solo.
+- **Portátil:** casi ninguna tiene esa opción. La batería cubre los cortes breves; tras uno largo hay que encenderla a mano.
+
+Después de encender no hace falta iniciar sesión.
+
+## 7. Claude Code (MCP)
+
+Registra el servidor MCP apuntando a este clon (ver el README, _Servidor MCP_):
+
+```powershell
+claude mcp add --scope user --transport stdio atalaya -- node <ruta-del-clon>\gateway\dist\gateway\src\mcp\server.js
+```
+
+Si ya estaba registrado con otra carpeta, quítalo antes con `claude mcp remove --scope user atalaya`. Comprobación: `/mcp` en Claude Code muestra `atalaya` conectado.
+
+## Uso diario
+
+Los comandos se corren en el clon instalado.
+
+| Comando                        | Qué hace                                                      |
+| ------------------------------ | ------------------------------------------------------------- |
+| `npm run servicio:estado`      | Procesos, reinicios y salud                                   |
+| `npm run servicio:detener`     | Detiene los servicios hasta `iniciar`, también tras reiniciar |
+| `npm run servicio:iniciar`     | Los vuelve a arrancar                                         |
+| `npm run actualizar`           | Actualiza, compila y reinicia ahora; sin cambios no reinicia  |
+| `npm run servicio:tareas`      | Estado de las tareas programadas                              |
+| `npm run servicio:desinstalar` | Quita las tareas (como administrador); no borra datos         |
+| `npm run prod`                 | Sin tareas instaladas: compila y arranca en la consola        |
+
+**Desarrollar en la misma computadora.** La instalación y `npm run dev` usan los mismos puertos: corre `npm run servicio:detener` en el clon instalado antes de desarrollar y `npm run servicio:iniciar` al terminar.
+
+## Actualizaciones
+
+Cada corrida, programada o manual:
+
+1. No toca nada si el clon tiene cambios locales, está en otra rama o tiene commits que no están en `origin/main`.
+2. Si `main` es la versión instalada, no reinicia. Compara con lo instalado, así que un `git pull` hecho a mano también se aplica con `npm run actualizar`.
+3. Detiene el servicio, respalda la base, avanza `main`, instala, compila, arranca y espera hasta tres minutos a que todo responda.
+4. Si algo falla, vuelve a la versión anterior y, si la nueva llegó a arrancar, restaura la base. La corrida programada no reintenta ese commit; `npm run actualizar` sí.
+
+Si se corta a medias (por ejemplo, por un corte de luz), el servicio la deshace al arrancar, antes de levantar la versión nueva.
+
+El resultado queda en `data/logs/actualizacion.log`. Comprobación: la última línea `Resultado:` dice `actualizada` o `sin-cambios`.
+
+**Si dice `No se pudo volver atrás`:** revisa en el log qué comando falló (suele ser la red), corrígelo y corre `npm run actualizar`, que primero completa la vuelta atrás.
+
+## Logs y respaldos
+
+Todo queda en `data/`, que Git ignora.
+
+| Archivo                            | Contenido                           |
+| ---------------------------------- | ----------------------------------- |
+| `data/logs/servicio.log`           | Arranques, caídas y pausas          |
+| `data/logs/gateway.log`            | Salida del gateway                  |
+| `data/logs/pr-reviewer.log`        | Salida del revisor                  |
+| `data/logs/actualizacion.log`      | Cada actualización y su resultado   |
+| `data/respaldos/<fecha>-<commit>/` | La base antes de cada actualización |
+
+Cada log rota al llegar a 5 MB y se conservan 5 anteriores (`.1` a `.5`). De la base se conservan los últimos 5 respaldos. La base y sus respaldos pueden contener datos de repositorios privados sin cifrar: trátalos como el `.env`.
+
+## Mover la instalación a otro equipo
+
+Solo hay que llevar el `.env` y la base.
+
+1. En el equipo viejo: `npm run servicio:detener` y, como administrador, `npm run servicio:desinstalar`.
+2. Copia `.env` y los archivos `data/atalaya.db*` (si usas otro `DB_PATH`, los de esa ruta) a un medio cifrado o por la red local.
+3. En el equipo nuevo, sigue los pasos 1 y 2 de esta guía. Pon el `.env` en la raíz del clon y la base en `data/`.
+4. Sigue desde el paso 4.
+5. Comprobación: la web muestra los mismos repositorios y `npm run servicio:estado` informa `Salud: bien`.
+6. Borra la copia intermedia y, cuando todo funcione, el `.env` y `data/` del equipo viejo.
+
+## Linux (no probado)
+
+Los pasos 1 a 4 son iguales (`cp` en lugar de `Copy-Item`). En lugar de las tareas de Windows se usan unidades de systemd. Reemplaza `<usuario>`, `<ruta>` y la ruta de `node`.
+
+`/etc/systemd/system/atalaya.service`:
+
+```ini
+[Unit]
+Description=Atalaya
+After=network-online.target
+
+[Service]
+User=<usuario>
+WorkingDirectory=<ruta>/atalaya-prod
+ExecStart=/usr/bin/node scripts/produccion/servicio.ts --tarea
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+```
+
+`/etc/systemd/system/atalaya-actualizacion.service`:
+
+```ini
+[Unit]
+Description=Actualizar Atalaya
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=<usuario>
+WorkingDirectory=<ruta>/atalaya-prod
+ExecStart=/usr/bin/node scripts/produccion/actualizar.ts --auto
+```
+
+`/etc/systemd/system/atalaya-actualizacion.timer`:
+
+```ini
+[Unit]
+Description=Actualizar Atalaya todos los días
+
+[Timer]
+OnCalendar=*-*-* 04:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now atalaya.service atalaya-actualizacion.timer
+```
+
+Comprobación: `npm run servicio:estado` informa `Salud: bien` y `systemctl list-timers` muestra la próxima actualización.

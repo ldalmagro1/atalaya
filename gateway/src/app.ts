@@ -18,6 +18,7 @@ import { githubRoutes } from './routes/github.js';
 import { jiraRoutes } from './routes/jira.js';
 import { mcpRoutes } from './routes/mcp.js';
 import { proxyRoutes } from './routes/proxy.js';
+import { serveWeb } from './routes/web.js';
 import type { ToolEntry } from './tools.config.js';
 import { INTERNAL_TOKEN_HEADER, type FetchFn } from './upstream.js';
 
@@ -41,11 +42,13 @@ export interface BuildAppOptions {
   jiraProvider?: JiraProvider;
   healthTimeoutMs?: number;
   proxyTimeoutMs?: number;
+  /** Carpeta de la web compilada (producción); sin ella, la web la sirve Vite. */
+  webDir?: string | null;
   /** Nivel de log y destino (los tests capturan los logs con `stream`). */
   logger?: { level?: string; stream?: { write(message: string): void } };
 }
 
-/** Arma el gateway: CORS acotado, errores `{ code, message }`, salud, herramientas y proxy. */
+/** Arma el gateway: CORS acotado, errores `{ code, message }`, salud, herramientas, proxy y web. */
 export async function buildApp(options: BuildAppOptions): Promise<FastifyInstance> {
   const { internalToken, tools, logger, db } = options;
   const store = new RepoStore(db);
@@ -118,6 +121,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   });
 
   await app.register(internalRepoRoutes, { store, internalToken });
+  if (options.webDir) await serveWeb(app, options.webDir);
 
   return app;
 }

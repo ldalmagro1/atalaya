@@ -101,12 +101,19 @@ Se corren desde la raíz del repositorio, después de `npm install`.
 | Comando                | Qué hace                                                                              |
 | ---------------------- | ------------------------------------------------------------------------------------- |
 | `npm run dev`          | Levanta el gateway, la web (`127.0.0.1:5173`) y los servicios existentes, en paralelo |
-| `npm run build`        | Compila todos los workspaces                                                          |
+| `npm run build`        | Compila todos los workspaces y empaqueta los servicios en `<servicio>/dist/index.js`  |
+| `npm run prod`         | Compila y arranca la versión de producción en `127.0.0.1:3001`                        |
+| `npm start`            | Arranca lo ya compilado y relanza los servicios que se caigan                         |
+| `npm run actualizar`   | En una instalación permanente: trae `main`, compila y reinicia                        |
 | `npm test`             | Corre los tests de todos los workspaces                                               |
 | `npm run typecheck`    | Verifica los tipos de todos los workspaces                                            |
 | `npm run lint`         | Corre ESLint sobre todo el repositorio                                                |
 | `npm run format:check` | Verifica que el formato cumpla con Prettier (lo exige el CI)                          |
 | `npm run format`       | Aplica el formato de Prettier a los archivos del repositorio                          |
+
+## Instalación permanente
+
+En producción no corren Vite ni `tsx`: el gateway sirve la web compilada y la API en `http://127.0.0.1:3001`. La [guía de instalación](documents/documentacion-proyecto/documentos-dinamicos/guia-instalacion.md) explica cómo dejarla arrancando al encender el equipo, con actualización diaria desde `main`, y cómo moverla a otra computadora.
 
 ## Web
 
@@ -187,7 +194,7 @@ Cada herramienta es un servicio con su carpeta, su puerto y sus tablas (ADR-001 
    - `src/config.ts`: el nombre de la variable del puerto (`FORECAST_PORT`).
    - `README.md`, `db/migrations/` (vacía; las migraciones son `NNN_nombre.sql` y sus objetos llevan el prefijo) y los tests (`src/config.test.ts` y `src/app.test.ts`).
 2. **Declarar sus variables** en `.env.example` (`FORECAST_PORT=3102`). El token interno y `DB_PATH` son los mismos para todos.
-3. **Agregarla a `workspaces`** y al script `dev` del `package.json` de la raíz, y correr `npm install`.
+3. **Agregarla a `workspaces`** y al script `dev` del `package.json` de la raíz, y correr `npm install`. Para producción, sumarla a `scripts/compilar-servicios.mjs` y `scripts/produccion/servicios.ts`.
 4. **Agregar su regla de aislamiento** en `eslint.config.js`: una herramienta no importa código de otra ni de `gateway/`.
 5. **Registrarla en el gateway**: una línea en `gateway/src/tools.config.ts` y su puerto en `gateway/src/config.ts`. Con eso aparece en `GET /api/tools`, el gateway enruta `/api/tools/forecast/*` y se puede habilitar por repositorio.
 

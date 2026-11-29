@@ -14,6 +14,7 @@
     "@atalaya/contracts": "*",
     "@atalaya/core": "*",
     "@fastify/cors": "^11.4.3",
+    "@fastify/static": "^11.0.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "fastify": "^5.12.8",
     "zod": "^4.6.7"
