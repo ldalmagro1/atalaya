@@ -23,8 +23,10 @@ describe('navegación: herramientas', () => {
   it('lista cada herramienta con su estado, sin enlace si no tiene módulo web', async () => {
     fakeGateway();
     renderApp();
-    expect(await tools().findByText('Revisor de PRs')).toBeTruthy();
-    expect(await tools().findByTitle('Revisor de PRs: disponible')).toBeTruthy();
+    expect(await tools().findByText('Revisor de PR')).toBeTruthy();
+    const item = await tools().findByTitle('Revisor de PR: disponible');
+    // Sin punto de estado: solo el nombre y el texto para lectores de pantalla.
+    expect(item.querySelector('[aria-hidden="true"]')).toBeNull();
     expect(tools().queryByRole('link')).toBeNull();
   });
 
@@ -32,7 +34,7 @@ describe('navegación: herramientas', () => {
     webTools.push({ toolId: 'pr_reviewer' });
     fakeGateway();
     renderApp();
-    await tools().findByText('Revisor de PRs');
+    await tools().findByText('Revisor de PR');
     expect(tools().queryByRole('link')).toBeNull();
   });
 
@@ -43,7 +45,7 @@ describe('navegación: herramientas', () => {
     webTools.push({ toolId: 'pr_reviewer', navPath });
     fakeGateway();
     renderApp();
-    const link = await tools().findByRole('link', { name: /Revisor de PRs/ });
+    const link = await tools().findByRole('link', { name: /Revisor de PR/ });
     expect(link.getAttribute('href')).toBe(href);
   });
 
@@ -71,8 +73,8 @@ describe('navegación: herramientas', () => {
     expect(await screen.findByText('El gateway no responde.')).toBeTruthy();
     expect(await tools().findByText('No disponibles')).toBeTruthy();
     await userEvent.click(reposButton());
-    expect(screen.getByRole('link', { name: 'Inicio / agregar repositorio' })).toBeTruthy();
     expect(screen.getByText('No se pudo cargar la lista.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Atalaya' }).getAttribute('href')).toBe('/');
   });
 
   it('«Reintentar» actualiza también la navegación', async () => {
@@ -87,7 +89,7 @@ describe('navegación: herramientas', () => {
     await screen.findByText('El gateway no responde.');
     down = false;
     await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
-    expect(await tools().findByText('Revisor de PRs')).toBeTruthy();
+    expect(await tools().findByText('Revisor de PR')).toBeTruthy();
   });
 });
 
@@ -95,23 +97,34 @@ describe('navegación: desplegable de repositorios', () => {
   const withRepos = () =>
     fakeGateway({ 'GET /api/repos': () => jsonResponse({ repos: [fakeRepo()] }) });
 
-  it('empieza cerrado y lista el inicio y los repos al abrirlo', async () => {
+  const repoLink = () => screen.findByRole('link', { name: 'octo-ejemplo/demo' });
+
+  it('empieza cerrado y al abrirlo lista solo los repos guardados', async () => {
     withRepos();
     renderApp('/no-existe');
     expect(reposButton().getAttribute('aria-expanded')).toBe('false');
-    expect(screen.queryByRole('link', { name: 'Inicio / agregar repositorio' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'octo-ejemplo/demo' })).toBeNull();
     await userEvent.click(reposButton());
     expect(reposButton().getAttribute('aria-expanded')).toBe('true');
-    expect(await screen.findByRole('link', { name: 'octo-ejemplo/demo' })).toBeTruthy();
-    expect(
-      screen.getByRole('link', { name: 'Inicio / agregar repositorio' }).getAttribute('href'),
-    ).toBe('/');
+    expect((await repoLink()).getAttribute('href')).toBe('/repos/1');
+    const menu = screen.getByRole('navigation', { name: 'Repositorios' });
+    expect(within(menu).getAllByRole('link')).toHaveLength(1);
+  });
+
+  it('sin repos solo muestra un mensaje', async () => {
+    fakeGateway();
+    renderApp('/no-existe');
+    await userEvent.click(reposButton());
+    expect(await screen.findByText('No se guardó ningún repositorio.')).toBeTruthy();
+    const menu = screen.getByRole('navigation', { name: 'Repositorios' });
+    expect(within(menu).queryByRole('link')).toBeNull();
   });
 
   it('se cierra con Escape y devuelve el foco al botón', async () => {
     withRepos();
     renderApp('/no-existe');
     await userEvent.click(reposButton());
+    await repoLink();
     await userEvent.tab();
     await userEvent.keyboard('{Escape}');
     expect(reposButton().getAttribute('aria-expanded')).toBe('false');
@@ -127,21 +140,22 @@ describe('navegación: desplegable de repositorios', () => {
   });
 
   it('se cierra cuando el foco sale con Tab', async () => {
-    fakeGateway();
+    withRepos();
     renderApp('/no-existe');
     await userEvent.click(reposButton());
+    await repoLink();
     await userEvent.tab();
     expect(reposButton().getAttribute('aria-expanded')).toBe('true');
     await userEvent.tab();
     expect(reposButton().getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('se cierra al elegir un destino', async () => {
+  it('se cierra al elegir un repo', async () => {
     withRepos();
     renderApp('/no-existe');
     await userEvent.click(reposButton());
-    await userEvent.click(screen.getByRole('link', { name: 'Inicio / agregar repositorio' }));
+    await userEvent.click(await repoLink());
     expect(reposButton().getAttribute('aria-expanded')).toBe('false');
-    expect(screen.getByTestId('location').textContent).toBe('/');
+    expect(screen.getByTestId('location').textContent).toBe('/repos/1');
   });
 });

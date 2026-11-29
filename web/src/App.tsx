@@ -2,9 +2,11 @@ import { Suspense, lazy } from 'react';
 import { Route, Routes, useRoutes, type RouteObject } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { Spinner } from './components/Spinner';
+import { AddRepoPage } from './pages/AddRepoPage';
 import { HomePage } from './pages/HomePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { RepoPage } from './pages/RepoPage';
+import { SettingsPage } from './pages/SettingsPage';
 import { webTools } from './tools/registry';
 
 // En el build de producción `DEV` es `false` y el import se elimina junto con la página.
@@ -24,7 +26,9 @@ export function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
+        <Route path="repos/nuevo" element={<AddRepoPage />} />
         <Route path="repos/:id" element={<RepoPage />} />
+        <Route path="configuracion" element={<SettingsPage />} />
         {webTools.map(({ toolId, routes }) =>
           routes ? (
             <Route

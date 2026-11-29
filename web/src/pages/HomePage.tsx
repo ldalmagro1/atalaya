@@ -1,13 +1,14 @@
 import { Link } from 'react-router-dom';
 import type { Repo } from '@atalaya/contracts';
 import { describeApiError } from '../api/errorMessages';
-import { AddRepoForm } from '../components/AddRepoForm';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { ErrorBox } from '../components/ErrorBox';
+import { GitHubName } from '../components/GitHub';
 import { GitHubStatusNotice } from '../components/GitHubStatusNotice';
 import { HealthBanner } from '../components/HealthBanner';
 import { Spinner } from '../components/Spinner';
+import { buttonClass } from '../components/buttonClass';
 import { usePlatform } from '../hooks/usePlatform';
 
 /** Fecha de alta: el gateway la guarda en UTC como `AAAA-MM-DD HH:MM:SS`. */
@@ -54,7 +55,7 @@ function RepoList() {
       <Card className="space-y-2">
         <h3>Todavía no hay repositorios</h3>
         <p className="text-text-600">
-          Un repositorio en Atalaya es un repositorio de GitHub que agregas para que las
+          Un repositorio en Atalaya es un repositorio de <GitHubName /> que agregas para que las
           herramientas de la plataforma trabajen con él. Atalaya lo lee: no lo clona ni ejecuta su
           código.
         </p>
@@ -74,22 +75,20 @@ function RepoList() {
 }
 
 export function HomePage() {
-  const { repos } = usePlatform();
-
   return (
     <>
-      <HealthBanner />
+      <HealthBanner problemsOnly />
       <GitHubStatusNotice />
 
       <section className="space-y-4">
-        <h1>Repositorios</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1>Repositorios</h1>
+          <Link to="/repos/nuevo" className={buttonClass()}>
+            Agregar repositorio
+          </Link>
+        </div>
         <RepoList />
       </section>
-
-      <Card className="space-y-3">
-        <h2>Agregar repositorio</h2>
-        <AddRepoForm onAdded={repos.reload} />
-      </Card>
     </>
   );
 }

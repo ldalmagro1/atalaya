@@ -1,10 +1,19 @@
 import { ApiRequestError, api } from '../api/client';
 import { describeApiError } from '../api/errorMessages';
 import { useAsync } from '../hooks/useAsync';
+import { GitHubIcon } from './GitHub';
 import { Notice } from './Notice';
 
 /** Estado del token de GitHub: usuario conectado, o qué falta para que funcione. */
 export function GitHubStatusNotice() {
+  return (
+    <div className="font-github empty:hidden">
+      <GitHubStatus />
+    </div>
+  );
+}
+
+function GitHubStatus() {
   const { data, error } = useAsync((signal) => api.githubStatus(signal));
 
   if (error) {
@@ -36,8 +45,11 @@ export function GitHubStatusNotice() {
     );
   }
   return (
-    <p className="text-text-600">
-      Conectado a GitHub como <span className="font-bold">{data.login}</span>.
+    <p className="flex items-center gap-2 text-text-600">
+      <GitHubIcon />
+      <span>
+        Conectado a GitHub como <span className="font-bold">{data.login}</span>.
+      </span>
     </p>
   );
 }

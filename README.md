@@ -112,14 +112,16 @@ Se corren desde la raíz del repositorio, después de `npm install`.
 
 Con `npm run dev`, la web queda en `http://127.0.0.1:5173` y habla solo con el gateway.
 
-| Ruta               | Qué muestra                                                                           |
-| ------------------ | ------------------------------------------------------------------------------------- |
-| `/`                | Avisos de salud y de GitHub, los repositorios guardados y el alta de uno nuevo        |
-| `/repos/:id`       | El repositorio, la verificación de acceso a GitHub y las pestañas de las herramientas |
-| `/tools/:toolId/*` | Las páginas propias de cada herramienta                                               |
-| `/dev/componentes` | Muestra de componentes; solo en desarrollo, no existe en el build de producción       |
+| Ruta               | Qué muestra                                                                                 |
+| ------------------ | ------------------------------------------------------------------------------------------- |
+| `/`                | Los repositorios guardados, el botón para agregar uno y los avisos de GitHub y de problemas |
+| `/repos/nuevo`     | El alta de un repositorio y, al registrarlo, la verificación de acceso a GitHub             |
+| `/repos/:id`       | El repositorio, la verificación de acceso a GitHub y las pestañas de las herramientas       |
+| `/configuracion`   | El estado de la plataforma, a pedido                                                        |
+| `/tools/:toolId/*` | Las páginas propias de cada herramienta                                                     |
+| `/dev/componentes` | Muestra de componentes; solo en desarrollo, no existe en el build de producción             |
 
-La barra superior tiene el desplegable de repositorios y las herramientas con su estado. Cómo suma sus pantallas una herramienta está en [`web/src/tools/README.md`](web/src/tools/README.md).
+La barra superior tiene el desplegable de repositorios, las herramientas, la configuración y el tema. Cómo suma sus pantallas una herramienta está en [`web/src/tools/README.md`](web/src/tools/README.md).
 
 ## Servidor MCP (Claude Code)
 

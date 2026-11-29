@@ -12,17 +12,6 @@ import {
 
 afterEach(() => vi.unstubAllGlobals());
 
-const input = () => screen.getByRole('textbox', { name: 'Repositorio de GitHub' });
-
-async function addRepo(value: string) {
-  await userEvent.type(input(), value);
-  await userEvent.click(screen.getByRole('button', { name: 'Agregar repositorio' }));
-}
-
-/** Texto que la interfaz asocia al campo mediante `aria-describedby`. */
-const fieldError = () =>
-  document.getElementById(input().getAttribute('aria-describedby') ?? '')?.textContent;
-
 describe('Inicio: repositorios', () => {
   it('lista los repos guardados con su fecha de alta y un enlace', async () => {
     fakeGateway({
@@ -57,61 +46,15 @@ describe('Inicio: repositorios', () => {
     ).toBeTruthy();
   });
 
-  it('da de alta un repo, limpia el campo y lo muestra', async () => {
-    const saved: unknown[] = [];
-    fakeGateway({
-      'GET /api/repos': () => jsonResponse({ repos: saved.length ? [fakeRepo()] : [] }),
-      'POST /api/repos': (body) => {
-        saved.push(body);
-        return jsonResponse(fakeRepo(), 201);
-      },
-    });
+  it('ofrece agregar un repo en otra página, sin el formulario en el inicio', async () => {
+    fakeGateway();
     renderApp();
-    await screen.findByText('Todavía no hay repositorios');
-    await addRepo('  octo-ejemplo/demo ');
-    expect(
-      await within(screen.getByRole('main')).findByRole('link', { name: 'octo-ejemplo/demo' }),
-    ).toBeTruthy();
-    expect(saved).toEqual([{ owner: 'octo-ejemplo', name: 'demo' }]);
-    expect((input() as HTMLInputElement).value).toBe('');
+    const link = await screen.findByRole('link', { name: 'Agregar repositorio' });
+    expect(screen.queryByRole('textbox')).toBeNull();
+    await userEvent.click(link);
+    expect(screen.getByTestId('location').textContent).toBe('/repos/nuevo');
+    expect(screen.getByRole('textbox', { name: 'Repositorio de GitHub' })).toBeTruthy();
   });
-
-  it.each([
-    [400, 'VALIDATION_ERROR', 'Escribe el repositorio como owner/nombre'],
-    [409, 'REPO_EXISTS', 'Ese repositorio ya está agregado.'],
-    [404, 'REPO_NOT_FOUND_OR_NO_ACCESS', 'no existe en GitHub o el token no tiene acceso'],
-    [503, 'GITHUB_NOT_CONFIGURED', 'Falta configurar el token de GitHub en el `.env`.'],
-    [502, 'GITHUB_AUTH', 'GitHub rechazó el token'],
-  ])('muestra el error %i %s junto al campo', async (status, code, text) => {
-    fakeGateway({ 'POST /api/repos': () => apiError(status, code) });
-    renderApp();
-    await addRepo('octo-ejemplo/demo');
-    await screen.findByText((content) => content.includes(text));
-    expect(fieldError()).toContain(text);
-    expect(input().getAttribute('aria-invalid')).toBe('true');
-    expect((input() as HTMLInputElement).value).toBe('octo-ejemplo/demo');
-  });
-
-  it('muestra la hora de reinicio del límite de uso', async () => {
-    fakeGateway({
-      'POST /api/repos': () =>
-        apiError(429, 'GITHUB_RATE_LIMIT', { resetAt: '2027-01-15T08:00:00.000Z' }),
-    });
-    renderApp();
-    await addRepo('octo-ejemplo/demo');
-    await screen.findByText(/Se reinicia el 15 de enero a las \d{2}:\d{2}/);
-  });
-
-  it.each(['demo', 'octo/', '/demo', 'a/b/c'])(
-    'no envía «%s», que no es owner/nombre',
-    async (value) => {
-      const fetchMock = fakeGateway();
-      renderApp();
-      await addRepo(value);
-      expect(fieldError()).toContain('owner/nombre');
-      expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
-    },
-  );
 });
 
 describe('Inicio: avisos', () => {
@@ -136,24 +79,29 @@ describe('Inicio: avisos', () => {
     await screen.findByText(/No se pudo comprobar el token de GitHub/);
   });
 
-  it('avisa en HealthBanner de la configuración faltante, con Jira como dato', async () => {
+  it('sin problemas no muestra el estado de la plataforma', async () => {
     fakeGateway({
-      'GET /api/health': () =>
-        jsonResponse({ ...healthyBody, githubConfigured: false, jiraConfigured: false }),
+      'GET /api/health': () => jsonResponse({ ...healthyBody, jiraConfigured: false }),
     });
     renderApp();
-    const github = await screen.findByText('Falta configurar GitHub.');
-    expect(github.closest('[role]')?.getAttribute('role')).toBe('alert');
-    const jira = screen.getByText(/Jira no está configurado/).closest('[role]');
-    expect(jira?.getAttribute('role')).toBe('status');
-    expect(jira?.className).toContain('bg-slate-100');
+    await screen.findByText('persona-ejemplo');
+    expect(screen.queryByText('Todas las herramientas responden.')).toBeNull();
+    expect(screen.queryByText(/Comprobando el estado/)).toBeNull();
+    expect(screen.queryByText(/Jira no está configurado/)).toBeNull();
   });
 
-  it('no avisa de configuración cuando está completa', async () => {
-    fakeGateway();
+  it('sí avisa si falta GitHub o hay una herramienta caída', async () => {
+    fakeGateway({
+      'GET /api/health': () =>
+        jsonResponse({
+          ...healthyBody,
+          ok: false,
+          githubConfigured: false,
+          tools: [{ id: 'pr_reviewer', ok: false, version: null }],
+        }),
+    });
     renderApp();
-    await screen.findByText('Todas las herramientas responden.');
-    expect(screen.queryByText('Falta configurar GitHub.')).toBeNull();
-    expect(screen.queryByText(/Jira no está configurado/)).toBeNull();
+    expect(await screen.findByText('Falta configurar GitHub.')).toBeTruthy();
+    expect(screen.getByText('Herramientas que no responden:')).toBeTruthy();
   });
 });

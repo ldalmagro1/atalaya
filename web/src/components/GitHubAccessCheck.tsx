@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { RepoCheckResult } from '@atalaya/contracts';
 import { api } from '../api/client';
 import { describeApiError } from '../api/errorMessages';
 import { Badge } from './Badge';
 import { Button } from './Button';
 import { ErrorBox } from './ErrorBox';
+import { GitHubIcon } from './GitHub';
 import { Spinner } from './Spinner';
 
 type CheckState =
@@ -23,8 +24,11 @@ const PERMISSIONS = [
 export function GitHubAccessCheck({
   repoId,
   onChecked,
+  autoRun = false,
 }: {
   repoId: number;
+  /** Verifica al mostrarse, sin esperar el click (tras el alta de un repo). */
+  autoRun?: boolean;
   /** El gateway guarda la rama por defecto al verificar: permite volver a leer el repo. */
   onChecked?: (result: RepoCheckResult) => void;
 }) {
@@ -41,10 +45,19 @@ export function GitHubAccessCheck({
     }
   };
 
+  // El ref evita un segundo pedido cuando React repite el efecto (modo estricto).
+  const started = useRef(false);
+  useEffect(() => {
+    if (!autoRun || started.current) return;
+    started.current = true;
+    void check();
+  }, []);
+
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 font-github">
       <div className="flex flex-wrap items-center gap-3">
-        <Button onClick={check} disabled={state.status === 'checking'}>
+        <Button variant="github" onClick={check} disabled={state.status === 'checking'}>
+          <GitHubIcon />
           Verificar acceso a GitHub
         </Button>
         {state.status === 'checking' && <Spinner label="Verificando…" />}

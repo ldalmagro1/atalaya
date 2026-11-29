@@ -61,7 +61,7 @@ describe('página de repositorio', () => {
     );
     renderApp('/repos/1');
     const list = await screen.findByRole('list', { name: 'Herramientas habilitadas' });
-    expect(await within(list).findByText('Revisor de PRs')).toBeTruthy();
+    expect(await within(list).findByText('Revisor de PR')).toBeTruthy();
     expect(within(list).getByText('caida (sin respuesta)')).toBeTruthy();
     expect(within(list).queryByText('apagada')).toBeNull();
   });

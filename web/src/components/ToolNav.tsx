@@ -5,10 +5,10 @@ import { webTools } from '../tools/registry';
 
 type ToolStatus = 'up' | 'down' | 'unknown';
 
-const STATUS: Record<ToolStatus, { label: string; dot: string }> = {
-  up: { label: 'disponible', dot: 'bg-accent-500' },
-  down: { label: 'sin respuesta', dot: 'bg-red-600 dark:bg-red-400' },
-  unknown: { label: 'estado desconocido', dot: 'bg-slate-400 dark:bg-slate-500' },
+const STATUS: Record<ToolStatus, string> = {
+  up: 'disponible',
+  down: 'sin respuesta',
+  unknown: 'estado desconocido',
 };
 
 interface ToolItem {
@@ -44,18 +44,17 @@ export function ToolNav() {
   const loading = tools.loading || health.loading;
 
   return (
-    <nav aria-label="Herramientas" className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <span className="text-sm font-bold text-text-600">Herramientas</span>
+    <nav aria-label="Herramientas" className="flex flex-wrap items-center gap-x-1 gap-y-1">
+      <span className="px-4 py-2 text-base text-text-800">Herramientas</span>
       {items.length === 0 ? (
-        <span className="text-sm text-text-600">{loading ? 'Cargando…' : 'No disponibles'}</span>
+        <span className="text-base text-text-600">{loading ? 'Cargando…' : 'No disponibles'}</span>
       ) : (
         <ul className="flex flex-wrap items-center gap-2">
           {items.map((item) => {
             const path = toolPath(item.id);
-            const { label, dot } = STATUS[item.status];
+            const label = STATUS[item.status];
             const content = (
               <>
-                <span aria-hidden="true" className={`h-2 w-2 rounded-full ${dot}`} />
                 {item.name}
                 <span className={item.status === 'up' ? 'sr-only' : 'text-sm text-text-600'}>
                   ({label})

@@ -33,7 +33,7 @@ export const toolsBody = {
   tools: [
     {
       id: 'pr_reviewer',
-      name: 'Revisor de PRs',
+      name: 'Revisor de PR',
       description: 'Revisa pull requests.',
       version: '0.0.0',
       defaultSettings: {},

@@ -8,7 +8,7 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
     isActive ? 'bg-background-200 font-bold text-text-900' : 'text-text-800 hover:bg-background-200'
   }`;
 
-/** Desplegable de la barra: el inicio y cada repositorio guardado. */
+/** Desplegable de la barra con los repositorios guardados. */
 export function RepoMenu() {
   const { repos } = usePlatform();
   const [open, setOpen] = useState(false);
@@ -62,29 +62,30 @@ export function RepoMenu() {
         hidden={!open}
         className="absolute left-0 top-full z-40 mt-1 max-h-96 w-72 overflow-y-auto rounded-xl border border-background-300 bg-background-100 p-2 shadow-sm"
       >
-        <ul className="space-y-1">
-          <li>
-            <NavLink to="/" end className={linkClass} onClick={() => setOpen(false)}>
-              Inicio / agregar repositorio
-            </NavLink>
-          </li>
-          {list.map((repo) => (
-            <li key={repo.id} className="border-t border-background-200 pt-1">
-              <NavLink
-                to={`/repos/${repo.id}`}
-                className={linkClass}
-                onClick={() => setOpen(false)}
-              >
-                <span className="break-all">
-                  {repo.owner}/{repo.name}
-                </span>
-              </NavLink>
-            </li>
-          ))}
-        </ul>
-        {!repos.data && (
-          <p className="px-3 py-2 text-sm text-text-600">
-            {repos.error ? 'No se pudo cargar la lista.' : 'Cargando…'}
+        {list.length > 0 && (
+          <ul className="divide-y divide-background-200">
+            {list.map((repo) => (
+              <li key={repo.id} className="py-1">
+                <NavLink
+                  to={`/repos/${repo.id}`}
+                  className={linkClass}
+                  onClick={() => setOpen(false)}
+                >
+                  <span className="break-all">
+                    {repo.owner}/{repo.name}
+                  </span>
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        )}
+        {list.length === 0 && (
+          <p className="px-3 py-2 text-text-600">
+            {repos.data
+              ? 'No se guardó ningún repositorio.'
+              : repos.error
+                ? 'No se pudo cargar la lista.'
+                : 'Cargando…'}
           </p>
         )}
       </nav>

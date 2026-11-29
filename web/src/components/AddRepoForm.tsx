@@ -1,8 +1,10 @@
 import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
+import type { Repo } from '@atalaya/contracts';
 import { ApiRequestError, api } from '../api/client';
 import { describeApiError } from '../api/errorMessages';
 import { Button } from './Button';
+import { GitHubIcon } from './GitHub';
 
 /** `owner/nombre` en sus dos partes; `null` si no tiene esa forma. */
 function parseFullName(value: string) {
@@ -10,7 +12,7 @@ function parseFullName(value: string) {
   return owner && name && rest.length === 0 ? { owner, name } : null;
 }
 
-export function AddRepoForm({ onAdded }: { onAdded: () => void }) {
+export function AddRepoForm({ onAdded }: { onAdded: (repo: Repo) => void }) {
   const inputId = useId();
   const errorId = useId();
   const [value, setValue] = useState('');
@@ -29,9 +31,9 @@ export function AddRepoForm({ onAdded }: { onAdded: () => void }) {
     setError(null);
     setSaving(true);
     try {
-      await api.createRepo(body);
+      const repo = await api.createRepo(body);
       setValue('');
-      onAdded();
+      onAdded(repo);
     } catch (reason) {
       setError(describeApiError(reason));
     } finally {
@@ -41,7 +43,8 @@ export function AddRepoForm({ onAdded }: { onAdded: () => void }) {
 
   return (
     <form onSubmit={submit} noValidate className="space-y-2">
-      <label htmlFor={inputId} className="block font-bold">
+      <label htmlFor={inputId} className="flex items-center gap-2 font-github font-bold">
+        <GitHubIcon />
         Repositorio de GitHub
       </label>
       <div className="flex flex-wrap gap-2">
@@ -62,7 +65,11 @@ export function AddRepoForm({ onAdded }: { onAdded: () => void }) {
         </Button>
       </div>
       {error && (
-        <p id={errorId} role="alert" className="text-red-800 dark:text-red-200">
+        <p
+          id={errorId}
+          role="alert"
+          className={`text-red-800 dark:text-red-200 ${error.includes('GitHub') ? 'font-github' : ''}`}
+        >
           {error}
         </p>
       )}

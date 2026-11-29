@@ -6,9 +6,11 @@ import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { ErrorBox } from '../components/ErrorBox';
+import { GitHubIcon } from '../components/GitHub';
 import { GitHubAccessCheck } from '../components/GitHubAccessCheck';
 import { Spinner } from '../components/Spinner';
 import { Tabs } from '../components/Tabs';
+import { buttonClass } from '../components/buttonClass';
 import { useAsync } from '../hooks/useAsync';
 import { usePlatform } from '../hooks/usePlatform';
 import { webTools } from '../tools/registry';
@@ -71,21 +73,17 @@ function RepoHeader({ repo }: { repo: RepoDetailView }) {
       <h1 className="break-all">
         {repo.owner}/{repo.name}
       </h1>
-      <p className="flex flex-wrap gap-x-4 gap-y-1">
-        <a
-          href={url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-accent-600 hover:text-accent-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
-        >
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <a href={url} target="_blank" rel="noopener noreferrer" className={buttonClass('github')}>
+          <GitHubIcon />
           Ver en GitHub
         </a>
         {defaultBranch && (
-          <span className="text-text-600">
-            Rama por defecto: <span className="font-mono text-sm">{defaultBranch}</span>
-          </span>
+          <p className="text-text-600">
+            Rama por defecto: <strong className="font-bold text-text-900">{defaultBranch}</strong>
+          </p>
         )}
-      </p>
+      </div>
       {repo.toolsResolved && <EnabledTools toolsResolved={repo.toolsResolved} />}
     </header>
   );

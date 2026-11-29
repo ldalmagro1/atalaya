@@ -5,9 +5,9 @@ import { Spinner } from './Spinner';
 
 /**
  * Muestra la salud agregada del gateway: si no responde, qué herramientas están caídas y qué
- * configuración falta.
+ * configuración falta. Con `problemsOnly` calla mientras no haya nada que corregir.
  */
-export function HealthBanner() {
+export function HealthBanner({ problemsOnly = false }: { problemsOnly?: boolean }) {
   const { health, tools, repos } = usePlatform();
   const { data, error, loading } = health;
   const retry = () => {
@@ -22,6 +22,7 @@ export function HealthBanner() {
   );
 
   if (loading && !data) {
+    if (problemsOnly) return null;
     return (
       <div className="rounded-xl border border-background-200 bg-background-100 p-3">
         <Spinner label="Comprobando el estado de la plataforma…" />
@@ -40,24 +41,28 @@ export function HealthBanner() {
 
   const down = data.tools.filter((tool) => !tool.ok);
 
+  if (problemsOnly && down.length === 0 && data.githubConfigured) return null;
+
   return (
     <div className="space-y-2">
-      {down.length === 0 ? (
-        <Notice variant="success">Todas las herramientas responden.</Notice>
-      ) : (
+      {down.length > 0 ? (
         <Notice variant="warning" action={retryButton}>
           <span className="font-bold">Herramientas que no responden:</span>{' '}
           {down.map((tool) => tool.id).join(', ')}.
         </Notice>
+      ) : (
+        !problemsOnly && <Notice variant="success">Todas las herramientas responden.</Notice>
       )}
       {data.githubConfigured === false && (
-        <Notice variant="warning">
-          <span className="font-bold">Falta configurar GitHub.</span> Define{' '}
-          <span className="font-mono text-sm">GITHUB_TOKEN</span> en el{' '}
-          <span className="font-mono text-sm">.env</span> y reinicia el gateway.
-        </Notice>
+        <div className="font-github">
+          <Notice variant="warning">
+            <span className="font-bold">Falta configurar GitHub.</span> Define{' '}
+            <span className="font-mono text-sm">GITHUB_TOKEN</span> en el{' '}
+            <span className="font-mono text-sm">.env</span> y reinicia el gateway.
+          </Notice>
+        </div>
       )}
-      {data.jiraConfigured === false && (
+      {!problemsOnly && data.jiraConfigured === false && (
         <Notice variant="info">
           Jira no está configurado. Por ahora ninguna herramienta lo necesita.
         </Notice>
