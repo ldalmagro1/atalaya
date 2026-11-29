@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { PROJECT_NAME } from '@atalaya/contracts';
 import { PlatformProvider } from '../hooks/usePlatform';
 import { useTheme } from '../theme/ThemeProvider';
@@ -10,6 +10,8 @@ import { ToolNav } from './ToolNav';
 export function Layout() {
   const { theme, toggleTheme } = useTheme();
   const next = theme === 'dark' ? 'claro' : 'oscuro';
+  // El inicio ya lista los repositorios: ahí el desplegable sobra.
+  const isHome = useLocation().pathname === '/';
 
   return (
     <PlatformProvider>
@@ -23,7 +25,7 @@ export function Layout() {
             >
               {PROJECT_NAME}
             </Link>
-            <RepoMenu />
+            {!isHome && <RepoMenu />}
             <ToolNav />
             <div className="ml-auto flex items-center gap-1">
               <NavLink

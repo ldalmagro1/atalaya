@@ -60,7 +60,6 @@
     --accent-900: 10 51 32;
     --accent-950: 5 25 16;
     --github-hover: 239 242 245;
-    --github-border: 209 217 224;
     --github-text: 37 41 46;
   }
   .dark {
@@ -120,7 +119,6 @@
     --accent-900: 225 249 238;
     --accent-950: 242 252 248;
     --github-hover: 38 44 54;
-    --github-border: 61 68 77;
     --github-text: 240 246 252;
   }
   body {

@@ -112,16 +112,16 @@ Se corren desde la raíz del repositorio, después de `npm install`.
 
 Con `npm run dev`, la web queda en `http://127.0.0.1:5173` y habla solo con el gateway.
 
-| Ruta               | Qué muestra                                                                                        |
-| ------------------ | -------------------------------------------------------------------------------------------------- |
-| `/`                | Los repositorios guardados, el botón para agregar uno y los avisos de GitHub y de problemas        |
-| `/repos/nuevo`     | El alta de un repositorio y, al registrarlo, la verificación de acceso a GitHub                    |
-| `/repos/:id`       | El repositorio y la herramienta elegida en la barra (`?tool=`), con los botones de GitHub al final |
-| `/configuracion`   | El estado de la plataforma, a pedido                                                               |
-| `/tools/:toolId/*` | Las páginas propias de cada herramienta                                                            |
-| `/dev/componentes` | Muestra de componentes; solo en desarrollo, no existe en el build de producción                    |
+| Ruta               | Qué muestra                                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `/`                | Los repositorios guardados, el botón para agregar uno y los avisos de GitHub y de problemas                  |
+| `/repos/nuevo`     | El alta de un repositorio y, al registrarlo, la verificación de acceso a GitHub                              |
+| `/repos/:id`       | El repositorio y la herramienta elegida en la barra (`?tool=`), con los botones de GitHub abajo a la derecha |
+| `/configuracion`   | El estado de la plataforma, a pedido                                                                         |
+| `/tools/:toolId/*` | Las páginas propias de cada herramienta                                                                      |
+| `/dev/componentes` | Muestra de componentes; solo en desarrollo, no existe en el build de producción                              |
 
-La barra superior tiene el desplegable de repositorios, la configuración y el tema; con un repositorio elegido muestra además las herramientas, y solo se abren las habilitadas en él. Cómo suma sus pantallas una herramienta está en [`web/src/tools/README.md`](web/src/tools/README.md).
+La barra superior tiene la configuración, el tema y, fuera del inicio, el desplegable de repositorios; con un repositorio elegido muestra además las herramientas, y solo se abren las habilitadas en él. Cómo suma sus pantallas una herramienta está en [`web/src/tools/README.md`](web/src/tools/README.md).
 
 ## Servidor MCP (Claude Code)
 

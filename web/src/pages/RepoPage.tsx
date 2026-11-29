@@ -55,8 +55,8 @@ export function RepoPage() {
         )}
       </header>
       <ToolContent repo={repo} />
-      {/* Siempre lo último de la página. */}
       <GitHubAccessCheck
+        floating
         repoId={repo.id}
         onChecked={reload}
         actions={

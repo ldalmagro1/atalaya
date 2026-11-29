@@ -47,16 +47,18 @@ describe('página de repositorio', () => {
     expect(screen.queryByText(/herramientas habilitadas/)).toBeNull();
   });
 
-  it('deja los dos botones de GitHub juntos, al final y fuera de una tarjeta', async () => {
+  it('fija los dos botones de GitHub juntos abajo a la derecha, sin borde', async () => {
     fakeGateway(detail({ toolsResolved: {} }));
     renderApp('/repos/1');
     const link = await screen.findByRole('link', { name: 'Ver en GitHub' });
     const button = screen.getByRole('button', { name: 'Verificar acceso a GitHub' });
     expect(link.getAttribute('href')).toBe('https://github.com/octo-ejemplo/demo');
     expect(link.parentElement).toBe(button.parentElement);
-    expect(link.closest('.shadow-sm')).toBeNull();
-    const main = screen.getByRole('main');
-    expect(main.textContent?.endsWith('Verificar acceso a GitHub')).toBe(true);
+    expect(link.parentElement?.className).toContain('fixed bottom-2 right-3');
+    for (const control of [link, button]) {
+      expect(control.className).toContain('text-base');
+      expect(control.className).not.toMatch(/\bborder\b/);
+    }
   });
 
   it('al verificar el acceso vuelve a leer el repo y muestra la rama por defecto', async () => {

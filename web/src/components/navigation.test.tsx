@@ -35,7 +35,16 @@ const withRepo = (toolsResolved: object, extra: Parameters<typeof fakeGateway>[0
   });
 
 describe('navegación: herramientas', () => {
-  it.each(['/', '/repos/nuevo', '/configuracion', '/no-existe'])(
+  it('en el inicio no hay desplegable ni herramientas', async () => {
+    withRepo({ pr_reviewer: enabled });
+    renderApp('/');
+    await screen.findByRole('link', { name: 'octo-ejemplo/demo' });
+    expect(screen.queryByRole('button', { name: /Repositorios/ })).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Repositorios' })).toBeNull();
+    expect(noTools()).toBeNull();
+  });
+
+  it.each(['/repos/nuevo', '/configuracion', '/no-existe'])(
     'sin un repo elegido (%s) la barra no muestra herramientas',
     async (path) => {
       withRepo({ pr_reviewer: enabled });
@@ -154,7 +163,7 @@ describe('navegación: desplegable de repositorios', () => {
     expect(within(menu).getAllByRole('link')).toHaveLength(1);
   });
 
-  it('al elegir un repo el botón toma su nombre, y al volver al inicio lo pierde', async () => {
+  it('al elegir un repo el botón toma su nombre, y en el inicio desaparece', async () => {
     withRepos();
     renderApp('/no-existe');
     await userEvent.click(reposButton());
@@ -163,7 +172,7 @@ describe('navegación: desplegable de repositorios', () => {
     expect(screen.getByTestId('location').textContent).toBe('/repos/1');
     expect(reposButton().textContent).toBe('demo ▾');
     await userEvent.click(screen.getByRole('link', { name: 'Atalaya' }));
-    expect(reposButton().textContent).toBe('Repositorios ▾');
+    expect(screen.queryByRole('button', { name: /demo|Repositorios/ })).toBeNull();
   });
 
   it('sin repos solo muestra un mensaje', async () => {

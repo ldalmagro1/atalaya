@@ -43,7 +43,7 @@ export default {
         secondary: scale('secondary'),
         accent: scale('accent'),
         github: Object.fromEntries(
-          ['hover', 'border', 'text'].map((n) => [n, `rgb(var(--github-${n}) / <alpha-value>)`]),
+          ['hover', 'text'].map((n) => [n, `rgb(var(--github-${n}) / <alpha-value>)`]),
         ),
       },
     },

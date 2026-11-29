@@ -8,12 +8,13 @@ const variants: Record<ButtonVariant, string> = {
   secondary: 'bg-background-200 hover:bg-background-300 text-text-900',
   danger: 'bg-red-600 hover:bg-red-700 text-white font-bold dark:bg-red-700 dark:hover:bg-red-600',
   ghost: 'hover:bg-background-200 text-text-800',
-  // Para las acciones que se refieren a GitHub: solo borde, para que no compitan con el contenido.
-  github: 'border border-github-border hover:bg-github-hover text-github-text font-github',
+  // Para las acciones que se refieren a GitHub: sin borde ni relleno, para que no compitan con el
+  // contenido.
+  github: 'hover:bg-github-hover text-github-text font-github',
 };
 
 const DEFAULT_SIZE = 'px-4 py-2 text-base';
-const sizes: Partial<Record<ButtonVariant, string>> = { github: 'px-3 py-1 text-sm' };
+const sizes: Partial<Record<ButtonVariant, string>> = { github: 'px-3 py-1 text-base' };
 
 /** Clases de un botón; sirve también para los enlaces que se ven como uno. */
 export function buttonClass(variant: ButtonVariant = 'primary', className = ''): string {
