@@ -16,7 +16,6 @@ import {
   renameSync,
   rmdirSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
@@ -64,6 +63,19 @@ const crear = (carpeta: string) =>
   });
 /** ¿Puede abrir el archivo para escribirlo? No lo modifica. */
 const modificar = (ruta: string) => puede(() => closeSync(openSync(ruta, 'r+')));
+/**
+ * ¿Puede leer el archivo o la carpeta? Se intenta directamente, sin revisar antes qué es: entre
+ * la revisión y el uso la ruta podría cambiar.
+ */
+const leer = (ruta: string) =>
+  puede(() => {
+    try {
+      readdirSync(ruta);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOTDIR') throw error;
+      closeSync(openSync(ruta, 'r'));
+    }
+  });
 
 const actualiza = rol === 'actualizacion';
 exigir('no corre como administrador', !esElevado());
@@ -112,17 +124,17 @@ const carpetasPath = new Set(
     .map((carpeta) => resolve(carpeta)),
 );
 for (const carpeta of carpetasPath) {
-  const propia = (carpeta + sep).toLowerCase().startsWith(perfil.toLowerCase());
-  if (!propia && puede(() => statSync(carpeta))) {
-    exigir(`no escribe en ${carpeta} (PATH)`, !crear(carpeta));
-  }
+  if ((carpeta + sep).toLowerCase().startsWith(perfil.toLowerCase())) continue;
+  // Una carpeta del PATH que no existe también sirve para plantar un programa si la puede crear.
+  const creaLaCarpeta = puede(() => {
+    mkdirSync(carpeta);
+    rmdirSync(carpeta);
+  });
+  exigir(`no escribe en ${carpeta} (PATH)`, !creaLaCarpeta && !crear(carpeta));
 }
 
 // El ancla impide convertir data/ en un enlace: ninguna de las dos cuentas debe poder quitarla.
-exigir(
-  'data/ tiene el ancla del instalador',
-  puede(() => statSync(ajustes.ancla)),
-);
+exigir('data/ tiene el ancla del instalador', leer(ajustes.ancla));
 exigir(
   'no quita el ancla de data/',
   !puede(() => {
@@ -132,13 +144,7 @@ exigir(
   }),
 );
 exigir('no modifica el ancla de data/', !modificar(ajustes.ancla));
-for (const ajeno of values.ajeno) {
-  const leer = () => {
-    if (statSync(ajeno).isDirectory()) readdirSync(ajeno);
-    else closeSync(openSync(ajeno, 'r'));
-  };
-  exigir(`no lee ${ajeno}`, !puede(leer));
-}
+for (const ajeno of values.ajeno) exigir(`no lee ${ajeno}`, !leer(ajeno));
 for (const superior of values.superior) {
   // Una carpeta y no un archivo: es lo que haría falta para plantar `node_modules`.
   const creo = puede(() => {
