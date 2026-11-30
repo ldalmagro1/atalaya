@@ -10,12 +10,30 @@ export interface Ajustes {
   /** Base única; una ruta relativa se resuelve desde la raíz, como en los servicios. */
   base: string;
   puertoGateway: number;
-  /** Todo lo que sigue vive en `data/`, que Git ignora. */
+  /*
+   * Git ignora `data/` y `operacion/`. El servicio solo puede escribir en `data/`; la
+   * actualización, además, en `operacion/actualizador/`; `operacion/control/` es del usuario.
+   */
   logs: string;
+  /**
+   * Archivo del instalador que el servicio no puede borrar: con él, `data/` nunca queda vacía y no
+   * se puede convertir en un enlace (un junction exige una carpeta vacía).
+   */
+  ancla: string;
+  /** Lo que informa el servicio. */
+  informe: string;
   respaldos: string;
   estado: string;
+  /** Latido y pausa de la actualización en marcha. */
+  senal: string;
+  /** Cuándo revisó la tarea por última vez y qué pedido atendió. */
+  agenda: string;
+  logActualizacion: string;
+  cacheNpm: string;
   /** Si existe, el servicio queda detenido a pedido del usuario. */
   marcaDetenido: string;
+  /** Pedido de actualización manual. */
+  pedido: string;
 }
 
 /**
@@ -32,13 +50,22 @@ export function leerAjustes(raiz = RAIZ, env: NodeJS.ProcessEnv = process.env): 
     throw new Error('GATEWAY_PORT: debe ser un puerto válido');
   }
   const datos = join(raiz, 'data');
+  const actualizador = join(raiz, 'operacion', 'actualizador');
+  const control = join(raiz, 'operacion', 'control');
   return {
     raiz,
     base: resolve(raiz, leer('DB_PATH') || './data/atalaya.db'),
     puertoGateway,
     logs: join(datos, 'logs'),
-    respaldos: join(datos, 'respaldos'),
-    estado: join(datos, 'actualizacion.json'),
-    marcaDetenido: join(datos, 'detenido'),
+    ancla: join(datos, 'ancla.txt'),
+    informe: join(datos, 'servicio.json'),
+    respaldos: join(actualizador, 'respaldos'),
+    estado: join(actualizador, 'estado.json'),
+    senal: join(actualizador, 'senal.json'),
+    agenda: join(actualizador, 'agenda.json'),
+    logActualizacion: join(actualizador, 'actualizacion.log'),
+    cacheNpm: join(actualizador, 'cache-npm'),
+    marcaDetenido: join(control, 'detenido'),
+    pedido: join(control, 'pedido.json'),
   };
 }

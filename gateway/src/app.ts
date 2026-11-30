@@ -1,6 +1,7 @@
 import cors from '@fastify/cors';
 import Fastify, { type FastifyInstance } from 'fastify';
 import {
+  AppError,
   createGitHubClient,
   createJiraProvider,
   GitHubRepoProvider,
@@ -25,6 +26,15 @@ import { INTERNAL_TOKEN_HEADER, type FetchFn } from './upstream.js';
 /** Únicos orígenes con CORS: la web en desarrollo (ADR-001). */
 export const ALLOWED_ORIGINS = ['http://127.0.0.1:5173', 'http://localhost:5173'];
 
+/**
+ * Valores de `Host` que acepta el gateway: el suyo y el de la web de desarrollo (el proxy de Vite
+ * reenvía `/api` sin cambiar `Host`). Cualquier otro es un nombre de otro sitio que resuelve a
+ * 127.0.0.1 (DNS rebinding) y se rechaza.
+ */
+export function allowedHosts(port: number): string[] {
+  return [`127.0.0.1:${port}`, `localhost:${port}`, '127.0.0.1:5173', 'localhost:5173'];
+}
+
 export interface BuildAppOptions {
   internalToken: string;
   tools: ToolEntry[];
@@ -42,6 +52,8 @@ export interface BuildAppOptions {
   jiraProvider?: JiraProvider;
   healthTimeoutMs?: number;
   proxyTimeoutMs?: number;
+  /** Valores de `Host` aceptados (ver `allowedHosts`); sin ellos no se comprueba (tests). */
+  allowedHosts?: readonly string[] | null;
   /** Carpeta de la web compilada (producción); sin ella, la web la sirve Vite. */
   webDir?: string | null;
   /** Nivel de log y destino (los tests capturan los logs con `stream`). */
@@ -77,6 +89,14 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   });
 
   registerErrorHandling(app);
+  if (options.allowedHosts) {
+    const hosts = new Set(options.allowedHosts.map((host) => host.toLowerCase()));
+    app.addHook('onRequest', async (request) => {
+      if (!hosts.has(request.headers.host?.toLowerCase() ?? '')) {
+        throw new AppError('HOST_NOT_ALLOWED', 'Host no permitido.', 403);
+      }
+    });
+  }
   // CORS solo en el contexto de `/api`: la ruta interna no lleva cabeceras CORS.
   await app.register(async (web) => {
     await web.register(cors, { origin: ALLOWED_ORIGINS });

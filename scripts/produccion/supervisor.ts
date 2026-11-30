@@ -1,5 +1,4 @@
-import type { Socket } from 'node:net';
-import type { EstadoServicio } from './canal.ts';
+import type { EstadoServicio } from './coordinacion.ts';
 import type { Servicio } from './servicios.ts';
 
 export interface Proceso {
@@ -84,35 +83,9 @@ export class Supervisor {
     this.revisar();
   }
 
-  cantidadDePausas(): number {
-    return this.#pausas;
-  }
-
   async apagar(): Promise<void> {
     this.#apagado = true;
     await this.pausar();
-  }
-
-  /** Atiende una conexión del canal: `estado`, o `pausar` mientras siga abierta. */
-  atender(socket: Socket): void {
-    let pausa = false;
-    socket.once('data', (dato) => {
-      const pedido = dato.toString('utf8').trim();
-      if (pedido === 'estado') {
-        socket.end(`${JSON.stringify(this.estado())}\n`);
-      } else if (pedido === 'pausar') {
-        pausa = true;
-        this.#opciones.avisar('Pausa pedida: se detienen los servicios.');
-        void this.pausar().then(() => socket.write('pausado\n'));
-      } else {
-        socket.destroy();
-      }
-    });
-    socket.once('close', () => {
-      if (!pausa || this.#apagado) return;
-      this.#opciones.avisar('Terminó la pausa.');
-      this.reanudar();
-    });
   }
 
   #debeCorrer(): boolean {

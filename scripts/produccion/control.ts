@@ -2,37 +2,39 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { leerAjustes } from './ajustes.ts';
-import { consultarEstado, direccion } from './canal.ts';
+import { consultarServicio } from './coordinacion.ts';
 import { problemaDeSalud } from './salud.ts';
 
 const ajustes = leerAjustes();
-const canal = direccion(ajustes.raiz, 'servicio');
 const orden = process.argv[2];
 
-const SIN_SERVICIO =
-  'El servicio no está corriendo. Con la tarea instalada arranca en un minuto como máximo; ' +
-  'sin ella, usa «npm start».';
+const AYUDA = 'Con la tarea instalada arranca en un minuto como máximo; sin ella, usa «npm start».';
 
 if (orden === 'detener') {
   mkdirSync(dirname(ajustes.marcaDetenido), { recursive: true });
   writeFileSync(ajustes.marcaDetenido, 'Detenido con «npm run servicio:detener».\n');
   const limite = Date.now() + 30_000;
-  while ((await consultarEstado(canal))?.estado === 'corriendo') {
+  let consulta = consultarServicio(ajustes.informe);
+  while (consulta.informe?.estado === 'corriendo') {
     if (Date.now() > limite) throw new Error('El servicio no se detuvo en 30 segundos.');
     await new Promise((seguir) => setTimeout(seguir, 250));
+    consulta = consultarServicio(ajustes.informe);
   }
   console.log('Servicio detenido hasta «npm run servicio:iniciar» (también tras reiniciar).');
+  // Sin informe no se puede confirmar que no quede nada corriendo.
+  if (consulta.motivo) console.log(`Sin confirmación: ${consulta.motivo}.`);
 } else if (orden === 'iniciar') {
   rmSync(ajustes.marcaDetenido, { force: true });
-  console.log((await consultarEstado(canal)) ? 'Servicio reanudado.' : SIN_SERVICIO);
+  const { motivo } = consultarServicio(ajustes.informe);
+  console.log(motivo ? `Marca quitada, pero ${motivo}. ${AYUDA}` : 'Servicio reanudado.');
 } else if (orden === 'estado') {
-  const estado = await consultarEstado(canal);
-  if (!estado) {
-    console.log(SIN_SERVICIO);
+  const { informe, motivo } = consultarServicio(ajustes.informe);
+  if (!informe) {
+    console.log(`Sin estado del servicio: ${motivo}. ${AYUDA}`);
     process.exitCode = 1;
   } else {
-    console.log(`Servicio: ${estado.estado}${estado.detenidoPorUsuario ? ' (a pedido)' : ''}`);
-    for (const { nombre, pid, reinicios } of estado.servicios) {
+    console.log(`Servicio: ${informe.estado}${informe.detenidoPorUsuario ? ' (a pedido)' : ''}`);
+    for (const { nombre, pid, reinicios } of informe.servicios) {
       console.log(`  ${nombre}: ${pid ? `pid ${pid}` : 'sin proceso'}, reinicios: ${reinicios}`);
     }
     const problema = await problemaDeSalud(ajustes.puertoGateway);

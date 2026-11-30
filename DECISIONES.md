@@ -228,6 +228,34 @@ Decisiones tomadas durante ATAL-5 que la historia no fijaba.
 - **Diseño en el mismo PR (pedido por Lucas),** fuera del alcance de la historia: sistema de diseño (`docs/design-system/`), manual de marca (`docs/marca/`), logo (`docs/logo/`) y colores de estado.
 - **Logo en la barra (pedido por Lucas).** Usa una versión con solo la «A», al 38 % del alto; la que lleva el nombre completo queda para otros usos. Es decorativo (`alt=""`) porque el nombre va al lado.
 
+### Corrección: privilegios y cuentas (sin historia nueva, pedido por Lucas)
+
+El servicio instalado corría elevado y una consola normal no podía hablarle; la actualización fallaba diciendo que había un gateway ajeno. Reemplaza las decisiones anteriores sobre tareas S4U con el usuario y sobre el canal local.
+
+- **Dos cuentas locales (elegido por Lucas: lo más seguro posible).** `atalaya-servicios` lee el código y escribe solo `data/`; `atalaya-update` escribe el código. Con una sola cuenta, un revisor comprometido podía modificar código que después ejecuta la persona.
+- **Archivos en lugar del canal.** El plan proponía abrir el named pipe a otros usuarios y autenticarlo con HMAC sobre `INTERNAL_TOKEN`. Con archivos en carpetas con permisos distintos no hay nada escuchando ni secreto que manejar. Cada proceso publica un latido; lo que escribe el servicio se valida campo por campo.
+- **La tarea de actualización corre cada minuto** y decide si hay un pedido, una corrida diaria o una recuperación. `npm run actualizar` solo deja un pedido sin parámetros; `actualizar:local` sirve para la primera instalación.
+- **La recuperación pasó a la actualización,** porque el servicio ya no puede escribir el código. Con una actualización a medias y sin nadie atendiéndola, el servicio no arranca.
+- **Clon fuera de los perfiles y Node en `Program Files`.** El perfil de Windows de este equipo es legible por cualquier cuenta local; además el instalador lo niega a las dos cuentas, les impide crear carpetas por encima del clon y rechaza enlaces en `data/` antes de cambiar permisos.
+- **El instalador comprueba los permisos** con una tarea por cuenta y no instala si algo falla.
+- **Git entre cuentas:** `safe.directory` solo en los comandos de estos scripts.
+- **Sin probar:** cuentas, permisos e inicio S4U en un equipo real; la sección de Linux.
+- **Quedan sin corregir** (revisión del PR #27): un fallo pasajero marca el commit como fallido; «detenido.» no se registra; el color fijo de `buttonClass.ts`. La cabecera `Host` se corrigió en la revisión de seguridad (abajo).
+
+### Corrección: revisión de seguridad de ATAL-31 (pedido por Lucas)
+
+Una revisión encontró que, con procesos de la cuenta del servicio vivos, una cuenta con más permisos borraba o escribía en `data/`, donde el servicio puede convertir la carpeta en un junction y redirigir esas operaciones.
+
+- **La base la restaura el servicio (elegido por Lucas).** La actualización deja el pedido en su señal (`restaurar: { id, respaldo }`, solo el nombre del respaldo) y espera la respuesta en el informe del servicio. Así `atalaya-update` nunca escribe en `data/`. Con las tareas instaladas, si no hay servicio, la vuelta atrás falla y se reintenta; sin tareas (`actualizar:local`) todo es de la misma persona y se restaura directo. La copia de respaldo la sigue leyendo la actualización, con las comprobaciones de enlaces y exigiendo el ancla.
+- **Ancla en `data/`.** `data/ancla.txt`, del administrador, sin herencia y de solo lectura para las cuentas. Un junction exige una carpeta vacía, así que con el ancla `data/` no se puede convertir en enlace. `data/` pasa a ser del administrador, para que una cuenta no pueda darse permiso de borrar el ancla.
+- **`comprobar` sin procesos vivos.** Deshabilita las tareas, detiene los procesos de las cuentas, revisa enlaces y el ancla, comprueba y vuelve a habilitar y lanzar. No corre con una actualización en marcha.
+- **Barrido de procesos (elegido por Lucas).** Con los servicios detenidos, el servicio termina cada 10 s cualquier otro proceso de su cuenta salvo él y su consola, y la pausa se confirma recién después del primer barrido. Solo corre con la tarea en Windows y si la cuenta se llama `atalaya-servicios`: con la de una persona terminaría sus programas (en una prueba simulada con la cuenta de Lucas habría terminado 193). Es de mejor esfuerzo: no se probó que Windows deje terminar procesos de la misma cuenta en otra sesión S4U.
+- **Carpeta `\Atalaya\` cerrada.** Heredaba de la raíz del Programador que cualquier cuenta autenticada crea tareas. El instalador le pone un descriptor protegido (crear solo SYSTEM y administradores) y quita las tareas de las cuentas fuera de esa carpeta. Mientras la carpeta no estaba cerrada también quita las de adentro, aunque sean de otra instalación.
+- **Git y programas del sistema por ruta completa** (`C:\Program Files\Git\cmd\git.exe`, `/usr/bin/git`, `System32`). `permisos.ts` comprueba que las cuentas no escriban en las carpetas del PATH, salvo en su propio perfil.
+- **Cabecera `Host`.** El gateway acepta solo `127.0.0.1` y `localhost` en su puerto y en el 5173 (el proxy de Vite no cambia `Host`); responde 403 `HOST_NOT_ALLOWED`. Se activa con la opción `allowedHosts` de `buildApp`, que pasa `index.ts`; los tests que no la pasan no la comprueban.
+- **Firmas en `main`: no se implementa (decisión de Lucas, sin llave física por ahora).** La actualización instala lo que llegue a `main` sin verificar firmas. GitHub firma los merges hechos desde la web con su propia clave, así que verificar esa firma no protege de una cuenta o un token robados. Queda como riesgo aceptado y documentado en la guía.
+- **Sin probar en un equipo real:** el descriptor de la carpeta de tareas, el ancla con las cuentas, el barrido con S4U y la comprobación completa.
+
 ## Colores de estado (pedido por Lucas, sin historia)
 
 - **Se quitan `red`, `amber`, `sky` y `slate`.** La interfaz queda solo con las escalas de marca (`text`, `background`, `primary`, `secondary`, `accent`).

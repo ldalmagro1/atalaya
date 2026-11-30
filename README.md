@@ -104,7 +104,7 @@ Se corren desde la raíz del repositorio, después de `npm install`.
 | `npm run build`        | Compila todos los workspaces y empaqueta los servicios en `<servicio>/dist/index.js`  |
 | `npm run prod`         | Compila y arranca la versión de producción en `127.0.0.1:3001`                        |
 | `npm start`            | Arranca lo ya compilado y relanza los servicios que se caigan                         |
-| `npm run actualizar`   | En una instalación permanente: trae `main`, compila y reinicia                        |
+| `npm run actualizar`   | En una instalación permanente: pide actualizar ahora y muestra el resultado           |
 | `npm test`             | Corre los tests de todos los workspaces                                               |
 | `npm run typecheck`    | Verifica los tipos de todos los workspaces                                            |
 | `npm run lint`         | Corre ESLint sobre todo el repositorio                                                |

@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { listenLocal, openDatabase, runCoreMigrations, runMigrations } from '@atalaya/core';
-import { buildApp } from './app.js';
+import { allowedHosts, buildApp } from './app.js';
 import { loadConfig, loadEnvFile } from './config.js';
 import { registeredTools } from './tools.config.js';
 
@@ -30,6 +30,7 @@ const app = await buildApp({
   githubToken: config.githubToken,
   jira: config.jira,
   webDir: config.webDir,
+  allowedHosts: allowedHosts(config.port),
 });
 app.addHook('onClose', async () => {
   db.close();
