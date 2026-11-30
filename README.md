@@ -77,7 +77,7 @@ TypeScript (modo estricto) en un monorepo de npm workspaces · Node 24+ · Fasti
 
 - **Ramas:** `ATAL-N-slug`, donde `N` es el número de la historia y el slug resume su título (por ejemplo, `ATAL-22-configurar-la-integracion-continua`).
 - **Commits:** `ATAL-N: mensaje` en español, en imperativo o infinitivo corto.
-- **Pull requests:** una historia por PR, con la plantilla completa. El CI (typecheck, lint, formato, tests, build, secretos, dependencias y CodeQL) debe estar en verde antes de fusionar.
+- **Pull requests:** una historia por PR, con la plantilla completa. El CI (typecheck, lint, formato, tests con cobertura, build, secretos, dependencias, CodeQL, bundle, arranque y convenciones) debe estar en verde antes de fusionar. **Convenciones** exige título `ATAL-N: mensaje`, rama `ATAL-N-descripcion` de la misma historia, la plantilla completa y commits con ese prefijo y sin `Co-Authored-By`.
 - **Ramas fusionadas:** en GitHub, la rama de un PR se borra sola al fusionarlo (opción _Automatically delete head branches_; se puede restaurar desde el PR). En local, `/iniciar-US` ofrece borrar las ramas ya fusionadas en `main` junto con sus worktrees, siempre con confirmación y sin forzar. A mano: `git fetch --prune`, `git worktree remove <ruta>` si la rama tiene worktree y `git branch -d <rama>`.
 
 ## Seguridad de dependencias y de código
@@ -98,18 +98,22 @@ Sin definir todavía. Mientras tanto, todos los derechos están reservados.
 
 Se corren desde la raíz del repositorio, después de `npm install`.
 
-| Comando                | Qué hace                                                                              |
-| ---------------------- | ------------------------------------------------------------------------------------- |
-| `npm run dev`          | Levanta el gateway, la web (`127.0.0.1:5173`) y los servicios existentes, en paralelo |
-| `npm run build`        | Compila todos los workspaces y empaqueta los servicios en `<servicio>/dist/index.js`  |
-| `npm run prod`         | Compila y arranca la versión de producción en `127.0.0.1:3001`                        |
-| `npm start`            | Arranca lo ya compilado y relanza los servicios que se caigan                         |
-| `npm run actualizar`   | En una instalación permanente: pide actualizar ahora y muestra el resultado           |
-| `npm test`             | Corre los tests de todos los workspaces                                               |
-| `npm run typecheck`    | Verifica los tipos de todos los workspaces                                            |
-| `npm run lint`         | Corre ESLint sobre todo el repositorio                                                |
-| `npm run format:check` | Verifica que el formato cumpla con Prettier (lo exige el CI)                          |
-| `npm run format`       | Aplica el formato de Prettier a los archivos del repositorio                          |
+| Comando                 | Qué hace                                                                              |
+| ----------------------- | ------------------------------------------------------------------------------------- |
+| `npm run dev`           | Levanta el gateway, la web (`127.0.0.1:5173`) y los servicios existentes, en paralelo |
+| `npm run build`         | Compila todos los workspaces y empaqueta los servicios en `<servicio>/dist/index.js`  |
+| `npm run prod`          | Compila y arranca la versión de producción en `127.0.0.1:3001`                        |
+| `npm start`             | Arranca lo ya compilado y relanza los servicios que se caigan                         |
+| `npm run actualizar`    | En una instalación permanente: pide actualizar ahora y muestra el resultado           |
+| `npm test`              | Corre los tests de todos los workspaces                                               |
+| `npm run test:coverage` | Corre los tests con cobertura y falla si un workspace baja de su umbral               |
+| `npm run check:bundle`  | Busca secretos en `web/dist` (antes: `npm run build -w @atalaya/web`)                 |
+| `npm run check:ui`      | Verifica las reglas de interfaz en `web/src`                                          |
+| `npm run smoke`         | Compila, arranca la versión de producción en puertos propios y la comprueba           |
+| `npm run typecheck`     | Verifica los tipos de todos los workspaces                                            |
+| `npm run lint`          | Corre ESLint sobre todo el repositorio                                                |
+| `npm run format:check`  | Verifica que el formato cumpla con Prettier (lo exige el CI)                          |
+| `npm run format`        | Aplica el formato de Prettier a los archivos del repositorio                          |
 
 ## Instalación permanente
 

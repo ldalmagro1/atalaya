@@ -62,4 +62,4 @@ Criterios de aceptación cumplidos; typecheck, lint, formato, tests y build en v
 
 ## Comandos
 
-`npm run dev` (gateway, web y servicios) · `npm run build` · `npm test` · `npm run typecheck` · `npm run lint` · `npm run format:check` · `npm run format` · `npm run secrets:check`
+`npm run dev` (gateway, web y servicios) · `npm run build` · `npm test` · `npm run typecheck` · `npm run lint` · `npm run format:check` · `npm run format` · `npm run secrets:check` · `npm run test:coverage` · `npm run check:bundle` (tras compilar la web) · `npm run check:ui` · `npm run smoke`
