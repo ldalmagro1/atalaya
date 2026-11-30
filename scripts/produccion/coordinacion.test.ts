@@ -150,9 +150,36 @@ describe('Coordinador', () => {
     terminarBarrido();
     await vi.waitFor(() => expect(coordinador.revisar(senal('p1'), false).pausa).toBe('p1'));
     expect(avisos.some((aviso) => aviso.includes('ATENCIÓN: se terminaron 2 procesos'))).toBe(true);
+    expect(avisos.some((aviso) => aviso.includes('tardó'))).toBe(false);
     // Mientras sigue detenido no vuelve a barrer en cada ciclo.
     coordinador.revisar(senal('p1'), false);
     expect(barrer).toHaveBeenCalledTimes(1);
+  });
+
+  it('anota en el log cuánto tardó un barrido lento', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      let terminarBarrido!: () => void;
+      const barrer = vi.fn(
+        () =>
+          new Promise<{ terminados: number; fallidos: number }>((resolver) => {
+            terminarBarrido = () => resolver({ terminados: 0, fallidos: 0 });
+          }),
+      );
+      const { coordinador, avisos } = preparar({ barrer });
+      coordinador.revisar(null, false);
+      coordinador.revisar(senal('p1'), false);
+      await vi.waitFor(() => {
+        coordinador.revisar(senal('p1'), false);
+        expect(barrer).toHaveBeenCalledTimes(1);
+      });
+      vi.setSystemTime(Date.now() + 43_000);
+      terminarBarrido();
+      await vi.waitFor(() => expect(coordinador.revisar(senal('p1'), false).pausa).toBe('p1'));
+      expect(avisos).toContain('El barrido de procesos sueltos tardó 43 s.');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('restaura la base una sola vez por pedido y solo con los procesos detenidos', async () => {
