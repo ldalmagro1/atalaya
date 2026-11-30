@@ -38,7 +38,7 @@ describe('Configuración', () => {
     expect(github.closest('[role]')?.getAttribute('role')).toBe('alert');
     const jira = screen.getByText(/Jira no está configurado/).closest('[role]');
     expect(jira?.getAttribute('role')).toBe('status');
-    expect(jira?.className).toContain('bg-slate-100');
+    expect(jira?.className).toContain('bg-secondary-100');
   });
 
   it('no avisa de configuración cuando está completa', async () => {

@@ -224,3 +224,13 @@ Decisiones tomadas durante ATAL-5 que la historia no fijaba.
 - **Logs.** Rotan a 5 MB con 5 copias; los escribe el supervisor, sin dependencias.
 - **Linux sin probar.** La guía trae unidades de systemd marcadas como no probadas.
 - **Tests de los scripts** en `scripts/`, que corren dentro de `npm test` y `npm run typecheck`.
+- **Prioridad normal en las tareas.** Windows las corre por defecto con prioridad baja: una actualización tardó unos 6 minutos con el servicio detenido; con prioridad 4, unos 2.
+- **Diseño en el mismo PR (pedido por Lucas),** fuera del alcance de la historia: sistema de diseño (`docs/design-system/`), manual de marca (`docs/marca/`), logo (`docs/logo/`) y colores de estado.
+- **Logo en la barra (pedido por Lucas).** Usa una versión con solo la «A», al 38 % del alto; la que lleva el nombre completo queda para otros usos. Es decorativo (`alt=""`) porque el nombre va al lado.
+
+## Colores de estado (pedido por Lucas, sin historia)
+
+- **Se quitan `red`, `amber`, `sky` y `slate`.** La interfaz queda solo con las escalas de marca (`text`, `background`, `primary`, `secondary`, `accent`).
+- **Gravedad por intensidad, no por tono.** Error y crítico: tinta sólida (`text-900` con texto `background-50`); advertencia y mayor: `background-200` con borde o anillo `text-900`; info y menor: `secondary-100`; éxito: `accent-100`. Como las escalas se invierten en el tema oscuro, ya no hacen falta variantes `dark:`.
+- **El botón `danger` es tinta sólida**, y el campo inválido de «Agregar repositorio» usa borde `text-900` más un anillo, además del mensaje en negrita.
+- **Se actualizó `CLAUDE.md`**, que permitía esos colores como excepción.
