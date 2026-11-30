@@ -379,15 +379,22 @@ function Test-Permisos([string]$node) {
         if (Test-Path $resultado) { Remove-Item $resultado -Force }
         $accionNode = New-ScheduledTaskAction -Execute $node -WorkingDirectory $raiz `
             -Argument "scripts\produccion\permisos.ts --rol $rol $argumentosAjenos $argumentosSuperiores"
+        # Sin esto, Windows no la arranca si el equipo esta a bateria (la configuracion por defecto).
+        $ajustesPrueba = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+            -ExecutionTimeLimit (New-TimeSpan -Minutes 5)
         Register-ScheduledTask -Force -TaskPath $carpeta -TaskName $nombre -Action $accionNode `
-            -RunLevel Limited -User "$env:COMPUTERNAME\$cuenta" -Password $claves[$cuenta] | Out-Null
+            -Settings $ajustesPrueba -RunLevel Limited -User "$env:COMPUTERNAME\$cuenta" `
+            -Password $claves[$cuenta] | Out-Null
         try {
+            $inicio = Get-Date
             Start-ScheduledTask -TaskPath $carpeta -TaskName $nombre
-            $limite = (Get-Date).AddSeconds(120)
+            $limite = $inicio.AddSeconds(120)
             while (-not (Test-Path $resultado) -and (Get-Date) -lt $limite) { Start-Sleep -Milliseconds 500 }
             if (-not (Test-Path $resultado)) {
-                $codigo = (Get-ScheduledTaskInfo -TaskPath $carpeta -TaskName $nombre).LastTaskResult
-                Write-Output "${cuenta}: sin resultado (la tarea devolvio $codigo)" | Out-Host
+                $info = Get-ScheduledTaskInfo -TaskPath $carpeta -TaskName $nombre
+                $detalle = if ($info.LastRunTime -lt $inicio) { 'la tarea no llego a arrancar' }
+                else { "la tarea devolvio $($info.LastTaskResult)" }
+                Write-Output "FALLA ${cuenta}: sin resultado ($detalle)" | Out-Host
                 $correcto = $false
                 continue
             }
