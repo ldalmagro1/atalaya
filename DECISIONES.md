@@ -208,3 +208,29 @@ Decisiones tomadas durante ATAL-5 que la historia no fijaba.
 - **Regla de ESLint.** Cubre todo `web/src` fuera de las carpetas de herramienta, no solo las cinco que nombra la historia; `types.ts` y `registry.ts` se pueden importar desde cualquier lado. Usa expresiones regulares, así que vale para carpetas nuevas sin mantener una lista.
 - **React Router.** El proyecto ya usa la serie 7 (actualización de Dependabot, PR #13); reemplaza lo anotado en ATAL-25.
 - **`package-lock.json`.** Se incluye la reescritura de las marcas `peer` que deja `npm install` (pedido por Lucas); no cambia ninguna versión.
+
+## ATAL-31
+
+- **Historia ampliada (pedido por Lucas).** Se suman el clon en `main`, la actualización diaria a las 4:00 y `npm run actualizar`; se actualizaron la historia en Jira y ADR-004, que decía «sin CD».
+- **Sin `cloudflared` (elegido por Lucas).** La historia original lo nombraba; queda para ATAL-30, porque no se publica nada sin Access y sin validar el JWT.
+- **Dependencias nuevas (confirmadas en el plan).** `@fastify/static` (MIT, oficial de Fastify) sirve la web con protección de rutas. `esbuild` (desarrollo, ya estaba en el lockfile) empaqueta cada servicio: el `dist/` de `tsc` no arranca porque `@atalaya/core` y `contracts` exponen TypeScript (ATAL-5).
+- **Salida de producción.** `<servicio>/dist/index.js`, a la misma profundidad que `src/` para que sigan valiendo las rutas relativas. `tsc` se mantiene: la ruta compilada del MCP no cambia. `runCoreMigrations` ubica sus migraciones a partir del paquete `@atalaya/core` y no de su propio archivo.
+- **Web en el gateway.** Solo con `SERVE_WEB=1`, que pone el lanzador; en desarrollo la sirve Vite. Además de `/api/*`, `/internal/*` inexistente responde 404 JSON. Un archivo de `assets/` que no existe devuelve `index.html`, como pide la historia. `assets/` se cachea un año; el resto se revalida.
+- **Scripts de producción en TypeScript sin dependencias**, ejecutados por Node (quita los tipos solo): funcionan aun mientras `npm ci` rehace `node_modules`.
+- **Tareas programadas y no un servicio de Windows,** que exigiría un binario externo (NSSM o WinSW). Inicio S4U (elegido: al encender, sin guardar la contraseña) y un disparador por minuto con `IgnoreNew`, que relanza el supervisor si muere y cubre el inicio rápido.
+- **Canal local.** Un named pipe (socket Unix en Linux) por clon sirve de candado y de pausa: la pausa dura lo que la conexión, así que un actualizador muerto no deja el servicio detenido. `servicio:detener` usa un archivo en `data/`.
+- **`npm ci --ignore-scripts`.** En un clon nuevo en Windows, npm corre `node-gyp rebuild` para `better-sqlite3` y falla sin Visual Studio, aunque el paquete trae el binario. De paso, la actualización automática no ejecuta scripts de instalación. Una dependencia futura que los necesite haría fallar la actualización y se volvería atrás.
+- **Respaldo y vuelta atrás.** Copia de la base y su WAL con los servicios detenidos (últimos 5). La base se restaura solo si la versión nueva llegó a arrancar. Se vuelve con `git reset --keep`, que no pisa cambios locales. «Falló» incluye no responder bien en tres minutos, también por una herramienta caída. Si un gateway responde fuera del servicio (por ejemplo `npm run dev`), no se actualiza.
+- **Logs.** Rotan a 5 MB con 5 copias; los escribe el supervisor, sin dependencias.
+- **Linux sin probar.** La guía trae unidades de systemd marcadas como no probadas.
+- **Tests de los scripts** en `scripts/`, que corren dentro de `npm test` y `npm run typecheck`.
+- **Prioridad normal en las tareas.** Windows las corre por defecto con prioridad baja: una actualización tardó unos 6 minutos con el servicio detenido; con prioridad 4, unos 2.
+- **Diseño en el mismo PR (pedido por Lucas),** fuera del alcance de la historia: sistema de diseño (`docs/design-system/`), manual de marca (`docs/marca/`), logo (`docs/logo/`) y colores de estado.
+- **Logo en la barra (pedido por Lucas).** Usa una versión con solo la «A», al 38 % del alto; la que lleva el nombre completo queda para otros usos. Es decorativo (`alt=""`) porque el nombre va al lado.
+
+## Colores de estado (pedido por Lucas, sin historia)
+
+- **Se quitan `red`, `amber`, `sky` y `slate`.** La interfaz queda solo con las escalas de marca (`text`, `background`, `primary`, `secondary`, `accent`).
+- **Gravedad por intensidad, no por tono.** Error y crítico: tinta sólida (`text-900` con texto `background-50`); advertencia y mayor: `background-200` con borde o anillo `text-900`; info y menor: `secondary-100`; éxito: `accent-100`. Como las escalas se invierten en el tema oscuro, ya no hacen falta variantes `dark:`.
+- **El botón `danger` es tinta sólida**, y el campo inválido de «Agregar repositorio» usa borde `text-900` más un anillo, además del mensaje en negrita.
+- **Se actualizó `CLAUDE.md`**, que permitía esos colores como excepción.

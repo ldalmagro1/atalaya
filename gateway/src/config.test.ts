@@ -47,6 +47,15 @@ describe('loadConfig', () => {
     );
   });
 
+  it('sirve la web compilada solo con SERVE_WEB=1', () => {
+    expect(loadConfig({ INTERNAL_TOKEN: TOKEN }).webDir).toBeNull();
+    expect(loadConfig({ INTERNAL_TOKEN: TOKEN, SERVE_WEB: '0' }).webDir).toBeNull();
+    expect(loadConfig({ INTERNAL_TOKEN: TOKEN, SERVE_WEB: '1' }).webDir).toBe(
+      resolve(REPO_ROOT, 'web', 'dist'),
+    );
+    expect(() => loadConfig({ INTERNAL_TOKEN: TOKEN, SERVE_WEB: 'si' })).toThrow(/SERVE_WEB/);
+  });
+
   it('devuelve un objeto inmutable', () => {
     const config = loadConfig({ INTERNAL_TOKEN: TOKEN });
     expect(Object.isFrozen(config)).toBe(true);

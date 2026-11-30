@@ -10,7 +10,7 @@ export function ErrorBox({
   return (
     <div
       role="alert"
-      className="rounded-xl border border-red-300 bg-red-100 p-4 text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200"
+      className="rounded-xl border border-text-900 bg-text-900 p-4 text-background-50"
     >
       <p className="font-bold">{title}</p>
       {children ? <div className="mt-1">{children}</div> : null}

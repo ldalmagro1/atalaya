@@ -3,12 +3,12 @@ import type { ReactNode } from 'react';
 export type BadgeVariant = 'critical' | 'major' | 'minor' | 'nit' | 'success' | 'error' | 'neutral';
 
 const variants: Record<BadgeVariant, string> = {
-  critical: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200',
-  major: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200',
-  minor: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200',
-  nit: 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200',
+  critical: 'bg-text-900 text-background-50',
+  major: 'bg-background-200 text-text-900 ring-1 ring-inset ring-text-900',
+  minor: 'bg-secondary-100 text-secondary-900',
+  nit: 'bg-background-100 text-text-800 ring-1 ring-inset ring-background-300',
   success: 'bg-accent-100 text-accent-900',
-  error: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200',
+  error: 'bg-text-900 text-background-50',
   neutral: 'bg-background-200 text-text-800',
 };
 

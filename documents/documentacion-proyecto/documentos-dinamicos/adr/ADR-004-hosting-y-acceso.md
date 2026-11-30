@@ -36,13 +36,14 @@ Reglas del escalón A:
 - El gateway valida el JWT de la cabecera `Cf-Access-Jwt-Assertion` (firma con las claves de `<equipo>.cloudflareaccess.com/cdn-cgi/access/certs`, `iss`, `aud`, `exp`) y rechaza lo que no lo traiga. Su CORS suma `https://atalaya-dev.lucasdalmagro.com`.
 - No se publica nada hasta que existan Tunnel, Access y la validación del JWT.
 - El MCP sigue siendo local (stdio) por ahora. El MCP remoto se resuelve en una historia aparte: la ruta `/mcp` necesitaría una política propia en Access (Service Auth o Bypass) o autenticación en el gateway.
-- Sin CD: el despliegue es manual (SE-006 queda fuera de alcance). `atalaya-dev` es el único ambiente.
+- La instalación local se actualiza sola desde `main` (*actualizado por ATAL-31*, que reemplaza «sin CD, despliegue manual»): corre desde un clon propio que una vez al día, a las 4:00, trae `main`, compila y reinicia; si falla, vuelve a la versión y la base anteriores. Es el equipo el que consulta a GitHub: no se expone ni se instala un runner. Desplegar fuera de la máquina local sigue fuera de alcance (SE-006). `atalaya-dev` es el único ambiente. Ver la [guía de instalación](../guia-instalacion.md).
 
 ## Consecuencias
 
 - (+) Costo cero y sin cambios en ADR-003 ni en el stack.
 - (+) El dominio se usa desde el primer día, y el nombre se conserva al pasar de un escalón a otro.
 - (−) La URL solo responde mientras el equipo esté encendido.
+- (−) Con la actualización automática, todo lo que llegue a `main` se ejecuta en el equipo con acceso a sus tokens. Depende de la protección de `main` y de la cuenta de GitHub.
 - (−) Desde Argentina, la nube en EE. UU. (escalón C) suma latencia; no se midió.
 - (−) Access exige un método de pago aunque el plan sea gratuito (según foros de la comunidad; no se pudo confirmar en documentación oficial).
 - (−) Cada persona sigue siendo un posible punto de falla: el equipo guarda el `.env` y la base, que hay que cifrar y respaldar.

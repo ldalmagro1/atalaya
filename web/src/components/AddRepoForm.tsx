@@ -58,7 +58,7 @@ export function AddRepoForm({ onAdded }: { onAdded: (repo: Repo) => void }) {
           spellCheck={false}
           aria-invalid={error !== null}
           aria-describedby={error ? errorId : undefined}
-          className="min-w-0 flex-1 rounded-xl border border-background-300 bg-background-50 px-3 py-2 text-text-900 placeholder:text-text-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 aria-[invalid=true]:border-red-600"
+          className="min-w-0 flex-1 rounded-xl border border-background-300 bg-background-50 px-3 py-2 text-text-900 placeholder:text-text-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 aria-[invalid=true]:border-text-900 aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-text-900"
         />
         <Button type="submit" disabled={saving}>
           {saving ? 'Agregando…' : 'Agregar repositorio'}
@@ -68,7 +68,7 @@ export function AddRepoForm({ onAdded }: { onAdded: (repo: Repo) => void }) {
         <p
           id={errorId}
           role="alert"
-          className={`text-red-800 dark:text-red-200 ${error.includes('GitHub') ? 'font-github' : ''}`}
+          className={`font-bold text-text-900 ${error.includes('GitHub') ? 'font-github' : ''}`}
         >
           {error}
         </p>

@@ -6,7 +6,8 @@ const variants: Record<ButtonVariant, string> = {
   primary:
     'bg-primary-500 hover:bg-primary-400 dark:hover:bg-primary-600 text-[rgb(12,13,13)] font-bold',
   secondary: 'bg-background-200 hover:bg-background-300 text-text-900',
-  danger: 'bg-red-600 hover:bg-red-700 text-white font-bold dark:bg-red-700 dark:hover:bg-red-600',
+  // Tinta sólida (negro en claro, blanco en oscuro): la acción más seria, sin color de estado.
+  danger: 'bg-text-900 hover:bg-text-700 text-background-50 font-bold',
   ghost: 'hover:bg-background-200 text-text-800',
   // Para las acciones que se refieren a GitHub: sin borde ni relleno, para que no compitan con el
   // contenido.

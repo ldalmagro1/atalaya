@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { PROJECT_NAME } from '@atalaya/contracts';
+import logo from '../assets/atalaya-icono.svg';
 import { PlatformProvider } from '../hooks/usePlatform';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button } from './Button';
@@ -21,8 +22,10 @@ export function Layout() {
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2">
             <Link
               to="/"
-              className="mr-2 font-heading text-xl font-bold text-text-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
+              className="mr-2 flex items-center gap-2 font-heading text-xl font-bold text-text-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
             >
+              {/* Decorativo: el nombre del enlace ya lo da el texto. */}
+              <img src={logo} alt="" width={32} height={32} className="h-8 w-8" />
               {PROJECT_NAME}
             </Link>
             {!isHome && <RepoMenu />}
