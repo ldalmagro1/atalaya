@@ -14,5 +14,14 @@ export default defineConfig({
     css: { include: [/main.css/] },
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],
+    coverage: {
+      provider: 'v8',
+      // Incluye también los archivos que ningún test importa.
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['**/*.test.{ts,tsx}', '**/*.d.ts', 'src/main.tsx', 'src/test-*.{ts,tsx}'],
+      reporter: ['text', 'json-summary'],
+      // Cobertura medida en ATAL-37, hacia abajo a múltiplo de 5 (ver DECISIONES.md).
+      thresholds: { lines: 90, branches: 85 },
+    },
   },
 });
