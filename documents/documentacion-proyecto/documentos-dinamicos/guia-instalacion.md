@@ -2,33 +2,63 @@
 
 Cómo dejar Atalaya funcionando en una computadora sin `npm run dev`: arranca al encender, se relanza si se cae y se actualiza sola desde `main`. Corresponde a los escalones A y B de [ADR-004](adr/ADR-004-hosting-y-acceso.md). Todo escucha solo en `127.0.0.1`; publicarla fuera del equipo (Cloudflare Tunnel y Access) es otra historia.
 
-Probado en Windows 11. La sección de Linux no está probada.
+La separación en cuentas de Windows **todavía no está probada en un equipo real**: el instalador comprueba los permisos y no instala las tareas si algo no da bien. La sección de Linux no está probada.
 
 ## Cómo queda
 
-- Un **clon aparte** en `main`, distinto de la carpeta donde se desarrolla, con su propio `.env` y su propia base.
-- La tarea **Servicio** corre al encender el equipo, sin iniciar sesión, y se vuelve a lanzar cada minuto si se cayó. Mantiene vivos el gateway (que sirve la web en `http://127.0.0.1:3001`) y las herramientas.
-- La tarea **Actualización** revisa `main` todos los días a las 4:00.
+- Un **clon aparte** en `main`, fuera de `C:\Users`, con su propio `.env` y su propia base.
+- La tarea **Servicio** corre al encender el equipo, sin iniciar sesión, con la cuenta `atalaya-servicios`, y se vuelve a lanzar si se cayó. Mantiene vivos el gateway (que sirve la web en `http://127.0.0.1:3001`) y las herramientas.
+- La tarea **Actualización** corre con la cuenta `atalaya-update`: revisa cada minuto si pediste una actualización y, todos los días a las 4:00, actualiza desde `main`.
+- Ninguna de las dos cuentas es administradora ni puede iniciar sesión.
 
-> **Riesgo de la actualización automática:** todo lo que llegue a `main` se ejecuta en este equipo, con acceso a los tokens del `.env`, incluidas las dependencias que se fusionen desde Dependabot. Mantén la protección de `main` (PR obligatorio y chequeos en verde) y el doble factor en la cuenta de GitHub. Para actualizar solo a mano, deshabilita la tarea Actualización en el Programador de tareas.
+## Quién puede qué
+
+| Carpeta del clon         | `atalaya-servicios` | `atalaya-update` | Tu usuario |
+| ------------------------ | ------------------- | ---------------- | ---------- |
+| Código, `.git`, `.env`   | Lee                 | Escribe          | Todo       |
+| `data/` (base y logs)    | Escribe             | Lee              | Todo       |
+| `operacion/actualizador` | Lee                 | Escribe          | Todo       |
+| `operacion/control`      | Lee                 | Escribe          | Todo       |
+
+El servicio y la actualización no se hablan por un canal: dejan archivos, cada uno donde solo él puede escribir. Un servicio comprometido no puede cambiar el código que se ejecuta, ni pedir actualizaciones, ni tocar el estado de la actualización. Además, el instalador niega tu perfil a las dos cuentas y les impide crear carpetas por encima del clon (Node busca módulos ahí).
+
+En `data/` escribe el servicio, así que lo que haya ahí puede ser un enlace plantado. Por eso:
+
+- La actualización no escribe en `data/`: la base la restaura el propio servicio, a pedido y con sus permisos.
+- `data/ancla.txt` es del administrador y las cuentas no pueden borrarlo. Mientras exista, `data/` no se puede convertir en un enlace. No lo borres.
+- Como administrador, `servicio:comprobar` detiene primero los procesos de las cuentas y revisa que no haya enlaces.
+- Con los servicios detenidos (pausa o `servicio:detener`), el servicio termina cualquier otro proceso de su cuenta y lo avisa en `servicio.log` con `ATENCIÓN`.
+- Solo SYSTEM y los administradores pueden crear tareas en la carpeta `\Atalaya\` del Programador. El instalador quita las tareas de las cuentas que no creó él.
+- Git se usa por su ruta en `C:\Program Files\Git`, sin buscarlo en el PATH, y la comprobación revisa que las cuentas no puedan escribir en las carpetas del PATH.
+- El gateway rechaza los pedidos cuyo `Host` no sea `127.0.0.1` o `localhost`: así una página web no puede usarlo con DNS rebinding.
+
+## Lo que esto no cubre
+
+- **Todo lo que llegue a `main` se ejecuta en este equipo,** con acceso a los tokens del `.env` y, cuando corres comandos o el MCP desde el clon, con tu usuario. Incluye las dependencias que se fusionen desde Dependabot. La actualización no verifica firmas: cualquiera con tu cuenta de GitHub o con un token que pueda fusionar (incluido el de `gh` que usan los agentes) puede llevar código a `main`. Mantén la protección de `main` (PR obligatorio y chequeos en verde) y el doble factor en GitHub. Para actualizar solo a pedido, instala las tareas y cambia la hora, o deshabilita la tarea Actualización (entonces tampoco atiende pedidos).
+- **Un servicio comprometido sigue leyendo el `.env` y la base** y puede salir a la red. Da a los tokens los permisos mínimos y una fecha de vencimiento.
+- Las dos cuentas leen lo que cualquier cuenta local pueda leer fuera de tu perfil. Guarda ahí fuera solo lo que no te importe que lean.
+- Varias instalaciones en el mismo equipo comparten las dos cuentas.
 
 ## 1. Requisitos
 
-- Node.js 24 o superior, instalado para el usuario que correrá Atalaya.
-- Git en el `PATH`.
+- Node.js 24 o superior **instalado para todos los usuarios**, en `C:\Program Files` (el instalador MSI oficial). Un `node.exe` dentro de tu perfil no sirve.
+- Git instalado para todos los usuarios, en `C:\Program Files\Git` (el instalador oficial).
 
-Comprobación: `node -v` muestra `v24` o más y `git --version` responde.
+Comprobación: `(Get-Command node).Source` empieza con `C:\Program Files`, `node -v` muestra `v24` o más y `Test-Path 'C:\Program Files\Git\cmd\git.exe'` dice `True`.
 
 ## 2. Clonar
 
-En una carpeta propia, que no se use para desarrollar:
+En una carpeta propia fuera de `C:\Users`, que no se use para desarrollar. En una consola de PowerShell **como administrador**:
 
 ```powershell
-git clone <url-del-repositorio> atalaya-prod
-cd atalaya-prod
+git clone <url-del-repositorio> C:\atalaya-prod
+cd C:\atalaya-prod
+icacls . /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" "$($env:USERNAME):(OI)(CI)F"
 ```
 
-Comprobación: `git status` dice que estás en `main` y sin cambios.
+El último comando es necesario: una carpeta creada en `C:\` la puede modificar cualquier cuenta local.
+
+Comprobación: `git status` dice que estás en `main` y sin cambios, e `icacls .` solo nombra a `SYSTEM`, `Administradores` y tu usuario.
 
 ## 3. Crear el `.env`
 
@@ -50,7 +80,7 @@ Comprobación: `git status` sigue sin cambios.
 ## 4. Primera instalación
 
 ```powershell
-npm run actualizar
+npm run actualizar:local
 ```
 
 Instala las dependencias, compila y anota la versión instalada. Comprobación: la última línea es `Resultado: actualizada.` (el aviso de que el servicio no está corriendo es esperable).
@@ -63,13 +93,18 @@ En una consola de PowerShell **como administrador**, dentro del clon:
 npm run servicio:instalar
 ```
 
-Las tareas corren con tu usuario sin guardar la contraseña (inicio de sesión S4U). Quedan en el Programador de tareas, carpeta `Atalaya`.
+Crea las dos cuentas, ajusta los permisos y, antes de registrar las tareas, corre una comprobación con cada cuenta. Cada línea debe empezar con `bien`; con alguna `FALLA` no se instala nada que quede corriendo. Para otra hora: `npm run servicio:instalar -- -Hora 05:00`.
+
+Cada cuenta recibe una contraseña aleatoria nueva en cada instalación y en cada `servicio:comprobar`. No se muestra ni se escribe en ningún archivo: la guarda solo el Programador de tareas, en el almacén protegido de Windows, que únicamente leen SYSTEM y los administradores. Windows no deja registrar tareas sin contraseña (S4U) para otra cuenta, ni siquiera a un administrador. Aunque alguien la conociera, las cuentas no pueden iniciar sesión en pantalla, por escritorio remoto ni por la red.
 
 Comprobaciones:
 
 1. `npm run servicio:estado` informa `Salud: bien`.
 2. `http://127.0.0.1:3001` abre la web, y recargar en `http://127.0.0.1:3001/configuracion` sigue funcionando.
-3. `npm run servicio:tareas` muestra las dos tareas y la próxima actualización a las 4:00.
+3. `npm run servicio:tareas` muestra las dos tareas, cada una con su cuenta.
+4. En una consola **normal**, `npm run actualizar` termina con `Resultado: sin-cambios.`
+
+`npm run servicio:comprobar` (como administrador) repite la comprobación de permisos. Detiene el servicio unos segundos y lo vuelve a lanzar; si hay una actualización en marcha, no corre.
 
 ## 6. Energía del equipo
 
@@ -119,39 +154,41 @@ Los comandos se corren en el clon instalado.
 | `npm run servicio:estado`      | Procesos, reinicios y salud                                   |
 | `npm run servicio:detener`     | Detiene los servicios hasta `iniciar`, también tras reiniciar |
 | `npm run servicio:iniciar`     | Los vuelve a arrancar                                         |
-| `npm run actualizar`           | Actualiza, compila y reinicia ahora; sin cambios no reinicia  |
+| `npm run actualizar`           | Pide actualizar ahora y muestra el resultado                  |
+| `npm run actualizar:local`     | Sin tareas instaladas: actualiza en la consola                |
+| `npm run servicio:comprobar`   | Comprueba los permisos de las cuentas (como administrador)    |
 | `npm run servicio:tareas`      | Estado de las tareas programadas                              |
-| `npm run servicio:desinstalar` | Quita las tareas (como administrador); no borra datos         |
+| `npm run servicio:desinstalar` | Quita tareas y cuentas (como administrador); no borra datos   |
 | `npm run prod`                 | Sin tareas instaladas: compila y arranca en la consola        |
 
 **Desarrollar en la misma computadora.** La instalación y `npm run dev` usan los mismos puertos: corre `npm run servicio:detener` en el clon instalado antes de desarrollar y `npm run servicio:iniciar` al terminar.
 
 ## Actualizaciones
 
-Cada corrida, programada o manual:
+`npm run actualizar` no toca el código con tu usuario: deja un pedido en `operacion/control` que la tarea atiende en un minuto como máximo. El pedido no dice qué instalar. Cada corrida, programada o pedida:
 
 1. No toca nada si el clon tiene cambios locales, está en otra rama o tiene commits que no están en `origin/main`.
 2. Si `main` es la versión instalada, no reinicia. Compara con lo instalado, así que un `git pull` hecho a mano también se aplica con `npm run actualizar`.
 3. Detiene el servicio, respalda la base, avanza `main`, instala, compila, arranca y espera hasta tres minutos a que todo responda.
-4. Si algo falla, vuelve a la versión anterior y, si la nueva llegó a arrancar, restaura la base. La corrida programada no reintenta ese commit; `npm run actualizar` sí.
+4. Si algo falla, vuelve a la versión anterior y, si la nueva llegó a arrancar, le pide al servicio que restaure la base. Si el servicio no está para hacerlo, la vuelta atrás queda pendiente y se reintenta. La corrida programada no reintenta ese commit; `npm run actualizar` sí.
 
-Si se corta a medias (por ejemplo, por un corte de luz), el servicio la deshace al arrancar, antes de levantar la versión nueva.
+Si se corta a medias (por ejemplo, por un corte de luz), el servicio no arranca hasta que la tarea Actualización la deshaga, lo que intenta enseguida y después cada diez minutos.
 
-El resultado queda en `data/logs/actualizacion.log`. Comprobación: la última línea `Resultado:` dice `actualizada` o `sin-cambios`.
+El resultado queda en `operacion/actualizador/actualizacion.log`. Comprobación: la última línea `Resultado:` dice `actualizada` o `sin-cambios`.
 
-**Si dice `No se pudo volver atrás`:** revisa en el log qué comando falló (suele ser la red), corrígelo y corre `npm run actualizar`, que primero completa la vuelta atrás.
+**Si dice `No se pudo volver atrás`:** los servicios quedan detenidos. Revisa en el log qué comando falló (suele ser la red), corrígelo y corre `npm run actualizar`, que primero completa la vuelta atrás.
 
 ## Logs y respaldos
 
-Todo queda en `data/`, que Git ignora.
+Quedan en `data/` y `operacion/`, que Git ignora.
 
 | Archivo                            | Contenido                           |
 | ---------------------------------- | ----------------------------------- |
 | `data/logs/servicio.log`           | Arranques, caídas y pausas          |
 | `data/logs/gateway.log`            | Salida del gateway                  |
 | `data/logs/pr-reviewer.log`        | Salida del revisor                  |
-| `data/logs/actualizacion.log`      | Cada actualización y su resultado   |
-| `data/respaldos/<fecha>-<commit>/` | La base antes de cada actualización |
+| `operacion/actualizador/actualizacion.log`      | Cada actualización y su resultado   |
+| `operacion/actualizador/respaldos/<fecha>-<commit>/` | La base antes de cada actualización |
 
 Cada log rota al llegar a 5 MB y se conservan 5 anteriores (`.1` a `.5`). De la base se conservan los últimos 5 respaldos. La base y sus respaldos pueden contener datos de repositorios privados sin cifrar: trátalos como el `.env`.
 
@@ -166,9 +203,19 @@ Solo hay que llevar el `.env` y la base.
 5. Comprobación: la web muestra los mismos repositorios y `npm run servicio:estado` informa `Salud: bien`.
 6. Borra la copia intermedia y, cuando todo funcione, el `.env` y `data/` del equipo viejo.
 
+## Pasar de una instalación anterior
+
+Las instalaciones hechas antes de separar las cuentas corren **como administrador** con tu usuario. No las actualices con sus propias tareas.
+
+1. **Antes de fusionar la corrección en `main`,** en el clon viejo y como administrador: `npm run servicio:desinstalar`.
+2. Cumple los requisitos del paso 1 (Node para todos los usuarios) y haz el paso 2 en la carpeta nueva.
+3. Copia el `.env` y los archivos `data\atalaya.db*` del clon viejo al nuevo.
+4. Sigue desde el paso 4 y registra de nuevo el MCP (paso 7).
+5. Cuando todo funcione, borra el clon viejo.
+
 ## Linux (no probado)
 
-Los pasos 1 a 4 son iguales (`cp` en lugar de `Copy-Item`). En lugar de las tareas de Windows se usan unidades de systemd. Reemplaza `<usuario>`, `<ruta>` y la ruta de `node`.
+Los pasos 1 a 4 son iguales (`cp` en lugar de `Copy-Item`, sin `icacls`). En lugar de las tareas de Windows se usan unidades de systemd con dos usuarios sin privilegios y sin inicio de sesión, con los permisos de la tabla de arriba (por ejemplo, con `setfacl`). Reemplaza `<usuario-servicios>`, `<usuario-actualizacion>`, `<ruta>` y la ruta de `node`. Git tiene que estar en `/usr/bin/git`. En Linux el servicio no termina procesos sueltos de su cuenta al pausar: ese barrido es solo de Windows.
 
 `/etc/systemd/system/atalaya.service`:
 
@@ -178,7 +225,7 @@ Description=Atalaya
 After=network-online.target
 
 [Service]
-User=<usuario>
+User=<usuario-servicios>
 WorkingDirectory=<ruta>/atalaya-prod
 ExecStart=/usr/bin/node scripts/produccion/servicio.ts --tarea
 Restart=always
@@ -198,20 +245,20 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-User=<usuario>
+User=<usuario-actualizacion>
 WorkingDirectory=<ruta>/atalaya-prod
-ExecStart=/usr/bin/node scripts/produccion/actualizar.ts --auto
+ExecStart=/usr/bin/node scripts/produccion/actualizar.ts --tarea --hora 04:00
 ```
 
 `/etc/systemd/system/atalaya-actualizacion.timer`:
 
 ```ini
 [Unit]
-Description=Actualizar Atalaya todos los días
+Description=Revisar cada minuto si hay que actualizar Atalaya
 
 [Timer]
-OnCalendar=*-*-* 04:00:00
-Persistent=true
+OnBootSec=1min
+OnUnitActiveSec=1min
 
 [Install]
 WantedBy=timers.target
@@ -222,4 +269,4 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now atalaya.service atalaya-actualizacion.timer
 ```
 
-Comprobación: `npm run servicio:estado` informa `Salud: bien` y `systemctl list-timers` muestra la próxima actualización.
+Comprobación: `npm run servicio:estado` informa `Salud: bien` y `systemctl list-timers` muestra la próxima revisión.

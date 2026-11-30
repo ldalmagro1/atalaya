@@ -1,4 +1,4 @@
-import type { Pausa } from './canal.ts';
+import type { Pausa } from './coordinacion.ts';
 import type { EnCurso, Estado } from './estado.ts';
 
 /** Todo lo que toca el sistema; los tests lo reemplazan. */
@@ -14,7 +14,8 @@ export interface Sistema {
   volver(commit: string): void;
   instalarYCompilar(): Promise<void>;
   respaldarBase(commit: string): string | null;
-  restaurarBase(respaldo: string | null): void;
+  /** Con las cuentas separadas, la restaura el servicio a pedido (ver `pedirRestauracion`). */
+  restaurarBase(respaldo: string | null): Promise<void>;
   /**
    * Detiene los servicios. `null` si no hay un servicio al que arrancar después (no está corriendo
    * o el usuario lo detuvo): en ese caso no se puede comprobar el arranque.
@@ -65,7 +66,7 @@ async function revertir(
     sistema.volver(enCurso.anterior);
     await sistema.instalarYCompilar();
     if (enCurso.arrancado && enCurso.respaldo !== undefined) {
-      sistema.restaurarBase(enCurso.respaldo);
+      await sistema.restaurarBase(enCurso.respaldo);
       avisar('Base restaurada desde el respaldo.');
     }
   } finally {

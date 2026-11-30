@@ -2,10 +2,38 @@
  * Respaldo de la base por copia de archivos. Solo es válido con los servicios detenidos: se copian
  * la base y su journal WAL juntos.
  */
-import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import {
+  constants,
+  copyFileSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  rmSync,
+} from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 
 const SUFIJOS = ['', '-wal', '-shm'];
+
+/**
+ * La base está en una carpeta donde escribe el servicio, y la copia la hace otra cuenta con más
+ * permisos: un enlace plantado ahí no debe llevar la lectura ni la escritura a otro archivo.
+ */
+function exigirCarpetaPropia(ruta: string): void {
+  if (lstatSync(dirname(ruta), { throwIfNoEntry: false })?.isSymbolicLink()) {
+    throw new Error(`${dirname(ruta)} es un enlace: revísalo.`);
+  }
+}
+
+function exigirArchivoPropio(ruta: string): boolean {
+  exigirCarpetaPropia(ruta);
+  const datos = lstatSync(ruta, { throwIfNoEntry: false });
+  if (!datos) return false;
+  if (!datos.isFile() || datos.nlink > 1) {
+    throw new Error(`${ruta} es un enlace o no es un archivo común: revísalo.`);
+  }
+  return true;
+}
 
 /** Copia la base a una carpeta nueva y conserva los últimos `conservar` respaldos. */
 export function respaldarBase(
@@ -19,7 +47,7 @@ export function respaldarBase(
   const destino = join(carpeta, `${marca}-${etiqueta}`);
   mkdirSync(destino, { recursive: true });
   for (const sufijo of SUFIJOS) {
-    if (existsSync(base + sufijo)) {
+    if (exigirArchivoPropio(base + sufijo)) {
       copyFileSync(base + sufijo, join(destino, basename(base) + sufijo));
     }
   }
@@ -34,10 +62,12 @@ export function restaurarBase(base: string, respaldo: string | null): void {
   if (respaldo !== null && !existsSync(join(respaldo, basename(base)))) {
     throw new Error(`El respaldo ${respaldo} no tiene la base.`);
   }
+  exigirCarpetaPropia(base);
   for (const sufijo of SUFIJOS) rmSync(base + sufijo, { force: true });
   if (respaldo === null) return;
   for (const sufijo of SUFIJOS) {
     const copia = join(respaldo, basename(base) + sufijo);
-    if (existsSync(copia)) copyFileSync(copia, base + sufijo);
+    // `EXCL`: si alguien volvió a poner algo en el destino, falla en lugar de escribir a través.
+    if (existsSync(copia)) copyFileSync(copia, base + sufijo, constants.COPYFILE_EXCL);
   }
 }

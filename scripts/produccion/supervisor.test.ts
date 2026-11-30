@@ -1,8 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { consultarEstado, direccion, escucharExclusivo, ocupado, pedirPausa } from './canal.ts';
 import { Supervisor, type OpcionesSupervisor, type Proceso } from './supervisor.ts';
 
 function procesoFalso(pid: number) {
@@ -118,38 +114,5 @@ describe('Supervisor', () => {
     await supervisor.pausar();
     supervisor.reanudar();
     expect(lanzados).toHaveLength(2);
-  });
-});
-
-describe('canal', () => {
-  let raiz: string;
-  beforeEach(() => void (raiz = mkdtempSync(join(tmpdir(), 'atalaya-canal-'))));
-  afterEach(() => rmSync(raiz, { recursive: true, force: true }));
-
-  it('sin servicio no hay estado ni pausa', async () => {
-    const ruta = direccion(raiz, 'servicio');
-    expect(await ocupado(ruta)).toBe(false);
-    expect(await consultarEstado(ruta)).toBeNull();
-    expect(await pedirPausa(ruta)).toBeNull();
-  });
-
-  it('es exclusivo, y la pausa dura lo que la conexión', async () => {
-    const { supervisor, vivos } = preparar();
-    const ruta = direccion(raiz, 'servicio');
-    const servidor = await escucharExclusivo(ruta, (socket) => supervisor.atender(socket));
-    try {
-      expect(await escucharExclusivo(ruta)).toBeNull();
-      supervisor.revisar();
-      expect(await consultarEstado(ruta)).toMatchObject({ estado: 'corriendo' });
-
-      const pausa = await pedirPausa(ruta);
-      expect(await consultarEstado(ruta)).toMatchObject({ estado: 'detenido' });
-      expect(vivos()).toBe(0);
-
-      pausa!.liberar();
-      await vi.waitFor(() => expect(vivos()).toBe(2));
-    } finally {
-      await new Promise((cerrado) => servidor!.close(cerrado));
-    }
   });
 });

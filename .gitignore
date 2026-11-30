@@ -6,6 +6,8 @@
 
 # Datos locales (base SQLite y su journal)
 data/
+# Estado de la instalación permanente
+operacion/
 *.db
 *.db-wal
 *.db-shm

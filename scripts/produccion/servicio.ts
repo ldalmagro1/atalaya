@@ -1,14 +1,17 @@
 /**
  * `npm start`: corre los servicios compilados, los relanza si se caen y guarda sus logs.
- * Con `--tarea` (lo pasa la tarea programada) sale cuando una actualización cambia estos scripts,
- * para que la tarea lo vuelva a lanzar con el código nuevo.
+ * Con `--tarea` (lo pasa la tarea programada) se niega a correr elevado, y sale cuando una
+ * actualización cambia estos scripts, para que la tarea lo vuelva a lanzar con el código nuevo.
  */
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { leerAjustes } from './ajustes.ts';
-import { direccion, escucharExclusivo, ocupado } from './canal.ts';
+import { barrerProcesos, puedeBarrer } from './barrido.ts';
+import { restaurarBase } from './base.ts';
+import { consultarServicio, Coordinador, escribirJson, leerSenal } from './coordinacion.ts';
+import { esElevado } from './cuenta.ts';
 import { leerEstado } from './estado.ts';
 import { Registro } from './registro.ts';
 import { SERVICIOS, type Servicio } from './servicios.ts';
@@ -21,6 +24,15 @@ const avisar = (mensaje: string) => {
   registro.linea(mensaje);
   console.log(mensaje);
 };
+
+if (porTarea && esElevado()) {
+  avisar('No se arranca: la tarea corre como administrador. Reinstala las tareas (ver la guía).');
+  process.exit(1);
+}
+if (consultarServicio(ajustes.informe).informe) {
+  console.log('El servicio ya está corriendo.');
+  process.exit(0);
+}
 
 /** Huella de estos scripts: cambia si una actualización los modifica. */
 function huella(): string {
@@ -61,6 +73,20 @@ function lanzar(servicio: Servicio): Proceso {
   };
 }
 
+/** Detiene todo, avisa que ya no está y sale. */
+function salir(): void {
+  clearInterval(ciclo);
+  void supervisor.apagar().then(() => {
+    escribirJson(ajustes.informe, {
+      latido: 0,
+      pausa: null,
+      restauracion: null,
+      ...supervisor.estado(),
+    });
+    process.exit(0);
+  });
+}
+
 const supervisor = new Supervisor({
   servicios: SERVICIOS,
   lanzar,
@@ -73,53 +99,40 @@ const supervisor = new Supervisor({
       return false;
     }
     avisar('Cambiaron los scripts de producción: se sale para que la tarea los vuelva a lanzar.');
-    void supervisor.apagar().then(() => process.exit(0));
+    salir();
     return true;
   },
 });
+const coordinador = new Coordinador(supervisor, avisar, {
+  // La base es de esta cuenta: la restaura el servicio y no la actualización (ver coordinacion.ts).
+  // El nombre ya viene validado: no tiene separadores, así que no sale de `respaldos/`.
+  restaurar: (respaldo) =>
+    restaurarBase(ajustes.base, respaldo === null ? null : join(ajustes.respaldos, respaldo)),
+  // Solo con la cuenta de servicios: con la de una persona terminaría sus programas.
+  ...(puedeBarrer(porTarea) ? { barrer: () => barrerProcesos() } : {}),
+});
 
-const canal = await escucharExclusivo(direccion(ajustes.raiz, 'servicio'), (socket) =>
-  supervisor.atender(socket),
-);
-if (!canal) {
-  console.log('El servicio ya está corriendo.');
-  process.exit(0);
+/** ¿Quedó una actualización sin terminar? Ante un estado ilegible, mejor no arrancar. */
+function aMedias(): boolean {
+  try {
+    return leerEstado(ajustes.estado).enCurso !== undefined;
+  } catch {
+    return true;
+  }
 }
-avisar('Servicio iniciado.');
 
+function revisar(): void {
+  const informe = coordinador.revisar(leerSenal(ajustes.senal), aMedias());
+  escribirJson(ajustes.informe, informe);
+}
+
+avisar('Servicio iniciado.');
 for (const senal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(senal, () => {
     avisar(`Apagando (${senal}).`);
-    void supervisor.apagar().then(() => process.exit(0));
+    salir();
   });
 }
-
-// Si una actualización quedó a medias, se deshace antes de arrancar: la versión nueva todavía no
-// debe tocar la base. Si hay una actualización en marcha, es suya y no se interviene.
-const actualizando = await ocupado(direccion(ajustes.raiz, 'actualizacion'));
-if (!actualizando && leerEstado(ajustes.estado).enCurso) {
-  void supervisor.pausar();
-  avisar('Hay una actualización sin terminar: se recupera antes de arrancar.');
-  const recuperacion = spawn(
-    process.execPath,
-    [join(import.meta.dirname, 'actualizar.ts'), '--recuperar'],
-    { cwd: ajustes.raiz, stdio: 'ignore', windowsHide: true },
-  );
-  // La recuperación pide su propia pausa; esta se suelta cuando ya la tiene.
-  let sostenida = true;
-  const soltar = () => {
-    if (!sostenida) return;
-    sostenida = false;
-    clearInterval(vigia);
-    supervisor.reanudar();
-  };
-  const vigia = setInterval(() => {
-    if (supervisor.cantidadDePausas() > 1) soltar();
-  }, 50);
-  recuperacion.once('exit', soltar);
-  recuperacion.once('error', soltar);
-}
-
-supervisor.revisar();
-// Detecta la marca de detenido (`npm run servicio:detener` e `iniciar`).
-setInterval(() => supervisor.revisar(), 500);
+// Atiende las pausas y la marca de detenido, y publica el estado.
+const ciclo = setInterval(revisar, 500);
+revisar();

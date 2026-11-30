@@ -62,7 +62,7 @@ function preparar(escenario: Escenario = {}) {
       mundo.pasos.push('respalda');
       return `respaldo:${mundo.base}`;
     },
-    restaurarBase: (respaldo) => {
+    restaurarBase: async (respaldo) => {
       expect(mundo.pausas, 'la base se restaura con el servicio detenido').toBeGreaterThan(0);
       mundo.base = respaldo!.replace('respaldo:', '');
       mundo.pasos.push('restaura');
