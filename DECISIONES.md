@@ -257,6 +257,15 @@ Una revisión encontró que, con procesos de la cuenta del servicio vivos, una c
 - **Tareas con contraseña y no S4U.** Al instalar en el equipo de Lucas (Windows 10.0.26300), registrar una tarea S4U para otra cuenta falla con `E_ACCESSDENIED` aun como administrador, en cualquier carpeta, con o sin los derechos de denegación y por la API COM; con contraseña funciona. El instalador pone una contraseña aleatoria nueva a cada cuenta en cada instalación y en cada `comprobar`, la usa solo en memoria y la deja guardada en el Programador (almacén protegido, solo SYSTEM y administradores). Al cambiarla actualiza la de las tareas ya registradas de esa cuenta, también las de otras instalaciones. Quien puede leerla ya es administrador; las cuentas siguen sin poder iniciar sesión.
 - **Sin probar en un equipo real:** el descriptor de la carpeta de tareas, el ancla con las cuentas, el barrido con la cuenta real y la comprobación completa.
 
+### Corrección: la pausa no alcanzaba para el barrido (pedido por Lucas)
+
+En producción, con el servicio corriendo, `npm run actualizar` fallaba siempre con «El servicio no cumplió la pausa a tiempo». La actualización esperaba 30 s, y con la cuenta `atalaya-servicios` el barrido terminaba entre 43 y 47 s después de pedida la pausa (con la cuenta de Lucas tarda 1,5 s; no se pudo medir con la del servicio porque su contraseña es aleatoria).
+
+- **Se mantiene que la pausa espere al primer barrido.** Era una decisión de Lucas; se descartó confirmarla antes. En cambio, el plazo de la actualización (`PLAZO_PAUSA_MS`) sale del tope del barrido (`LIMITE_BARRIDO_MS`, 60 s) más 30 s, que cubren detener a los hijos (a los 10 s se los fuerza). Si el barrido llega al tope, se lo corta, se anota y la pausa se confirma igual, como ya pasaba con un barrido que fallaba.
+- **El barrido ya no cuenta la consola de su propio PowerShell.** Como se lo lanza sin ventana, nace con un `conhost.exe` hijo que el script no excluía: cada barrido lo terminaba y avisaba «ATENCIÓN: se terminaron 1 procesos… servicio comprometido». Ahora excluye a los hijos del supervisor y del PowerShell.
+- **Log del barrido.** Sin barra de progreso (PowerShell la manda a stderr como CLIXML y tapaba el error real), errores en una línea sin la línea de comandos codificada, y aviso con la duración cuando un barrido pasa de 10 s, para ver en producción qué tan lento es.
+- **Para destrabar una instalación con la versión anterior:** `npm run servicio:detener`, esperar un minuto y `npm run actualizar`. Con el servicio detenido a mano, el barrido ya terminó cuando llega la pausa y se confirma al instante; después, `npm run servicio:iniciar`.
+
 ## Colores de estado (pedido por Lucas, sin historia)
 
 - **Se quitan `red`, `amber`, `sky` y `slate`.** La interfaz queda solo con las escalas de marca (`text`, `background`, `primary`, `secondary`, `accent`).

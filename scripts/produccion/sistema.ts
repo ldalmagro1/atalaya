@@ -3,6 +3,7 @@ import { existsSync, lstatSync } from 'node:fs';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import type { Sistema } from './actualizador.ts';
 import type { Ajustes } from './ajustes.ts';
+import { LIMITE_BARRIDO_MS } from './barrido.ts';
 import { respaldarBase, restaurarBase } from './base.ts';
 import { consultarServicio, type Emisor } from './coordinacion.ts';
 import type { Registro } from './registro.ts';
@@ -54,6 +55,14 @@ function npm({ raiz, cacheNpm }: Ajustes, args: string[], registro: Registro): P
   });
 }
 
+/**
+ * Plazo para que el servicio cumpla la pausa. La confirma recién después del primer barrido de
+ * procesos sueltos, así que tiene que alcanzar para el más lento: detener a los hijos (a los 10 s
+ * se los fuerza) más el tope del barrido, con margen. Con 30 s, un barrido lento con la cuenta del
+ * servicio hacía fallar todas las actualizaciones.
+ */
+export const PLAZO_PAUSA_MS = LIMITE_BARRIDO_MS + 30_000;
+
 export interface OpcionesPausa {
   /** Espera a un servicio que se está relanzando. */
   relanzamientoMs?: number;
@@ -73,7 +82,7 @@ export async function pausarServicio(
   huboServicio: boolean,
   {
     relanzamientoMs = 90_000,
-    pausaMs = 30_000,
+    pausaMs = PLAZO_PAUSA_MS,
     intervaloMs = 500,
     problema = problemaDeSalud,
   }: OpcionesPausa = {},

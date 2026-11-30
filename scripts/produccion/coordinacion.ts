@@ -57,6 +57,8 @@ export interface Senal {
 
 /** Cada cuánto se vuelven a buscar procesos sueltos mientras el servicio está detenido. */
 export const BARRIDO_MS = 10_000;
+/** Un barrido más largo que esto se anota en el log: demora la confirmación de la pausa. */
+export const BARRIDO_LENTO_MS = 10_000;
 
 export function vigente(latido: number, vigenciaMs: number, ahora = Date.now()): boolean {
   return Math.abs(ahora - latido) < vigenciaMs;
@@ -333,6 +335,7 @@ export class Coordinador {
     if (!barrer) return true;
     if (!this.#barriendo && (this.#barridoEn === null || ahora - this.#barridoEn >= BARRIDO_MS)) {
       this.#barriendo = true;
+      const inicio = Date.now();
       barrer()
         .then(({ terminados, fallidos }) => {
           if (terminados > 0) {
@@ -349,6 +352,10 @@ export class Coordinador {
         .finally(() => {
           this.#barriendo = false;
           this.#barridoEn = Date.now();
+          const duracion = this.#barridoEn - inicio;
+          if (duracion > BARRIDO_LENTO_MS) {
+            this.#avisar(`El barrido de procesos sueltos tardó ${Math.round(duracion / 1000)} s.`);
+          }
         });
     }
     return this.#barridoEn !== null;
