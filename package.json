@@ -32,7 +32,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepare": "husky",
-    "secrets:check": "secretlint \"**/*\""
+    "secrets:check": "secretlint \"**/*\"",
+    "check:bundle": "node scripts/check-bundle.ts",
+    "check:ui": "node scripts/check-ui.ts"
   },
   "devDependencies": {
     "@emnapi/core": "2.0.0-beta.2",

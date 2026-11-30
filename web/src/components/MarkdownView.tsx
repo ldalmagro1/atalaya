@@ -9,8 +9,8 @@ function withoutNode<T extends { node?: unknown }>(props: T): Omit<T, 'node'> {
 }
 
 /**
- * Renderiza Markdown como contenido no confiable: sin `rehype-raw`, el HTML crudo se muestra
- * como texto y nunca se interpreta. Los enlaces se abren sin `opener` ni `referrer`.
+ * Renderiza Markdown como contenido no confiable: sin complementos que interpreten HTML, el HTML
+ * crudo se muestra como texto y nunca se interpreta. Los enlaces se abren sin `opener` ni `referrer`.
  */
 export function MarkdownView({ children }: { children: string }) {
   return (
