@@ -2,7 +2,7 @@
 
 Cómo dejar Atalaya funcionando en una computadora sin `npm run dev`: arranca al encender, se relanza si se cae y se actualiza sola desde `main`. Corresponde a los escalones A y B de [ADR-004](adr/ADR-004-hosting-y-acceso.md). Todo escucha solo en `127.0.0.1`; publicarla fuera del equipo (Cloudflare Tunnel y Access) es otra historia.
 
-La separación en cuentas de Windows **todavía no está probada en un equipo real**: el instalador comprueba los permisos y no instala las tareas si algo no da bien. La sección de Linux no está probada.
+La separación en cuentas de Windows **todavía no está probada en un equipo real**: el instalador comprueba los permisos y no instala las tareas si algo no da bien.
 
 ## Cómo queda
 
@@ -212,61 +212,3 @@ Las instalaciones hechas antes de separar las cuentas corren **como administrado
 3. Copia el `.env` y los archivos `data\atalaya.db*` del clon viejo al nuevo.
 4. Sigue desde el paso 4 y registra de nuevo el MCP (paso 7).
 5. Cuando todo funcione, borra el clon viejo.
-
-## Linux (no probado)
-
-Los pasos 1 a 4 son iguales (`cp` en lugar de `Copy-Item`, sin `icacls`). En lugar de las tareas de Windows se usan unidades de systemd con dos usuarios sin privilegios y sin inicio de sesión, con los permisos de la tabla de arriba (por ejemplo, con `setfacl`). Reemplaza `<usuario-servicios>`, `<usuario-actualizacion>`, `<ruta>` y la ruta de `node`. Git tiene que estar en `/usr/bin/git`. En Linux el servicio no termina procesos sueltos de su cuenta al pausar: ese barrido es solo de Windows.
-
-`/etc/systemd/system/atalaya.service`:
-
-```ini
-[Unit]
-Description=Atalaya
-After=network-online.target
-
-[Service]
-User=<usuario-servicios>
-WorkingDirectory=<ruta>/atalaya-prod
-ExecStart=/usr/bin/node scripts/produccion/servicio.ts --tarea
-Restart=always
-RestartSec=5
-
-[Install]
-WantedBy=multi-user.target
-```
-
-`/etc/systemd/system/atalaya-actualizacion.service`:
-
-```ini
-[Unit]
-Description=Actualizar Atalaya
-Wants=network-online.target
-After=network-online.target
-
-[Service]
-Type=oneshot
-User=<usuario-actualizacion>
-WorkingDirectory=<ruta>/atalaya-prod
-ExecStart=/usr/bin/node scripts/produccion/actualizar.ts --tarea --hora 04:00
-```
-
-`/etc/systemd/system/atalaya-actualizacion.timer`:
-
-```ini
-[Unit]
-Description=Revisar cada minuto si hay que actualizar Atalaya
-
-[Timer]
-OnBootSec=1min
-OnUnitActiveSec=1min
-
-[Install]
-WantedBy=timers.target
-```
-
-```bash
-sudo systemctl daemon-reload
-sudo systemctl enable --now atalaya.service atalaya-actualizacion.timer
-```
-
-Comprobación: `npm run servicio:estado` informa `Salud: bien` y `systemctl list-timers` muestra la próxima revisión.
