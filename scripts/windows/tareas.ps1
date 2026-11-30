@@ -3,8 +3,9 @@
 #                  que no puede escribir el codigo.
 #   Actualizacion: cada minuto con la cuenta atalaya-update; atiende los pedidos y, a la hora
 #                  indicada, actualiza.
-# Ninguna de las dos cuentas es administradora ni puede iniciar sesion. Todo menos "estado"
-# requiere una consola de PowerShell "como administrador".
+# Ninguna de las dos cuentas es administradora ni puede iniciar sesion. Sus contrasenas son
+# aleatorias, nuevas en cada instalacion o comprobacion, y solo las guarda el Programador de tareas.
+# Todo menos "estado" requiere una consola de PowerShell "como administrador".
 # Los nombres de las tareas incluyen la carpeta del clon, para que dos instalaciones no se pisen.
 # Sin tildes a proposito: Windows PowerShell 5.1 lee este archivo como ANSI.
 param(
@@ -197,8 +198,8 @@ function Set-CarpetasSuperiores([string[]]$sids) {
     }
 }
 
-# Crea la cuenta si falta y devuelve su SID. La contrasena es aleatoria y no se guarda: las
-# tareas usan inicio S4U, que no la necesita.
+# Crea la cuenta si falta y devuelve su SID. La contrasena de creacion la reemplaza
+# Set-ClaveDeCuenta.
 function Install-Cuenta([string]$nombre) {
     $cuenta = Get-LocalUser -Name $nombre -ErrorAction SilentlyContinue
     if (-not $cuenta) {
@@ -216,6 +217,32 @@ function Install-Cuenta([string]$nombre) {
     if (-not (Test-Path $ocultas)) { New-Item -Path $ocultas -Force | Out-Null }
     New-ItemProperty -Path $ocultas -Name $nombre -Value 0 -PropertyType DWord -Force | Out-Null
     return $cuenta.SID.Value
+}
+
+# Contrasenas de esta corrida: solo en memoria, nunca en un archivo ni en la salida.
+$claves = @{}
+
+# Este Windows no deja registrar tareas S4U para otra cuenta, ni siquiera a un administrador
+# (E_ACCESSDENIED): las tareas usan una contrasena, que el Programador guarda en su almacen
+# protegido. Pone una aleatoria nueva y actualiza la que guardan las tareas ya registradas de la
+# cuenta (de esta u otra instalacion), que si no dejarian de arrancar.
+function Set-ClaveDeCuenta([string]$nombre) {
+    $bytes = New-Object byte[] 32
+    [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+    $clave = 'Aa1!' + [Convert]::ToBase64String($bytes)
+    Set-LocalUser -Name $nombre -Password (ConvertTo-SecureString $clave -AsPlainText -Force)
+    $sid = (Get-LocalUser -Name $nombre).SID.Value
+    $carpetaTareas = Get-CarpetaDeTareas
+    foreach ($tarea in @($carpetaTareas.GetTasks(1))) {
+        $definicion = $tarea.Definition
+        $id = "$($definicion.Principal.UserId)"
+        if ($id -match "(^|\\)$([regex]::Escape($nombre))$" -or $id -eq $sid) {
+            # 4: actualizar; 1: inicio con contrasena. Conserva el resto de la definicion.
+            $carpetaTareas.RegisterTaskDefinition($tarea.Name, $definicion, 4,
+                "$env:COMPUTERNAME\$nombre", $clave, 1) | Out-Null
+        }
+    }
+    $script:claves[$nombre] = $clave
 }
 
 function Assert-Requisitos([string]$node) {
@@ -322,15 +349,14 @@ function Register-Tareas([string]$node) {
             Argumentos = "scripts\produccion\actualizar.ts --tarea --hora $Hora" }
     )
     foreach ($d in $definiciones) {
-        $principal = New-ScheduledTaskPrincipal -UserId "$env:COMPUTERNAME\$($d.Cuenta)" `
-            -LogonType S4U -RunLevel Limited
         $ajustes = New-ScheduledTaskSettingsSet `
             -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
             -ExecutionTimeLimit $d.Limite -MultipleInstances IgnoreNew -Priority $prioridad
         $accionNode = New-ScheduledTaskAction -Execute $node -Argument $d.Argumentos -WorkingDirectory $raiz
         Register-ScheduledTask -Force -TaskPath $carpeta -TaskName $d.Nombre `
             -Description "Atalaya: $($d.Texto) ($raiz)" `
-            -Action $accionNode -Trigger $cadaMinuto -Settings $ajustes -Principal $principal | Out-Null
+            -Action $accionNode -Trigger $cadaMinuto -Settings $ajustes -RunLevel Limited `
+            -User "$env:COMPUTERNAME\$($d.Cuenta)" -Password $claves[$d.Cuenta] | Out-Null
     }
 }
 
@@ -351,11 +377,10 @@ function Test-Permisos([string]$node) {
         $destino = if ($rol -eq 'servicios') { 'data' } else { 'operacion\actualizador' }
         $resultado = Join-Path $raiz "$destino\permisos-$rol.json"
         if (Test-Path $resultado) { Remove-Item $resultado -Force }
-        $principal = New-ScheduledTaskPrincipal -UserId "$env:COMPUTERNAME\$cuenta" -LogonType S4U -RunLevel Limited
         $accionNode = New-ScheduledTaskAction -Execute $node -WorkingDirectory $raiz `
             -Argument "scripts\produccion\permisos.ts --rol $rol $argumentosAjenos $argumentosSuperiores"
         Register-ScheduledTask -Force -TaskPath $carpeta -TaskName $nombre -Action $accionNode `
-            -Principal $principal | Out-Null
+            -RunLevel Limited -User "$env:COMPUTERNAME\$cuenta" -Password $claves[$cuenta] | Out-Null
         try {
             Start-ScheduledTask -TaskPath $carpeta -TaskName $nombre
             $limite = (Get-Date).AddSeconds(120)
@@ -441,6 +466,8 @@ if ($Accion -eq 'comprobar') {
         Stop-ProcesosDeCuentas
         Assert-SinEnlaces (Join-Path $raiz 'data')
         Assert-Ancla $sids
+        Set-ClaveDeCuenta $cuentaServicios
+        Set-ClaveDeCuenta $cuentaActualizacion
         $correcto = Test-Permisos $node
         if (-not $cerrada) {
             Write-Output "FALLA la carpeta $carpeta del Programador deja crear tareas a cualquier cuenta."
@@ -452,6 +479,7 @@ if ($Accion -eq 'comprobar') {
         }
     }
     finally {
+        $claves.Clear()
         foreach ($nombre in $instaladas) { Enable-ScheduledTask -TaskPath $carpeta -TaskName $nombre | Out-Null }
         if ($instaladas -contains $tareaServicio) { Start-ScheduledTask -TaskPath $carpeta -TaskName $tareaServicio }
     }
@@ -467,6 +495,8 @@ Stop-ProcesosDeCuentas
 $usuario = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $sidServicios = Install-Cuenta $cuentaServicios
 $sidActualizacion = Install-Cuenta $cuentaActualizacion
+Set-ClaveDeCuenta $cuentaServicios
+Set-ClaveDeCuenta $cuentaActualizacion
 Set-PermisosDelClon $usuario $sidServicios $sidActualizacion
 Assert-Ancla @($sidServicios, $sidActualizacion)
 Set-CarpetasSuperiores @($sidServicios, $sidActualizacion)
@@ -482,6 +512,7 @@ if (-not (Test-Permisos $node)) {
 }
 
 Register-Tareas $node
+$claves.Clear()
 Start-ScheduledTask -TaskPath $carpeta -TaskName $tareaServicio
 Write-Output "Instaladas en el Programador de tareas, carpeta ${carpeta}:"
 Write-Output "  $tareaServicio"
