@@ -10,12 +10,14 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # En main cada commit conserva su resultado.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   chequeo:
     name: ${{ matrix.nombre }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -27,26 +29,73 @@ jobs:
           - nombre: Formato
             script: format:check
           - nombre: Tests
-            script: test
+            script: test:coverage
           - nombre: Build
             script: build
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: npm
       - run: npm ci
       - run: npm run ${{ matrix.script }}
+      - name: Resumen de cobertura
+        # También si falló un umbral: la tabla muestra cuál.
+        if: ${{ !cancelled() && matrix.nombre == 'Tests' }}
+        run: node scripts/ci/cobertura.ts
+
+  bundle:
+    name: Bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build -w @atalaya/web
+        # Valores falsos: si alguno llega al bundle, check:bundle lo encuentra.
+        env:
+          INTERNAL_TOKEN: atalaya-ci-marker-internal_token
+          GITHUB_TOKEN: atalaya-ci-marker-github_token
+          JIRA_API_TOKEN: atalaya-ci-marker-jira_api_token
+          JIRA_EMAIL: atalaya-ci-marker-jira_email
+      - run: npm run check:bundle
+      - run: npm run check:ui
+        if: ${{ !cancelled() }}
+
+  arranque:
+    name: Arranque
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run smoke
 
   secretos:
     name: Secretos
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v3
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -55,12 +104,15 @@ jobs:
     # La revisión compara las dependencias del PR contra su base: no aplica en push.
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
       pull-requests: write # solo para comentar el motivo cuando falla
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/dependency-review-action@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: high
           fail-on-scopes: runtime, development, unknown

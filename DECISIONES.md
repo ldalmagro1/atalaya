@@ -272,3 +272,18 @@ En producción, con el servicio corriendo, `npm run actualizar` fallaba siempre 
 - **Gravedad por intensidad, no por tono.** Error y crítico: tinta sólida (`text-900` con texto `background-50`); advertencia y mayor: `background-200` con borde o anillo `text-900`; info y menor: `secondary-100`; éxito: `accent-100`. Como las escalas se invierten en el tema oscuro, ya no hacen falta variantes `dark:`.
 - **El botón `danger` es tinta sólida**, y el campo inválido de «Agregar repositorio» usa borde `text-900` más un anillo, además del mensaje en negrita.
 - **Se actualizó `CLAUDE.md`**, que permitía esos colores como excepción.
+
+## ATAL-37
+
+- **Scripts en TypeScript (elegido por Lucas).** La historia los nombraba `.mjs`; son `.ts`, como los de producción, y entran en `tsc -p scripts`.
+- **Nombres de variables en el bundle (elegido por Lucas).** La web nombra `GITHUB_TOKEN` en textos de ayuda, así que `check:bundle` no falla con el nombre suelto sino con un acceso (`env.X`, `env['X']`) o un valor (`X="…"`, `X: "…"`, `X=…`). `xox` se busca como `xox[abprs]-`. No lee fuentes ni imágenes.
+- **`check:ui` es una búsqueda de texto (elegido por Lucas),** también en comentarios; se reescribió el de `MarkdownView.tsx`.
+- **Prueba de arranque.** Usa los puertos 3901 y 3911 para no chocar con desarrollo ni con la instalación permanente, vacía las variables de GitHub y Jira para no leer las del `.env`, y se niega a correr si en esa carpeta ya hay un servicio. La base es temporal, pero los logs quedan en `data/logs/`. En Windows termina el árbol con `taskkill`, sin apagado ordenado.
+- **Convenciones en su propio workflow,** con el evento `edited`: volver a correr un job usa el título y la descripción viejos.
+- **Commits (pedido por Lucas, fuera de la historia).** Convenciones exige `ATAL-N: ` en cada commit del PR, sin contar los merges, y rechaza `Co-Authored-By`. No exige que el número coincida con el del PR.
+- **Endurecimiento del CI (pedido por Lucas, fuera de la historia).** `persist-credentials: false`, `timeout-minutes`, `cancel-in-progress` solo en PRs y cada acción fijada por SHA con su versión en un comentario (Dependabot actualiza ambos). Un test lo exige.
+- **Interpolaciones en `run:`.** El test solo permite `${{ matrix.* }}`; todo lo demás va por `env:`.
+- **Umbrales de cobertura** (líneas / ramas), medidos con Node 24+ en Windows: gateway 95 / 80 (97,19 / 83,89), web 90 / 85 (92,2 / 87,45), pr-reviewer 85 / 60 (87,5 / 60), contracts 100 / 100, core 95 / 90 (95,34 / 90,67). Subirlos es una decisión explícita.
+- **Qué se mide.** Todo `src/`, también lo que ningún test importa. Fuera: tests y sus ayudantes (`test-*`, `mcp-test-service.ts`), `*.d.ts`, los `index.ts` que arrancan un proceso y `web/src/main.tsx`. «La configuración» de la historia se entiende como los archivos de configuración de las herramientas (quedan fuera de `src/`); los `config.ts` de cada servicio sí cuentan.
+- **`scripts/` sin umbral:** no es un workspace; sus tests corren en `test:coverage` sin medir cobertura.
+- **Sin instalación en Linux (pedido por Lucas, fuera de la historia).** El proyecto no se va a usar en Linux: se quitó de la guía de instalación la sección sin probar con las unidades de systemd, que ATAL-31 registraba aquí. El código de producción no cambia y el CI sigue en las máquinas Linux de GitHub, como pide la historia.
