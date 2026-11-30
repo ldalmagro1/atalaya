@@ -65,13 +65,17 @@ $usuario = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 # S4U: corre con tu usuario aunque no hayas iniciado sesion, sin guardar la contrasena.
 $principal = New-ScheduledTaskPrincipal -UserId $usuario -LogonType S4U -RunLevel Limited
 
+# Por defecto una tarea corre con prioridad baja (7), tambien de disco: la compilacion tardaba
+# minutos con el servicio detenido. 4 es la prioridad normal.
+$prioridad = 4
+
 function New-AccionNode([string]$argumentos) {
     New-ScheduledTaskAction -Execute $node -Argument $argumentos -WorkingDirectory $raiz
 }
 
 $ajustesServicio = New-ScheduledTaskSettingsSet `
     -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
-    -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
+    -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -Priority $prioridad
 $disparadores = @(
     (New-ScheduledTaskTrigger -AtStartup),
     # Si el proceso ya corre, no hace nada; si se cayo, lo vuelve a lanzar.
@@ -84,7 +88,7 @@ Register-ScheduledTask -Force -TaskPath $carpeta -TaskName $tareaServicio `
 
 $ajustesActualizacion = New-ScheduledTaskSettingsSet `
     -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
-    -ExecutionTimeLimit (New-TimeSpan -Hours 1) -MultipleInstances IgnoreNew
+    -ExecutionTimeLimit (New-TimeSpan -Hours 1) -MultipleInstances IgnoreNew -Priority $prioridad
 Register-ScheduledTask -Force -TaskPath $carpeta -TaskName $tareaActualizacion `
     -Description "Atalaya: actualiza desde main ($raiz)" `
     -Action (New-AccionNode 'scripts\produccion\actualizar.ts --auto') `
