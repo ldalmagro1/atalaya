@@ -285,8 +285,9 @@ function Set-PermisosDelClon([string]$usuario, [string]$servicios, [string]$actu
     Invoke-Icacls $datos /inheritance:r /grant:r `
         '*S-1-5-18:(OI)(CI)(F)' '*S-1-5-32-544:(OI)(CI)(F)' "*${usuario}:(OI)(CI)(F)" `
         "*${actualizacion}:(OI)(CI)(RX)"
-    # En data/ el servicio crea y modifica archivos, pero no puede borrar ni renombrar la carpeta.
-    Invoke-Icacls $datos /grant "*${servicios}:(W)" "*${servicios}:(OI)(CI)(IO)(M)"
+    # En data/ el servicio lista, crea y modifica archivos, pero no puede borrar ni renombrar la
+    # carpeta. Sin herencia del clon, la lectura de la propia carpeta hay que darla aparte.
+    Invoke-Icacls $datos /grant "*${servicios}:(RX)" "*${servicios}:(W)" "*${servicios}:(OI)(CI)(IO)(M)"
     # Si data/ fuera de una de las cuentas, podria darse permiso para borrar el ancla.
     Invoke-Icacls $datos /setowner '*S-1-5-32-544'
     # Ya sin procesos de las cuentas y sin enlaces: se recrea para que sea del administrador.
