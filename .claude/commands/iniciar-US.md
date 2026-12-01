@@ -51,7 +51,7 @@ Prohibido en esta limpieza: `--force` o `-f`, `git branch -D`, borrar carpetas a
 
 ## 4. Entender el contexto del repo
 
-Antes de planificar, revisa lo mínimo necesario: `README.md`, `DECISIONES.md`, los ADR en `documents/documentacion-proyecto/documentos-dinamicos/adr/` y los paquetes/servicios que la historia toca (`gateway`, `web`, `pr-reviewer`, `packages/*`). Respeta las decisiones ya tomadas; si la US las contradice, señálalo.
+Antes de planificar, revisa lo mínimo necesario: `README.md`, `DECISIONES.md`, los ADR en `docs/documentacion-proyecto/documentos-dinamicos/adr/` y los paquetes/servicios que la historia toca (`gateway`, `web`, `pr-reviewer`, `packages/*`). Respeta las decisiones ya tomadas; si la US las contradice, señálalo.
 
 ## 5. Devolver el plan
 
