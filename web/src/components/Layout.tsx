@@ -5,7 +5,9 @@ import { PlatformProvider } from '../hooks/usePlatform';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button } from './Button';
 import { buttonClass } from './buttonClass';
+import { LogoutLink } from './LogoutLink';
 import { RepoMenu } from './RepoMenu';
+import { SessionNotice } from './SessionNotice';
 import { ToolNav } from './ToolNav';
 
 export function Layout() {
@@ -49,10 +51,12 @@ export function Layout() {
               >
                 <span aria-hidden="true">{theme === 'dark' ? '☀' : '☾'}</span>
               </Button>
+              <LogoutLink />
             </div>
           </div>
         </header>
         <main className="mx-auto max-w-5xl space-y-6 px-4 pb-12 pt-6">
+          <SessionNotice />
           <Outlet />
         </main>
       </div>
