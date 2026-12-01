@@ -44,7 +44,7 @@ const schema = z.object({
       .string()
       .trim()
       .regex(
-        /^[a-z0-9-]+.cloudflareaccess.com$/,
+        /^[a-z0-9-]+\.cloudflareaccess\.com$/,
         'debe tener la forma <equipo>.cloudflareaccess.com',
       ),
   ),

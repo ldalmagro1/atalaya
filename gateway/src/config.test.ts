@@ -97,6 +97,9 @@ describe('loadConfig', () => {
     it.each([
       ['ACCESS_TEAM_DOMAIN', 'https://equipo-falso.cloudflareaccess.com'],
       ['ACCESS_TEAM_DOMAIN', 'sitio-ajeno.example'],
+      // Un punto sin escapar en la expresión regular dejaría pasar estos dos.
+      ['ACCESS_TEAM_DOMAIN', 'sitio-ajeno/cloudflareaccess.com'],
+      ['ACCESS_TEAM_DOMAIN', 'equipo-falso.cloudflareaccess-com'],
       ['ACCESS_AUD', 'valor corto'],
     ])('rechaza %s inválida sin mostrar su valor', (name, value) => {
       let message = '';
