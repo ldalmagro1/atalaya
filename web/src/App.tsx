@@ -3,6 +3,7 @@ import { Route, Routes, useRoutes, type RouteObject } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { Spinner } from './components/Spinner';
 import { AddRepoPage } from './pages/AddRepoPage';
+import { ClaudePage } from './pages/ClaudePage';
 import { HomePage } from './pages/HomePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { RepoPage } from './pages/RepoPage';
@@ -29,6 +30,7 @@ export function App() {
         <Route path="repos/nuevo" element={<AddRepoPage />} />
         <Route path="repos/:id" element={<RepoPage />} />
         <Route path="configuracion" element={<SettingsPage />} />
+        <Route path="claude" element={<ClaudePage />} />
         {webTools.map(({ toolId, routes }) =>
           routes ? (
             <Route
