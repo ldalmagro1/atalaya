@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { z } from 'zod';
+import type { AccessConfig } from './access.js';
 
 /** Raíz del repositorio: `gateway/src` → `..` → `..`. */
 export const REPO_ROOT = resolve(import.meta.dirname, '..', '..');
@@ -37,6 +38,22 @@ const schema = z.object({
   ),
   JIRA_EMAIL: optional(z.string().trim()),
   JIRA_API_TOKEN: optional(z.string().trim()),
+  /** Cloudflare Access (ADR-004): las dos activan el acceso público; sin ninguna, es solo local. */
+  ACCESS_TEAM_DOMAIN: optional(
+    z
+      .string()
+      .trim()
+      .regex(
+        /^[a-z0-9-]+.cloudflareaccess.com$/,
+        'debe tener la forma <equipo>.cloudflareaccess.com',
+      ),
+  ),
+  ACCESS_AUD: optional(
+    z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9]{32,128}$/, 'debe ser la etiqueta AUD de la aplicación de Access'),
+  ),
 });
 
 /** Credenciales de Jira del gateway. */
@@ -59,6 +76,8 @@ export interface GatewayConfig {
   readonly githubToken: string | null;
   /** Credenciales de Jira o `null` si falta alguna de las tres variables. Nunca se registran. */
   readonly jira: JiraCredentials | null;
+  /** Datos de Cloudflare Access o `null` si la instalación es solo local. */
+  readonly access: AccessConfig | null;
 }
 
 /**
@@ -84,7 +103,19 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
     JIRA_BASE_URL,
     JIRA_EMAIL,
     JIRA_API_TOKEN,
+    ACCESS_TEAM_DOMAIN,
+    ACCESS_AUD,
   } = result.data;
+  // Con una sola, alguien creyó publicar con control de acceso: mejor no arrancar.
+  if (Boolean(ACCESS_TEAM_DOMAIN) !== Boolean(ACCESS_AUD)) {
+    throw new Error(
+      'Configuración inválida del gateway (ACCESS_TEAM_DOMAIN y ACCESS_AUD: van las dos o ninguna)',
+    );
+  }
+  const access =
+    ACCESS_TEAM_DOMAIN && ACCESS_AUD
+      ? Object.freeze({ teamDomain: ACCESS_TEAM_DOMAIN, audience: ACCESS_AUD })
+      : null;
   const jira =
     JIRA_BASE_URL && JIRA_EMAIL && JIRA_API_TOKEN
       ? Object.freeze({
@@ -101,6 +132,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
     toolPorts: Object.freeze({ pr_reviewer: PR_REVIEWER_PORT }),
     githubToken: GITHUB_TOKEN?.trim() ? GITHUB_TOKEN.trim() : null,
     jira,
+    access,
   });
 }
 

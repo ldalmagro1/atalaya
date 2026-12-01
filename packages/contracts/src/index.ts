@@ -32,6 +32,7 @@ export type HealthResponse = z.infer<typeof healthResponseSchema>;
 export const toolsResponseSchema = z.object({ tools: z.array(ToolManifest) });
 export type ToolsResponse = z.infer<typeof toolsResponseSchema>;
 
+export * from './access.js';
 export * from './repoConfig.js';
 export * from './tools.js';
 export * from './mcp.js';

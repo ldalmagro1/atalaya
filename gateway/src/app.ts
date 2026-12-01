@@ -10,6 +10,15 @@ import {
   type GitHubApi,
   type JiraProvider,
 } from '@atalaya/core';
+import { PUBLIC_ORIGIN } from '@atalaya/contracts';
+import type { JWTVerifyGetKey } from 'jose';
+import {
+  ACCESS_JWT_HEADER,
+  PUBLIC_HOSTS,
+  createAccessVerifier,
+  registerAccessGuard,
+  type AccessConfig,
+} from './access.js';
 import type { JiraCredentials } from './config.js';
 import { RepoStore } from './repos/repo-store.js';
 import { repoToolRoutes } from './routes/repo-tools.js';
@@ -23,7 +32,7 @@ import { serveWeb } from './routes/web.js';
 import type { ToolEntry } from './tools.config.js';
 import { INTERNAL_TOKEN_HEADER, type FetchFn } from './upstream.js';
 
-/** Únicos orígenes con CORS: la web en desarrollo (ADR-001). */
+/** Orígenes con CORS en local: la web en desarrollo (ADR-001). Con Access se suma el publicado. */
 export const ALLOWED_ORIGINS = ['http://127.0.0.1:5173', 'http://localhost:5173'];
 
 /**
@@ -54,6 +63,10 @@ export interface BuildAppOptions {
   proxyTimeoutMs?: number;
   /** Valores de `Host` aceptados (ver `allowedHosts`); sin ellos no se comprueba (tests). */
   allowedHosts?: readonly string[] | null;
+  /** Cloudflare Access (ADR-004); sin él se rechaza todo pedido que venga de afuera. */
+  access?: AccessConfig | null;
+  /** Claves falsas para los tests; sin ellas se descargan las del equipo de Access. */
+  accessKeys?: JWTVerifyGetKey;
   /** Carpeta de la web compilada (producción); sin ella, la web la sirve Vite. */
   webDir?: string | null;
   /** Nivel de log y destino (los tests capturan los logs con `stream`). */
@@ -80,6 +93,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
           `req.headers["${INTERNAL_TOKEN_HEADER}"]`,
           'req.headers.authorization',
           'req.headers.cookie',
+          `req.headers["${ACCESS_JWT_HEADER}"]`,
           'res.headers["set-cookie"]',
         ],
         censor: '[REDACTED]',
@@ -89,17 +103,22 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   });
 
   registerErrorHandling(app);
+  const access = options.access ?? null;
   if (options.allowedHosts) {
-    const hosts = new Set(options.allowedHosts.map((host) => host.toLowerCase()));
+    const accepted = [...options.allowedHosts, ...(access ? PUBLIC_HOSTS : [])];
+    const hosts = new Set(accepted.map((host) => host.toLowerCase()));
     app.addHook('onRequest', async (request) => {
       if (!hosts.has(request.headers.host?.toLowerCase() ?? '')) {
         throw new AppError('HOST_NOT_ALLOWED', 'Host no permitido.', 403);
       }
     });
   }
+  registerAccessGuard(app, access ? createAccessVerifier(access, options.accessKeys) : null);
   // CORS solo en el contexto de `/api`: la ruta interna no lleva cabeceras CORS.
   await app.register(async (web) => {
-    await web.register(cors, { origin: ALLOWED_ORIGINS });
+    await web.register(cors, {
+      origin: access ? [...ALLOWED_ORIGINS, PUBLIC_ORIGIN] : ALLOWED_ORIGINS,
+    });
     await web.register(
       async (api) => {
         await api.register(healthRoutes, {
