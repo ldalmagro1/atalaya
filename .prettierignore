@@ -2,5 +2,5 @@ node_modules/
 dist/
 coverage/
 data/
-documents/
+docs/documentacion-proyecto/
 package-lock.json

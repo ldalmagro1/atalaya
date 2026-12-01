@@ -41,7 +41,7 @@ flowchart LR
 - **Servicios aislados.** Cada herramienta tiene su proceso, su puerto, sus tablas y sus pruebas, y no importa código de otra.
 - **Una sola base local.** Un archivo SQLite compartido, con tablas separadas por servicio.
 - **IA a través de Claude, no por API.** Las revisiones las hace Claude desde tu propia sesión, conectándose a Atalaya por MCP. Atalaya no guarda claves de modelos ni llama a ninguno por su cuenta.
-- **Todo local.** Los servicios escuchan solo en `127.0.0.1`.
+- **Todo local.** Los servicios escuchan solo en `127.0.0.1`. Opcionalmente, la instalación se publica con Cloudflare Tunnel y Access, sin abrir puertos.
 
 ## Principios
 
@@ -57,14 +57,14 @@ TypeScript (modo estricto) en un monorepo de npm workspaces · Node 24+ · Fasti
 
 ## Documentación
 
-- [Visión y no-objetivos](documents/documentacion-proyecto/documentos-pre-desarrollo/vision-y-no-objetivos.md)
-- [Estudio inicial](documents/documentacion-proyecto/documentos-pre-desarrollo/estudio-inicial.md)
-- [Alcances para una segunda etapa](documents/documentacion-proyecto/documentos-dinamicos/alcances-segunda-etapa.md)
+- [Visión y no-objetivos](docs/documentacion-proyecto/documentos-pre-desarrollo/vision-y-no-objetivos.md)
+- [Estudio inicial](docs/documentacion-proyecto/documentos-pre-desarrollo/estudio-inicial.md)
+- [Alcances para una segunda etapa](docs/documentacion-proyecto/documentos-dinamicos/alcances-segunda-etapa.md)
 - Decisiones de arquitectura:
-  - [ADR-001 · Servicios por herramienta y gateway](documents/documentacion-proyecto/documentos-dinamicos/adr/ADR-001-servicios-por-herramienta-y-gateway.md)
-  - [ADR-002 · Revisiones con IA vía MCP](documents/documentacion-proyecto/documentos-dinamicos/adr/ADR-002-revisiones-con-ia-via-mcp.md)
-  - [ADR-003 · Base de datos única](documents/documentacion-proyecto/documentos-dinamicos/adr/ADR-003-base-de-datos-unica.md)
-  - [ADR-004 · Hosting y acceso](documents/documentacion-proyecto/documentos-dinamicos/adr/ADR-004-hosting-y-acceso.md)
+  - [ADR-001 · Servicios por herramienta y gateway](docs/documentacion-proyecto/documentos-dinamicos/adr/ADR-001-servicios-por-herramienta-y-gateway.md)
+  - [ADR-002 · Revisiones con IA vía MCP](docs/documentacion-proyecto/documentos-dinamicos/adr/ADR-002-revisiones-con-ia-via-mcp.md)
+  - [ADR-003 · Base de datos única](docs/documentacion-proyecto/documentos-dinamicos/adr/ADR-003-base-de-datos-unica.md)
+  - [ADR-004 · Hosting y acceso](docs/documentacion-proyecto/documentos-dinamicos/adr/ADR-004-hosting-y-acceso.md)
 
 ## Hoja de ruta
 
@@ -117,7 +117,7 @@ Se corren desde la raíz del repositorio, después de `npm install`.
 
 ## Instalación permanente
 
-En producción no corren Vite ni `tsx`: el gateway sirve la web compilada y la API en `http://127.0.0.1:3001`. La [guía de instalación](documents/documentacion-proyecto/documentos-dinamicos/guia-instalacion.md) explica cómo dejarla arrancando al encender el equipo, con actualización diaria desde `main`, y cómo moverla a otra computadora.
+En producción no corren Vite ni `tsx`: el gateway sirve la web compilada y la API en `http://127.0.0.1:3001`. La [guía de instalación](docs/documentacion-proyecto/documentos-dinamicos/guia-instalacion.md) explica cómo dejarla arrancando al encender el equipo, con actualización diaria desde `main`, y cómo moverla a otra computadora. También explica cómo [publicarla en `atalaya.lucasdalmagro.com`](docs/documentacion-proyecto/documentos-dinamicos/guia-instalacion.md#publicarla-con-cloudflare), con inicio de sesión de GitHub.
 
 ## Web
 
@@ -161,7 +161,7 @@ atalaya/
 ├─ packages/
 │  ├─ contracts/    @atalaya/contracts    tipos y schemas compartidos
 │  └─ core/         @atalaya/core         librería compartida
-├─ documents/       documentación del proyecto
+├─ docs/            documentación, sistema de diseño y marca
 └─ DECISIONES.md    decisiones tomadas fuera de lo especificado
 ```
 

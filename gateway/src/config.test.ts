@@ -67,6 +67,52 @@ describe('loadConfig', () => {
     expect(JSON.stringify(config)).not.toContain('valor-ajeno');
   });
 
+  describe('Access', () => {
+    const accessEnv = {
+      INTERNAL_TOKEN: TOKEN,
+      ACCESS_TEAM_DOMAIN: 'equipo-falso.cloudflareaccess.com',
+      ACCESS_AUD: 'f'.repeat(64),
+    };
+
+    it('sin las variables (o vacías), access es null', () => {
+      expect(loadConfig({ INTERNAL_TOKEN: TOKEN }).access).toBeNull();
+      expect(
+        loadConfig({ ...accessEnv, ACCESS_TEAM_DOMAIN: '', ACCESS_AUD: ' ' }).access,
+      ).toBeNull();
+    });
+
+    it('con las dos, las lee en un objeto inmutable', () => {
+      const { access } = loadConfig(accessEnv);
+      expect(access).toEqual({
+        teamDomain: 'equipo-falso.cloudflareaccess.com',
+        audience: 'f'.repeat(64),
+      });
+      expect(Object.isFrozen(access)).toBe(true);
+    });
+
+    it.each(['ACCESS_TEAM_DOMAIN', 'ACCESS_AUD'])('no arranca si falta %s', (name) => {
+      expect(() => loadConfig({ ...accessEnv, [name]: undefined })).toThrow(/las dos o ninguna/);
+    });
+
+    it.each([
+      ['ACCESS_TEAM_DOMAIN', 'https://equipo-falso.cloudflareaccess.com'],
+      ['ACCESS_TEAM_DOMAIN', 'sitio-ajeno.example'],
+      // Un punto sin escapar en la expresión regular dejaría pasar estos dos.
+      ['ACCESS_TEAM_DOMAIN', 'sitio-ajeno/cloudflareaccess.com'],
+      ['ACCESS_TEAM_DOMAIN', 'equipo-falso.cloudflareaccess-com'],
+      ['ACCESS_AUD', 'valor corto'],
+    ])('rechaza %s inválida sin mostrar su valor', (name, value) => {
+      let message = '';
+      try {
+        loadConfig({ ...accessEnv, [name]: value });
+      } catch (error) {
+        message = error instanceof Error ? error.message : '';
+      }
+      expect(message).toContain(name);
+      expect(message).not.toContain(value);
+    });
+  });
+
   describe('Jira', () => {
     const jiraEnv = {
       INTERNAL_TOKEN: TOKEN,

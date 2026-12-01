@@ -1,6 +1,6 @@
 # Instalación permanente de Atalaya
 
-Cómo dejar Atalaya funcionando en una computadora sin `npm run dev`: arranca al encender, se relanza si se cae y se actualiza sola desde `main`. Corresponde a los escalones A y B de [ADR-004](adr/ADR-004-hosting-y-acceso.md). Todo escucha solo en `127.0.0.1`; publicarla fuera del equipo (Cloudflare Tunnel y Access) es otra historia.
+Cómo dejar Atalaya funcionando en una computadora sin `npm run dev`: arranca al encender, se relanza si se cae y se actualiza sola desde `main`. Corresponde a los escalones A y B de [ADR-004](adr/ADR-004-hosting-y-acceso.md). Todo escucha solo en `127.0.0.1`. Para abrirla desde fuera del equipo, ver [Publicarla con Cloudflare](#publicarla-con-cloudflare).
 
 La separación en cuentas de Windows **todavía no está probada en un equipo real**: el instalador comprueba los permisos y no instala las tareas si algo no da bien.
 
@@ -30,7 +30,7 @@ En `data/` escribe el servicio, así que lo que haya ahí puede ser un enlace pl
 - Con los servicios detenidos (pausa o `servicio:detener`), el servicio termina cualquier otro proceso de su cuenta y lo avisa en `servicio.log` con `ATENCIÓN`.
 - Solo SYSTEM y los administradores pueden crear tareas en la carpeta `\Atalaya\` del Programador. El instalador quita las tareas de las cuentas que no creó él.
 - Git se usa por su ruta en `C:\Program Files\Git`, sin buscarlo en el PATH, y la comprobación revisa que las cuentas no puedan escribir en las carpetas del PATH.
-- El gateway rechaza los pedidos cuyo `Host` no sea `127.0.0.1` o `localhost`: así una página web no puede usarlo con DNS rebinding.
+- El gateway rechaza los pedidos cuyo `Host` no sea `127.0.0.1` o `localhost` (o el dominio publicado, con Access configurado): así una página web no puede usarlo con DNS rebinding.
 
 ## Lo que esto no cubre
 
@@ -144,6 +144,91 @@ claude mcp add --scope user --transport stdio atalaya -- node <ruta-del-clon>\ga
 ```
 
 Si ya estaba registrado con otra carpeta, quítalo antes con `claude mcp remove --scope user atalaya`. Comprobación: `/mcp` en Claude Code muestra `atalaya` conectado.
+
+## Publicarla con Cloudflare
+
+Opcional: abre la instalación en `https://atalaya.lucasdalmagro.com` con Cloudflare Tunnel y Access ([ADR-004](adr/ADR-004-hosting-y-acceso.md)). No abre puertos y la URL solo responde con el equipo encendido. Se probó en un equipo real, salvo el rechazo de otra cuenta, el acceso desde otra red, el cierre de sesión y el aviso de sesión vencida. Los paneles de Cloudflare y GitHub pueden cambiar de nombres.
+
+**Sigue el orden.** La ruta pública se crea al final: antes tienen que existir la aplicación de Access y la validación del JWT en el gateway.
+
+### a. GitHub como proveedor de identidad
+
+1. En Cloudflare Zero Trust, crea la organización si no existe, elige el plan gratuito (hasta 50 usuarios; pide una tarjeta igual) y anota el dominio del equipo (`<equipo>.cloudflareaccess.com`).
+2. En GitHub (_Settings → Developer settings → OAuth Apps_), crea una OAuth App con _Homepage URL_ `https://<equipo>.cloudflareaccess.com` y _Authorization callback URL_ `https://<equipo>.cloudflareaccess.com/cdn-cgi/access/callback`.
+3. En Zero Trust, agrega el proveedor GitHub con el _Client ID_ y el _Client Secret_ ([guía oficial](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/github/)). El secreto queda solo en Cloudflare.
+
+Comprobación: la prueba del proveedor en el panel termina bien.
+
+### b. Aplicación de Access
+
+1. Crea una aplicación _Self-hosted_ para `atalaya.lucasdalmagro.com`, sin ruta, así cubre todo el dominio.
+2. Deja GitHub como único método de inicio de sesión (sin _One-time PIN_).
+3. Crea una sola política _Allow_ que incluya solo el correo de tu cuenta de GitHub. No agregues políticas _Bypass_ ni _Service Auth_.
+4. Elige la duración de la sesión (por ejemplo, 24 horas).
+5. Copia la etiqueta _Application Audience (AUD)_.
+
+### c. Gateway
+
+En el `.env` del clon instalado:
+
+```
+ACCESS_TEAM_DOMAIN=<equipo>.cloudflareaccess.com
+ACCESS_AUD=<etiqueta AUD>
+```
+
+Cuando exista `WEB_BASE_URL` (ATAL-8), pon `https://atalaya.lucasdalmagro.com`. Reinicia con `npm run servicio:detener` y `npm run servicio:iniciar`. Con una sola de las dos variables, el gateway no arranca.
+
+Comprobación: `npm run servicio:estado` informa `Salud: bien` y este pedido, que imita al túnel, responde `401`:
+
+```powershell
+curl.exe -i -H "Host: atalaya.lucasdalmagro.com" http://127.0.0.1:3001/api/health
+```
+
+### d. `cloudflared` como servicio sin privilegios
+
+1. En Zero Trust, crea un túnel de tipo _Cloudflared_. **No corras el comando de instalación que muestra el panel**: dejaría el token en la configuración del servicio. Copia solo el token (el texto largo que sigue a `--token` o `install`). Todavía no agregues la ruta pública.
+2. Instala `cloudflared` 2025.6.1 o superior: `winget install --id Cloudflare.cloudflared`.
+3. En una consola de PowerShell **nueva y como administrador**:
+
+```powershell
+$exe = (Get-Command cloudflared).Source
+$dir = "$env:ProgramData\cloudflared"
+$token = "$dir\token"
+New-Service -Name cloudflared -StartupType Automatic -BinaryPathName "`"$exe`" tunnel --no-autoupdate run --token-file `"$token`""
+sc.exe config cloudflared obj= "NT SERVICE\cloudflared"
+sc.exe failure cloudflared reset= 86400 actions= restart/10000/restart/60000/restart/60000
+New-Item -ItemType Directory -Force $dir
+icacls $dir /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" "NT SERVICE\cloudflared:(OI)(CI)R"
+notepad $token
+```
+
+4. Pega el token en el archivo, guárdalo, cierra el Bloc de notas y corre `Start-Service cloudflared`.
+
+Comprobaciones:
+
+- `$exe` empieza con `C:\Program Files`.
+- `(Get-CimInstance Win32_Service -Filter "Name='cloudflared'").StartName` dice `NT SERVICE\cloudflared`.
+- `icacls $token` solo nombra a `SYSTEM`, `Administradores` y `NT SERVICE\cloudflared`.
+- El panel muestra el túnel como _Healthy_.
+
+### e. Ruta pública
+
+En el túnel, agrega la ruta pública `atalaya.lucasdalmagro.com` con el servicio `HTTP` `127.0.0.1:3001`, sin cambiar el encabezado `Host`. Cloudflare crea el registro DNS.
+
+### f. Comprobaciones finales
+
+1. `curl.exe -sI https://atalaya.lucasdalmagro.com` responde una redirección a `<equipo>.cloudflareaccess.com`.
+2. En otra red, el dominio pide iniciar sesión con GitHub, abre la web y muestra **Cerrar sesión**.
+3. Con otra cuenta de GitHub, Access niega el acceso.
+4. En el equipo, `Get-NetTCPConnection -State Listen -LocalPort 3001,3101` muestra solo `127.0.0.1`.
+5. `http://127.0.0.1:3001` sigue funcionando sin iniciar sesión.
+
+### Mantener y dejar de publicar
+
+- **Actualizar `cloudflared`:** no lo hace solo. Cada tanto, como administrador: `winget upgrade --id Cloudflare.cloudflared` y `Restart-Service cloudflared`.
+- **Cambiar el token:** genera uno nuevo en el panel, reemplaza el contenido del archivo y reinicia el servicio.
+- **Dejar de publicar:** quita la ruta pública en el panel; después `Stop-Service cloudflared` y `sc.exe delete cloudflared`, borra `$env:ProgramData\cloudflared` y vacía las dos variables del `.env`.
+- **Mover a otro equipo:** repite los pasos d y f allí y detén el servicio en el equipo viejo. El `.env` ya lleva las variables.
 
 ## Uso diario
 

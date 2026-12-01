@@ -31,6 +31,7 @@ const app = await buildApp({
   jira: config.jira,
   webDir: config.webDir,
   allowedHosts: allowedHosts(config.port),
+  access: config.access,
 });
 app.addHook('onClose', async () => {
   db.close();

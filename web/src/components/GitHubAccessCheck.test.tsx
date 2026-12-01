@@ -42,7 +42,7 @@ describe('GitHubAccessCheck', () => {
     // Sin body no se declara `content-type`.
     const init = fetchMock.mock.calls[0]?.[1];
     expect(init?.body).toBeUndefined();
-    expect(init?.headers).toEqual({ accept: 'application/json' });
+    expect(init?.headers).not.toHaveProperty('content-type');
   });
 
   it.each([

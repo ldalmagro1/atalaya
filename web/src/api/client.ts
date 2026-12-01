@@ -4,6 +4,7 @@ import {
   RepoCheckResult,
   RepoDetailView,
   RepoListResponse,
+  SESSION_ERROR_CODES,
   apiErrorSchema,
   healthResponseSchema,
   toolsResponseSchema,
@@ -30,6 +31,48 @@ export class ApiRequestError extends Error {
   }
 }
 
+const sessionListeners = new Set<() => void>();
+
+/** Avisa cuando un pedido descubre que la sesión de Access venció. Devuelve cómo darse de baja. */
+export function onSessionExpired(listener: () => void): () => void {
+  sessionListeners.add(listener);
+  return () => {
+    sessionListeners.delete(listener);
+  };
+}
+
+function sessionExpired(status: number): ApiRequestError {
+  sessionListeners.forEach((listener) => listener());
+  return new ApiRequestError(
+    {
+      code: 'SESSION_EXPIRED',
+      message: 'Tu sesión venció. Recarga la página para volver a iniciar sesión.',
+    },
+    status,
+  );
+}
+
+const isJson = (response: Response): boolean =>
+  /^application\/([\w.+-]+\+)?json\b/i.test(response.headers.get('content-type') ?? '');
+
+/**
+ * Señales de sesión vencida: Access redirige al login o responde algo que no es JSON, y el gateway
+ * responde 401 con un código de sesión. Un 5xx sin JSON es una caída, no una sesión vencida.
+ */
+function isSessionExpired(response: Response, payload: unknown): boolean {
+  // Con `redirect: 'manual'` el navegador oculta la redirección: tipo `opaqueredirect` y estado 0.
+  if (response.type === 'opaqueredirect' || response.redirected) return true;
+  if (response.status >= 300 && response.status < 400) return true;
+  if (response.status === 401) {
+    const error = apiErrorSchema.safeParse(payload);
+    if (!error.success) return true;
+    return (SESSION_ERROR_CODES as readonly string[]).includes(error.data.code);
+  }
+  // El 204 no trae cuerpo, así que tampoco `content-type`.
+  if (response.status === 204) return false;
+  return (response.ok || response.status === 403) && !isJson(response);
+}
+
 /** Toda la web habla solo con el gateway, por rutas relativas `/api/...` (proxy de Vite en dev). */
 const API_BASE = '/api';
 
@@ -42,7 +85,11 @@ interface RequestOptions {
 /** Hace el pedido y devuelve el cuerpo de una respuesta correcta (`undefined` si no es JSON). */
 async function send(path: string, { method, body, signal }: RequestOptions) {
   // Sin body no se declara `content-type`: Fastify rechaza un JSON vacío.
-  const headers: Record<string, string> = { accept: 'application/json' };
+  // Con `x-requested-with`, Access puede responder 401 en lugar de redirigir.
+  const headers: Record<string, string> = {
+    accept: 'application/json',
+    'x-requested-with': 'XMLHttpRequest',
+  };
   if (body !== undefined) headers['content-type'] = 'application/json';
 
   let response: Response;
@@ -52,6 +99,8 @@ async function send(path: string, { method, body, signal }: RequestOptions) {
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
       signal,
+      // Seguir la redirección al login (otro origen) fallaría como un error de red.
+      redirect: 'manual',
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
@@ -67,6 +116,8 @@ async function send(path: string, { method, body, signal }: RequestOptions) {
   } catch {
     payload = undefined;
   }
+
+  if (isSessionExpired(response, payload)) throw sessionExpired(response.status);
 
   if (!response.ok) {
     const parsedError = apiErrorSchema.safeParse(payload);
