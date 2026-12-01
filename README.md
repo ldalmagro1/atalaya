@@ -41,7 +41,7 @@ flowchart LR
 - **Servicios aislados.** Cada herramienta tiene su proceso, su puerto, sus tablas y sus pruebas, y no importa código de otra.
 - **Una sola base local.** Un archivo SQLite compartido, con tablas separadas por servicio.
 - **IA a través de Claude, no por API.** Las revisiones las hace Claude desde tu propia sesión, conectándose a Atalaya por MCP. Atalaya no guarda claves de modelos ni llama a ninguno por su cuenta.
-- **Todo local.** Los servicios escuchan solo en `127.0.0.1`.
+- **Todo local.** Los servicios escuchan solo en `127.0.0.1`. Opcionalmente, la instalación se publica con Cloudflare Tunnel y Access, sin abrir puertos.
 
 ## Principios
 
@@ -117,7 +117,7 @@ Se corren desde la raíz del repositorio, después de `npm install`.
 
 ## Instalación permanente
 
-En producción no corren Vite ni `tsx`: el gateway sirve la web compilada y la API en `http://127.0.0.1:3001`. La [guía de instalación](docs/documentacion-proyecto/documentos-dinamicos/guia-instalacion.md) explica cómo dejarla arrancando al encender el equipo, con actualización diaria desde `main`, y cómo moverla a otra computadora.
+En producción no corren Vite ni `tsx`: el gateway sirve la web compilada y la API en `http://127.0.0.1:3001`. La [guía de instalación](docs/documentacion-proyecto/documentos-dinamicos/guia-instalacion.md) explica cómo dejarla arrancando al encender el equipo, con actualización diaria desde `main`, y cómo moverla a otra computadora. También explica cómo [publicarla en `atalaya.lucasdalmagro.com`](docs/documentacion-proyecto/documentos-dinamicos/guia-instalacion.md#publicarla-con-cloudflare), con inicio de sesión de GitHub.
 
 ## Web
 

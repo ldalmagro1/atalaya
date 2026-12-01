@@ -1,12 +1,12 @@
 # ADR-004 · Hosting local con Cloudflare Tunnel y Access, con escalones de escalado
 
-Nov 23, 2026 · @Lucas · v0.1
+Nov 23, 2026 · @Lucas · v0.2
 
 *Estado:* Aceptada. *Depende de:* ADR-001, ADR-002 y ADR-003. *Origen:* ATAL-26 (discovery de hosting).
 
 ## Contexto
 
-Se quiere abrir Atalaya desde cualquier computadora con `atalaya-dev.lucasdalmagro.com` (dominio con DNS en Cloudflare), sin gastar en hosting. ADR-003 exige un solo host o volumen con SQLite (WAL). La meta de largo plazo es multiusuario (login con GitHub, cada persona ve sus repos), pero se arranca con un solo usuario.
+Se quiere abrir Atalaya desde cualquier computadora con `atalaya.lucasdalmagro.com` (dominio con DNS en Cloudflare), sin gastar en hosting. (*ATAL-30:* el subdominio previsto era `atalaya-dev`.) ADR-003 exige un solo host o volumen con SQLite (WAL). La meta de largo plazo es multiusuario (login con GitHub, cada persona ve sus repos), pero se arranca con un solo usuario.
 
 Se evaluaron: solo local, local con Tunnel y Access, host con disco (VPS o contenedor), frontend en Cloudflare con base gestionada, AWS y Vercel. Quedaron descartadas por costo o por no ofrecer disco persistente: Render, Koyeb, Fly.io, Railway, AWS (el free tier de cuentas nuevas vence), Cloudflare Workers/Pages/D1 y Vercel (funciones con sistema de archivos efímero, incompatibles con SQLite). El informe completo con fuentes y fecha está en el comentario de ATAL-26.
 
@@ -24,7 +24,7 @@ Se evaluaron: solo local, local con Tunnel y Access, host con disco (VPS o conte
 
 Se adoptan A, B y C como **escalones**, en ese orden:
 
-1. **Escalón A (inicial):** Atalaya corre en la computadora de Lucas, encendida mientras se trabaja o se usa. `cloudflared` publica `atalaya-dev.lucasdalmagro.com` sin abrir puertos. Cloudflare Access pide login de GitHub y deja pasar solo al usuario de Lucas.
+1. **Escalón A (inicial):** Atalaya corre en la computadora de Lucas, encendida mientras se trabaja o se usa. `cloudflared` publica `atalaya.lucasdalmagro.com` sin abrir puertos. Cloudflare Access pide login de GitHub y deja pasar solo al usuario de Lucas.
 2. **Escalón B:** si la máquina actual se resiente, se pasa a otra computadora de la casa, con la misma instalación (túnel, `.env` y archivo de base movidos).
 3. **Escalón C:** si no hay otra máquina disponible, Google Cloud e2-micro. Exige tarjeta de crédito, alertas de presupuesto desde el primer día, región de EE. UU. y disco estándar, y respeta el límite de salida de 1 GB al mes.
 4. **Idea a muy largo plazo, sin compromiso:** una Raspberry Pi dedicada como host. No está en los planes de compra. Si algún día se evalúa, hay que verificar antes que `better-sqlite3` instale en ARM y medir si alcanza; no se verificó.
@@ -33,10 +33,12 @@ Se adoptan A, B y C como **escalones**, en ese orden:
 Reglas del escalón A:
 
 - El gateway y los servicios siguen escuchando solo en `127.0.0.1`. Tunnel se conecta desde el mismo equipo.
-- El gateway valida el JWT de la cabecera `Cf-Access-Jwt-Assertion` (firma con las claves de `<equipo>.cloudflareaccess.com/cdn-cgi/access/certs`, `iss`, `aud`, `exp`) y rechaza lo que no lo traiga. Su CORS suma `https://atalaya-dev.lucasdalmagro.com`.
+- El gateway valida el JWT de la cabecera `Cf-Access-Jwt-Assertion` (firma con las claves de `<equipo>.cloudflareaccess.com/cdn-cgi/access/certs`, `iss`, `aud`, `exp`) y rechaza lo que no lo traiga. Su CORS suma `https://atalaya.lucasdalmagro.com`.
+- (*ATAL-30*) El JWT se exige a los pedidos que llegan por el túnel: los que traen el `Host` público o alguna cabecera `Cf-*`. Los clientes locales (web en `127.0.0.1`, MCP, servicios y comprobaciones de salud) siguen sin él. Por el dominio no se ofrecen `/internal/*` ni `/api/mcp/*`, y un `POST`, `PUT` o `DELETE` con otro `Origin` se rechaza. Sin `ACCESS_TEAM_DOMAIN` y `ACCESS_AUD` en el `.env`, el gateway rechaza todo pedido del túnel.
+- (*ATAL-30*) `cloudflared` corre como servicio con la cuenta virtual `NT SERVICE\cloudflared`, que no es administradora, con el token en un archivo que solo ella, SYSTEM y los administradores leen. No se actualiza solo.
 - No se publica nada hasta que existan Tunnel, Access y la validación del JWT.
-- El MCP sigue siendo local (stdio) por ahora. El MCP remoto se resuelve en una historia aparte: la ruta `/mcp` necesitaría una política propia en Access (Service Auth o Bypass) o autenticación en el gateway.
-- La instalación local se actualiza sola desde `main` (*actualizado por ATAL-31*, que reemplaza «sin CD, despliegue manual»): corre desde un clon propio que una vez al día, a las 4:00, trae `main`, compila y reinicia; si falla, vuelve a la versión y la base anteriores. Es el equipo el que consulta a GitHub: no se expone ni se instala un runner. Desplegar fuera de la máquina local sigue fuera de alcance (SE-006). `atalaya-dev` es el único ambiente. Ver la [guía de instalación](../guia-instalacion.md).
+- El MCP sigue siendo local (stdio) por ahora. El MCP remoto se resuelve en una historia aparte: la ruta `/api/mcp` necesitaría una política propia en Access (Service Auth o Bypass) o autenticación en el gateway.
+- La instalación local se actualiza sola desde `main` (*actualizado por ATAL-31*, que reemplaza «sin CD, despliegue manual»): corre desde un clon propio que una vez al día, a las 4:00, trae `main`, compila y reinicia; si falla, vuelve a la versión y la base anteriores. Es el equipo el que consulta a GitHub: no se expone ni se instala un runner. Desplegar fuera de la máquina local sigue fuera de alcance (SE-006). `atalaya` es el único ambiente. Ver la [guía de instalación](../guia-instalacion.md).
 - Ningún proceso de la instalación corre como administrador (*ATAL-31, corrección*). Los servicios usan una cuenta local que no puede escribir el código; la actualización, otra que sí. El usuario pide actualizar dejando un archivo y no ejecuta nada con permisos sobre la instalación. No hay canal que escuche órdenes: se coordinan con archivos en carpetas con permisos distintos. El clon va fuera de los perfiles de usuario y Node instalado para todo el equipo.
 
 ## Consecuencias

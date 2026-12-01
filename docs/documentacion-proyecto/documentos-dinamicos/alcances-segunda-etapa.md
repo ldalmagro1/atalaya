@@ -152,7 +152,7 @@ P1 se encara primero en la segunda etapa, P2 después y P3 solo si sobra capacid
 
 - Estado: Propuesta
 - Fecha de alta: 2026-11-21
-- Origen: historia ATAL-26 (discovery de hosting) y dominio propio disponible (subdominio previsto `atalaya-dev` en Cloudflare)
+- Origen: historia ATAL-26 (discovery de hosting) y dominio propio disponible (subdominio en Cloudflare: previsto como `atalaya-dev`; ATAL-30 publica `atalaya`)
 - Herramienta o área: transversal
 - Descripción: publicar el gateway, la web y los servicios en un host accesible por internet, con HTTPS, autenticación delante del gateway, secretos gestionados por la plataforma, disco persistente para la base y un MCP remoto para Claude Code.
 - Por qué quedó afuera: el diseño del MVP es local (todo en `127.0.0.1`, sin inicio de sesión). El resultado del discovery de ATAL-26 define si se encara y cómo.
