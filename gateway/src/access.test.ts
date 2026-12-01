@@ -5,7 +5,7 @@ import type { FastifyInstance } from 'fastify';
 import { SignJWT, createLocalJWKSet, errors, exportJWK, generateKeyPair } from 'jose';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { PUBLIC_HOSTNAME, PUBLIC_ORIGIN, SESSION_ERROR_CODES } from '@atalaya/contracts';
-import { accessCertsUrl } from './access.js';
+import { PUBLIC_REQUESTS_PER_MINUTE, accessCertsUrl } from './access.js';
 import { allowedHosts, buildApp, type BuildAppOptions } from './app.js';
 import { createTestDb } from './test-db.js';
 
@@ -83,6 +83,29 @@ describe('Cloudflare Access', () => {
     expect(accessCertsUrl(ACCESS.teamDomain).href).toBe(
       'https://equipo-falso.cloudflareaccess.com/cdn-cgi/access/certs',
     );
+  });
+
+  it('limita los pedidos públicos, también los rechazados, y no los locales', async () => {
+    const anonymous = {
+      method: 'GET',
+      url: '/api/tools',
+      headers: { host: PUBLIC_HOSTNAME },
+    } as const;
+    for (let i = 0; i < PUBLIC_REQUESTS_PER_MINUTE; i += 1) {
+      expect((await gateway.inject(anonymous)).statusCode).toBe(401);
+    }
+
+    for (const headers of [await published(), { host: LOCAL, 'cf-ray': 'abc' }]) {
+      const res = await gateway.inject({ method: 'GET', url: '/', headers });
+      expect(res.statusCode).toBe(429);
+      expect(res.json().code).toBe('RATE_LIMITED');
+    }
+    const local = await gateway.inject({
+      method: 'GET',
+      url: '/api/tools',
+      headers: { host: LOCAL },
+    });
+    expect(local.statusCode).toBe(200);
   });
 
   it.each([PUBLIC_HOSTNAME, `${PUBLIC_HOSTNAME}:443`, PUBLIC_HOSTNAME.toUpperCase()])(

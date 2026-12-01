@@ -1,4 +1,5 @@
 import type { IncomingHttpHeaders } from 'node:http';
+import rateLimit from '@fastify/rate-limit';
 import type { FastifyInstance } from 'fastify';
 import { createRemoteJWKSet, errors, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import { PUBLIC_HOSTNAME, PUBLIC_ORIGIN } from '@atalaya/contracts';
@@ -14,6 +15,9 @@ export const PUBLIC_HOSTS: readonly string[] = [PUBLIC_HOSTNAME, `${PUBLIC_HOSTN
 const LOCAL_ONLY_ROUTES = ['/internal/', '/api/mcp/'];
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/** Pedidos públicos aceptados por minuto, entre todos: por el túnel llegan desde la misma IP. */
+export const PUBLIC_REQUESTS_PER_MINUTE = 600;
 
 export interface AccessConfig {
   /** `<equipo>.cloudflareaccess.com`. */
@@ -80,9 +84,22 @@ export function isPublicRequest(headers: IncomingHttpHeaders): boolean {
 
 /**
  * Controles de los pedidos públicos; los locales pasan sin cambios. Sin `verify` (Access sin
- * configurar) no se acepta ninguno.
+ * configurar) no se acepta ninguno. El límite de pedidos va antes: cuenta también los rechazados.
  */
-export function registerAccessGuard(app: FastifyInstance, verify: AccessVerifier | null): void {
+export async function registerAccessGuard(
+  app: FastifyInstance,
+  verify: AccessVerifier | null,
+): Promise<void> {
+  await app.register(rateLimit, {
+    global: false,
+    max: PUBLIC_REQUESTS_PER_MINUTE,
+    timeWindow: '1 minute',
+    allowList: (request) => !isPublicRequest(request.headers),
+    errorResponseBuilder: () =>
+      new AppError('RATE_LIMITED', 'Demasiados pedidos. Espera un minuto.', 429),
+  });
+  app.addHook('onRequest', app.rateLimit());
+
   app.addHook('onRequest', async (request) => {
     if (!isPublicRequest(request.headers)) return;
     if (!verify) {

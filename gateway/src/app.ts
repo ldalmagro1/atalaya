@@ -113,7 +113,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
       }
     });
   }
-  registerAccessGuard(app, access ? createAccessVerifier(access, options.accessKeys) : null);
+  await registerAccessGuard(app, access ? createAccessVerifier(access, options.accessKeys) : null);
   // CORS solo en el contexto de `/api`: la ruta interna no lleva cabeceras CORS.
   await app.register(async (web) => {
     await web.register(cors, {
