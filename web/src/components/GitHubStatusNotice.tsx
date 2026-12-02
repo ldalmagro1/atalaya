@@ -22,7 +22,10 @@ export function GitHubStatusNotice({ status: { data, error } }: Props) {
         </Notice>
       ) : !data?.configured ? (
         <Notice variant="warning">
-          No hay un token de GitHub: sin él no se pueden agregar ni verificar repositorios.
+          <span className="font-bold">Falta configurar GitHub.</span> Sin un token no se pueden
+          agregar ni verificar repositorios: define{' '}
+          <span className="font-mono text-sm">GITHUB_TOKEN</span> en el{' '}
+          <span className="font-mono text-sm">.env</span> y reinicia el gateway.
         </Notice>
       ) : (
         <Notice variant="error">

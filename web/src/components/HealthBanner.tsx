@@ -3,8 +3,9 @@ import { Button } from './Button';
 import { Notice } from './Notice';
 
 /**
- * Avisa solo lo que hay que corregir según la salud agregada: el gateway no responde, hay
- * herramientas caídas o falta GitHub. El chequeo completo está en Configuración.
+ * Avisa solo lo que hay que corregir según la salud agregada: el gateway no responde o hay
+ * herramientas caídas. GitHub lo avisa `GitHubStatusNotice`; el chequeo completo está en
+ * Configuración.
  */
 export function HealthBanner() {
   const { health, tools, repos, selected } = usePlatform();
@@ -34,25 +35,12 @@ export function HealthBanner() {
 
   const down = data.tools.filter((tool) => !tool.ok);
 
-  if (down.length === 0 && data.githubConfigured) return null;
+  if (down.length === 0) return null;
 
   return (
-    <div className="space-y-2">
-      {down.length > 0 && (
-        <Notice variant="warning" action={retryButton}>
-          <span className="font-bold">Herramientas que no responden:</span>{' '}
-          {down.map((tool) => tool.id).join(', ')}.
-        </Notice>
-      )}
-      {data.githubConfigured === false && (
-        <div className="font-github">
-          <Notice variant="warning">
-            <span className="font-bold">Falta configurar GitHub.</span> Define{' '}
-            <span className="font-mono text-sm">GITHUB_TOKEN</span> en el{' '}
-            <span className="font-mono text-sm">.env</span> y reinicia el gateway.
-          </Notice>
-        </div>
-      )}
-    </div>
+    <Notice variant="warning" action={retryButton}>
+      <span className="font-bold">Herramientas que no responden:</span>{' '}
+      {down.map((tool) => tool.id).join(', ')}.
+    </Notice>
   );
 }
