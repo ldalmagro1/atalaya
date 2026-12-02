@@ -98,26 +98,27 @@ Sin definir todavía. Mientras tanto, todos los derechos están reservados.
 
 Se corren desde la raíz del repositorio, después de `npm install`.
 
-| Comando                 | Qué hace                                                                              |
-| ----------------------- | ------------------------------------------------------------------------------------- |
-| `npm run dev`           | Levanta el gateway, la web (`127.0.0.1:5173`) y los servicios existentes, en paralelo |
-| `npm run build`         | Compila todos los workspaces y empaqueta los servicios en `<servicio>/dist/index.js`  |
-| `npm run prod`          | Compila y arranca la versión de producción en `127.0.0.1:3001`                        |
-| `npm start`             | Arranca lo ya compilado y relanza los servicios que se caigan                         |
-| `npm run actualizar`    | En una instalación permanente: pide actualizar ahora y muestra el resultado           |
-| `npm test`              | Corre los tests de todos los workspaces                                               |
-| `npm run test:coverage` | Corre los tests con cobertura y falla si un workspace baja de su umbral               |
-| `npm run check:bundle`  | Busca secretos en `web/dist` (antes: `npm run build -w @atalaya/web`)                 |
-| `npm run check:ui`      | Verifica las reglas de interfaz en `web/src`                                          |
-| `npm run smoke`         | Compila, arranca la versión de producción en puertos propios y la comprueba           |
-| `npm run typecheck`     | Verifica los tipos de todos los workspaces                                            |
-| `npm run lint`          | Corre ESLint sobre todo el repositorio                                                |
-| `npm run format:check`  | Verifica que el formato cumpla con Prettier (lo exige el CI)                          |
-| `npm run format`        | Aplica el formato de Prettier a los archivos del repositorio                          |
+| Comando                      | Qué hace                                                                              |
+| ---------------------------- | ------------------------------------------------------------------------------------- |
+| `npm run dev`                | Levanta el gateway, la web (`127.0.0.1:5173`) y los servicios existentes, en paralelo |
+| `npm run build`              | Compila todos los workspaces y empaqueta los servicios en `<servicio>/dist/index.js`  |
+| `npm run prod`               | Compila y arranca la versión de producción en `127.0.0.1:3001`                        |
+| `npm start`                  | Arranca lo ya compilado y relanza los servicios que se caigan                         |
+| `npm run actualizar`         | En una instalación permanente: pide actualizar ahora y muestra el resultado           |
+| `npm run respaldo:restaurar` | Lista las copias de la base y restaura una                                            |
+| `npm test`                   | Corre los tests de todos los workspaces                                               |
+| `npm run test:coverage`      | Corre los tests con cobertura y falla si un workspace baja de su umbral               |
+| `npm run check:bundle`       | Busca secretos en `web/dist` (antes: `npm run build -w @atalaya/web`)                 |
+| `npm run check:ui`           | Verifica las reglas de interfaz en `web/src`                                          |
+| `npm run smoke`              | Compila, arranca la versión de producción en puertos propios y la comprueba           |
+| `npm run typecheck`          | Verifica los tipos de todos los workspaces                                            |
+| `npm run lint`               | Corre ESLint sobre todo el repositorio                                                |
+| `npm run format:check`       | Verifica que el formato cumpla con Prettier (lo exige el CI)                          |
+| `npm run format`             | Aplica el formato de Prettier a los archivos del repositorio                          |
 
 ## Instalación permanente
 
-En producción no corren Vite ni `tsx`: el gateway sirve la web compilada y la API en `http://127.0.0.1:3001`. La [guía de instalación](docs/documentacion-proyecto/documentos-dinamicos/guia-instalacion.md) explica cómo dejarla arrancando al encender el equipo, con actualización diaria desde `main`, y cómo moverla a otra computadora. También explica cómo [publicarla en `atalaya.lucasdalmagro.com`](docs/documentacion-proyecto/documentos-dinamicos/guia-instalacion.md#publicarla-con-cloudflare), con inicio de sesión de GitHub.
+En producción no corren Vite ni `tsx`: el gateway sirve la web compilada y la API en `http://127.0.0.1:3001`. La [guía de instalación](docs/documentacion-proyecto/documentos-dinamicos/guia-instalacion.md) explica cómo dejarla arrancando al encender el equipo, con actualización diaria desde `main`, y cómo moverla a otra computadora. En producción el servicio [copia la base una vez por día](docs/documentacion-proyecto/documentos-dinamicos/guia-instalacion.md#respaldos-de-la-base) y guarda las copias dos semanas, fuera del clon. También explica cómo [publicarla en `atalaya.lucasdalmagro.com`](docs/documentacion-proyecto/documentos-dinamicos/guia-instalacion.md#publicarla-con-cloudflare), con inicio de sesión de GitHub.
 
 ## Web
 

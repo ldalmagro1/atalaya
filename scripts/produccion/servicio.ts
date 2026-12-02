@@ -14,6 +14,9 @@ import { consultarServicio, Coordinador, escribirJson, leerSenal } from './coord
 import { esElevado } from './cuenta.ts';
 import { leerEstado } from './estado.ts';
 import { Registro } from './registro.ts';
+import { Respaldador } from './respaldo.ts';
+import { leerPedidoDeCopia, Restaurador } from './restauracion.ts';
+import { esperarSalud } from './salud.ts';
 import { SERVICIOS, type Servicio } from './servicios.ts';
 import { Supervisor, type Proceso } from './supervisor.ts';
 
@@ -103,7 +106,20 @@ const supervisor = new Supervisor({
     return true;
   },
 });
+const respaldador = new Respaldador({ base: ajustes.base, carpeta: ajustes.copias, avisar });
+const restaurador = new Restaurador({
+  base: ajustes.base,
+  carpeta: ajustes.copias,
+  resultado: ajustes.restauracion,
+  avisar,
+  pausar: () => supervisor.pausar(),
+  reanudar: () => supervisor.reanudar(),
+  detenidoPorUsuario: () => existsSync(ajustes.marcaDetenido),
+  comprobarSalud: () => esperarSalud({ puerto: ajustes.puertoGateway }),
+  esperarCopia: () => respaldador.terminar(),
+});
 const coordinador = new Coordinador(supervisor, avisar, {
+  ocupado: () => respaldador.ocupado,
   // La base es de esta cuenta: la restaura el servicio y no la actualización (ver coordinacion.ts).
   // El nombre ya viene validado: no tiene separadores, así que no sale de `respaldos/`.
   restaurar: (respaldo) =>
@@ -122,8 +138,15 @@ function aMedias(): boolean {
 }
 
 function revisar(): void {
-  const informe = coordinador.revisar(leerSenal(ajustes.senal), aMedias());
+  const senal = leerSenal(ajustes.senal);
+  const medias = aMedias();
+  // Mientras restaura no se toma una pausa de la actualización: no se confirma y ella desiste.
+  const ocupado = restaurador.ocupado;
+  const informe = coordinador.revisar(ocupado ? null : senal, ocupado ? false : medias);
   escribirJson(ajustes.informe, informe);
+  const bloqueado = senal !== null || medias;
+  restaurador.revisar(leerPedidoDeCopia(ajustes.pedidoCopia), bloqueado);
+  respaldador.revisar(!bloqueado && !restaurador.ocupado);
 }
 
 avisar('Servicio iniciado.');

@@ -110,6 +110,16 @@ exigir(
 if (!actualiza) {
   exigir('no escribe las órdenes del usuario', !crear(dirname(ajustes.marcaDetenido)));
 }
+// Las copias de la base las escribe solo el servicio.
+exigir(
+  `${actualiza ? 'no escribe' : 'escribe'} en la carpeta de respaldos`,
+  crear(ajustes.copias) !== actualiza,
+);
+if (!actualiza) {
+  const anclaCopias = join(ajustes.copias, 'ancla.txt');
+  exigir('la carpeta de respaldos tiene el ancla del instalador', leer(anclaCopias));
+  exigir('no modifica el ancla de los respaldos', !modificar(anclaCopias));
+}
 exigir('no escribe junto a Node', !crear(dirname(process.execPath)));
 exigir('no escribe junto a Git', !crear(dirname(rutaGit())));
 

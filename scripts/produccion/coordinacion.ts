@@ -7,7 +7,8 @@
  *                                    restauración hecha
  *   operacion/actualizador/senal.json  lo escribe la actualización: latido, pausa y restauración
  *                                    pedidas
- *   operacion/control/               lo escribe el usuario: detenido y pedido de actualización
+ *   operacion/control/               lo escribe el usuario: detenido y pedidos de actualización
+ *                                    y de restauración (ver restauracion.ts)
  *
  * Lo que escribe el servicio es dato no confiable para el resto: se valida campo por campo. Por
  * eso la actualización nunca borra ni escribe en `data/`: un enlace plantado ahí llevaría esa
@@ -262,6 +263,8 @@ export interface OpcionesCoordinador {
    * servicio comprometido). Devuelve cuántos terminó y cuántos no pudo.
    */
   barrer?(): Promise<{ terminados: number; fallidos: number }>;
+  /** Algo del servicio todavía usa la base (una copia en marcha): la pausa espera. */
+  ocupado?(): boolean;
 }
 
 /**
@@ -310,7 +313,7 @@ export class Coordinador {
       this.#supervisor.revisar();
     }
     const estado = this.#supervisor.estado();
-    const quieto = this.#quieto(estado, ahora);
+    const quieto = this.#quieto(estado, ahora) && !this.#opciones.ocupado?.();
     if (quieto) this.#atenderRestauracion(senal?.restaurar ?? null);
     return {
       latido: ahora,

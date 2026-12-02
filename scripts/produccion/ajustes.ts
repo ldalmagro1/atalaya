@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { parseEnv } from 'node:util';
 
 /** Raíz del repositorio: `scripts/produccion` → `..` → `..`. */
@@ -34,10 +34,22 @@ export interface Ajustes {
   marcaDetenido: string;
   /** Pedido de actualización manual. */
   pedido: string;
+  /** Copias periódicas de la base (`BACKUP_DIR`), fuera del clon. */
+  copias: string;
+  /** Pedido de restaurar una copia, que deja el usuario. */
+  pedidoCopia: string;
+  /** Cómo va esa restauración; lo escribe el servicio. */
+  restauracion: string;
+}
+
+/** ¿`ruta` es `carpeta` o está adentro? */
+function dentro(carpeta: string, ruta: string): boolean {
+  const camino = relative(carpeta, ruta);
+  return camino !== '..' && !camino.startsWith(`..${sep}`) && !isAbsolute(camino);
 }
 
 /**
- * Lee solo `DB_PATH` y `GATEWAY_PORT`, con la misma precedencia que los servicios (el entorno
+ * Lee solo `DB_PATH`, `GATEWAY_PORT` y `BACKUP_DIR`, con la misma precedencia que los servicios (el entorno
  * gana sobre el `.env`). No carga el `.env` en `process.env`: los secretos no pasan por aquí.
  */
 export function leerAjustes(raiz = RAIZ, env: NodeJS.ProcessEnv = process.env): Ajustes {
@@ -48,6 +60,11 @@ export function leerAjustes(raiz = RAIZ, env: NodeJS.ProcessEnv = process.env): 
   const puertoGateway = Number(leer('GATEWAY_PORT') || 3001);
   if (!Number.isInteger(puertoGateway) || puertoGateway < 1 || puertoGateway > 65535) {
     throw new Error('GATEWAY_PORT: debe ser un puerto válido');
+  }
+  // Fuera del clon: borrar o rehacer la instalación no se lleva las copias.
+  const copias = resolve(raiz, leer('BACKUP_DIR') || `${resolve(raiz)}-respaldos`);
+  if (dentro(raiz, copias) || dentro(copias, raiz)) {
+    throw new Error('BACKUP_DIR: debe ser una carpeta fuera del clon y que no lo contenga');
   }
   const datos = join(raiz, 'data');
   const actualizador = join(raiz, 'operacion', 'actualizador');
@@ -67,5 +84,8 @@ export function leerAjustes(raiz = RAIZ, env: NodeJS.ProcessEnv = process.env): 
     cacheNpm: join(actualizador, 'cache-npm'),
     marcaDetenido: join(control, 'detenido'),
     pedido: join(control, 'pedido.json'),
+    copias,
+    pedidoCopia: join(control, 'restauracion.json'),
+    restauracion: join(datos, 'restauracion.json'),
   };
 }

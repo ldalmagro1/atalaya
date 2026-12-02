@@ -3,6 +3,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { leerAjustes } from './ajustes.ts';
 import { consultarServicio } from './coordinacion.ts';
+import { resumenDeCopias } from './respaldo.ts';
 import { problemaDeSalud } from './salud.ts';
 
 const ajustes = leerAjustes();
@@ -28,6 +29,7 @@ if (orden === 'detener') {
   const { motivo } = consultarServicio(ajustes.informe);
   console.log(motivo ? `Marca quitada, pero ${motivo}. ${AYUDA}` : 'Servicio reanudado.');
 } else if (orden === 'estado') {
+  console.log(resumenDeCopias(ajustes.copias));
   const { informe, motivo } = consultarServicio(ajustes.informe);
   if (!informe) {
     console.log(`Sin estado del servicio: ${motivo}. ${AYUDA}`);

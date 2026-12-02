@@ -10,6 +10,7 @@ La separación en cuentas de Windows **todavía no está probada en un equipo re
 - La tarea **Servicio** corre al encender el equipo, sin iniciar sesión, con la cuenta `atalaya-servicios`, y se vuelve a lanzar si se cayó. Mantiene vivos el gateway (que sirve la web en `http://127.0.0.1:3001`) y las herramientas.
 - La tarea **Actualización** corre con la cuenta `atalaya-update`: revisa cada minuto si pediste una actualización y, todos los días a las 4:00, actualiza desde `main`.
 - Ninguna de las dos cuentas es administradora ni puede iniciar sesión.
+- El servicio [copia la base una vez por día](#respaldos-de-la-base) en una carpeta fuera del clon.
 
 ## Quién puede qué
 
@@ -19,6 +20,8 @@ La separación en cuentas de Windows **todavía no está probada en un equipo re
 | `data/` (base y logs)    | Escribe             | Lee              | Todo       |
 | `operacion/actualizador` | Lee                 | Escribe          | Todo       |
 | `operacion/control`      | Lee                 | Escribe          | Todo       |
+
+Fuera del clon, en la carpeta de respaldos, `atalaya-servicios` escribe, `atalaya-update` no entra y tu usuario tiene todo. La carpeta es del administrador y tiene su propia `ancla.txt`.
 
 El servicio y la actualización no se hablan por un canal: dejan archivos, cada uno donde solo él puede escribir. Un servicio comprometido no puede cambiar el código que se ejecuta, ni pedir actualizaciones, ni tocar el estado de la actualización. Además, el instalador niega tu perfil a las dos cuentas y les impide crear carpetas por encima del clon (Node busca módulos ahí).
 
@@ -72,6 +75,7 @@ notepad .env
 - `GITHUB_TOKEN`: un fine-grained PAT con los permisos que indica `.env.example`.
 - `JIRA_BASE_URL`, `JIRA_EMAIL` y `JIRA_API_TOKEN`: las tres, o deja vacías las dos últimas.
 - Cuando exista `WEB_BASE_URL` (ATAL-8), apunta al origen del gateway: `http://127.0.0.1:3001`.
+- `BACKUP_DIR`: déjala vacía para que las copias de la base vayan a `<clon>-respaldos` (por ejemplo, `C:\atalaya-prod-respaldos`). Si la cambias, usa una carpeta nueva o vacía, de un disco NTFS local y fuera de `C:\Users`.
 
 El `.env` no se sube a Git. No lo copies a un chat, un correo ni una carpeta sincronizada sin cifrar.
 
@@ -93,7 +97,7 @@ En una consola de PowerShell **como administrador**, dentro del clon:
 npm run servicio:instalar
 ```
 
-Crea las dos cuentas, ajusta los permisos y, antes de registrar las tareas, corre una comprobación con cada cuenta. Cada línea debe empezar con `bien`; con alguna `FALLA` no se instala nada que quede corriendo. Para otra hora: `npm run servicio:instalar -- -Hora 05:00`.
+Crea las dos cuentas y la carpeta de respaldos, ajusta los permisos y, antes de registrar las tareas, corre una comprobación con cada cuenta. Cada línea debe empezar con `bien`; con alguna `FALLA` no se instala nada que quede corriendo. Para otra hora: `npm run servicio:instalar -- -Hora 05:00`.
 
 Cada cuenta recibe una contraseña aleatoria nueva en cada instalación y en cada `servicio:comprobar`. No se muestra ni se escribe en ningún archivo: la guarda solo el Programador de tareas, en el almacén protegido de Windows, que únicamente leen SYSTEM y los administradores. Windows no deja registrar tareas sin contraseña (S4U) para otra cuenta, ni siquiera a un administrador. Aunque alguien la conociera, las cuentas no pueden iniciar sesión en pantalla, por escritorio remoto ni por la red.
 
@@ -238,7 +242,8 @@ Los comandos se corren en el clon instalado.
 
 | Comando                        | Qué hace                                                      |
 | ------------------------------ | ------------------------------------------------------------- |
-| `npm run servicio:estado`      | Procesos, reinicios y salud                                   |
+| `npm run servicio:estado`      | Último respaldo, procesos, reinicios y salud                  |
+| `npm run respaldo:restaurar`   | Lista las copias de la base y [restaura una](#restaurar)      |
 | `npm run servicio:detener`     | Detiene los servicios hasta `iniciar`, también tras reiniciar |
 | `npm run servicio:iniciar`     | Los vuelve a arrancar                                         |
 | `npm run actualizar`           | Pide actualizar ahora y muestra el resultado                  |
@@ -265,7 +270,76 @@ El resultado queda en `operacion/actualizador/actualizacion.log`. Comprobación:
 
 **Si dice `No se pudo volver atrás`:** los servicios quedan detenidos. Revisa en el log qué comando falló (suele ser la red), corrígelo y corre `npm run actualizar`, que primero completa la vuelta atrás.
 
-## Logs y respaldos
+## Respaldos de la base
+
+Con la plataforma en uso, el servicio copia la base **una vez cada 24 horas** (y al arrancar, si ya tocaba) con la API de backup de SQLite. Cada copia es un solo archivo, `atalaya-<fecha en UTC>.db`, que solo queda si pasa `integrity_check`.
+
+- **Dónde:** en `BACKUP_DIR`; vacía, en `<clon>-respaldos`.
+- **Cuánto duran:** después de cada copia correcta se borran las de más de 14 días y nunca quedan más de 14. La más reciente no se borra: si el equipo estuvo apagado semanas, sigue quedando una.
+- **Si falla:** queda `ATENCIÓN` en `data/logs/servicio.log`, se reintenta cada hora y no se borra ninguna copia. `npm run servicio:estado` avisa si falta la copia o está atrasada.
+- **El `.env` no se copia,** porque tiene los tokens. Guárdalo aparte, en un gestor de contraseñas o un medio cifrado: sin él hay que generar tokens nuevos.
+
+### Activarlo en una instalación ya hecha
+
+Cuando la actualización traiga esta versión, el servicio todavía no puede crear la carpeta. En una consola de PowerShell **como administrador**, dentro del clon:
+
+```powershell
+npm run servicio:instalar
+```
+
+Comprobación: las líneas sobre la carpeta de respaldos empiezan con `bien` y, un minuto después, `npm run servicio:estado` muestra `Último respaldo`.
+
+### Copia fuera del equipo con Google Drive
+
+Una copia en el mismo disco no sirve si el disco falla. [Google Drive para escritorio](https://support.google.com/drive/answer/13470231) puede sincronizar la carpeta de respaldos; Atalaya no necesita credenciales de Google. Los nombres de los menús pueden cambiar.
+
+1. Instala Google Drive para escritorio e inicia sesión con tu cuenta.
+2. En sus preferencias, agrega una carpeta de tu equipo, elige la carpeta de respaldos y la opción de **sincronizar con Google Drive** (no la de Google Fotos).
+3. Comprobación: en [drive.google.com](https://drive.google.com), en **Computadoras**, aparece la copia del día.
+4. Comprueba el borrado: crea `prueba.txt` en la carpeta, espera a verlo en Drive, bórralo y confirma que pasa a la papelera de Drive.
+
+Ten en cuenta:
+
+- Drive solo sube y borra **con tu sesión de Windows abierta**. La copia local se hace igual.
+- Un archivo borrado queda en la papelera de Drive, que Google vacía a los 30 días: una copia puede existir allí hasta unos 44 días. Para que sea menos, vacía la papelera a mano.
+- Las copias **suben sin cifrar** y pueden incluir datos de repositorios privados. Activa la verificación en dos pasos, no compartas la carpeta y revisa qué aplicaciones tienen acceso a tu Drive.
+- Otro destino, como un disco externo, se configura con `BACKUP_DIR` y reinstalando las tareas. Una carpeta de red no sirve: las cuentas de Atalaya no tienen acceso.
+
+### Restaurar
+
+En el clon instalado, desde una consola normal:
+
+```powershell
+npm run respaldo:restaurar
+```
+
+lista las copias. Para volver a una:
+
+```powershell
+npm run respaldo:restaurar -- atalaya-<fecha>.db
+```
+
+Muestra la fecha de la copia y pide escribir `restaurar`. Tu usuario solo deja el pedido: el servicio valida la copia, detiene la plataforma, guarda la base actual como `atalaya-<fecha>-antes-de-restaurar.db` (con la misma retención), pone la copia y arranca. Si la plataforma no responde bien en tres minutos, vuelve a la base anterior. No corre durante una actualización. Si la base actual está dañada y no se puede copiar, sus archivos quedan en `data/base-descartada/` (solo los de la última vez).
+
+Comprobación: termina con `Restauración (hecha)` y la web muestra los datos de esa fecha. Para deshacerla, restaura la copia `antes-de-restaurar`.
+
+### Probar una copia sin tocar la instalación
+
+```powershell
+npm run respaldo:restaurar -- atalaya-<fecha>.db --destino C:\atalaya-prueba
+```
+
+Deja la copia como `C:\atalaya-prueba\atalaya.db`; no pisa una base existente. `<copia>` también puede ser la ruta de un archivo bajado de Drive. Para arrancar con esos datos, en un clon de desarrollo pon `DB_PATH=C:\atalaya-prueba\atalaya.db` en su `.env` y corre `npm run dev` (con el servicio instalado detenido). Comprobación: la web muestra los mismos repositorios. Borra la carpeta al terminar.
+
+`npm run smoke` repite este recorrido con datos de prueba.
+
+### Si se perdió el equipo
+
+1. Baja de Drive la copia más reciente.
+2. En el equipo nuevo, sigue los pasos 1 a 5 de esta guía con tu `.env`.
+3. Copia el archivo bajado a la carpeta de respaldos, con su mismo nombre, y corre `npm run respaldo:restaurar -- <copia>`.
+
+## Logs y respaldos de las actualizaciones
 
 Quedan en `data/` y `operacion/`, que Git ignora.
 
@@ -288,7 +362,7 @@ Solo hay que llevar el `.env` y la base.
 3. En el equipo nuevo, sigue los pasos 1 y 2 de esta guía. Pon el `.env` en la raíz del clon y la base en `data/`.
 4. Sigue desde el paso 4.
 5. Comprobación: la web muestra los mismos repositorios y `npm run servicio:estado` informa `Salud: bien`.
-6. Borra la copia intermedia y, cuando todo funcione, el `.env` y `data/` del equipo viejo.
+6. Borra la copia intermedia y, cuando todo funcione, el `.env`, `data/` y la carpeta de respaldos del equipo viejo. En el nuevo, vuelve a configurar Google Drive.
 
 ## Pasar de una instalación anterior
 

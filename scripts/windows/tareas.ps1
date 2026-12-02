@@ -176,6 +176,54 @@ function Assert-SinEnlaces([string]$directorio) {
     }
 }
 
+# Carpeta de las copias de la base (BACKUP_DIR). La regla es la del servicio: la resuelve Node.
+function Get-CarpetaDeRespaldos([string]$node) {
+    $anterior = [Console]::OutputEncoding
+    [Console]::OutputEncoding = [Text.Encoding]::UTF8
+    try { $ruta = & $node (Join-Path $raiz 'scripts\produccion\ruta-respaldos.ts') }
+    finally { [Console]::OutputEncoding = $anterior }
+    if ($LASTEXITCODE -ne 0 -or -not $ruta) { throw 'No se pudo leer BACKUP_DIR del .env.' }
+    return "$ruta".TrimEnd('\')
+}
+
+# Se le cambian los permisos a toda la carpeta: tiene que ser nueva, estar vacia o ser ya de
+# Atalaya (con su ancla), nunca una carpeta con otras cosas.
+function Assert-CarpetaDeRespaldos([string]$directorio) {
+    $perfiles = Split-Path $env:USERPROFILE -Parent
+    if ($directorio -notmatch '^[A-Za-z]:\\.') {
+        throw "BACKUP_DIR es ${directorio}: debe ser una carpeta de un disco local, no su raiz."
+    }
+    if ("$directorio\".StartsWith("$perfiles\", [StringComparison]::OrdinalIgnoreCase)) {
+        throw "BACKUP_DIR es ${directorio}: las cuentas de Atalaya no entran en $perfiles."
+    }
+    if (-not (Test-Path -LiteralPath $directorio)) { return }
+    Assert-SinEnlaces $directorio
+    $contenido = @(Get-ChildItem -LiteralPath $directorio -Force)
+    if ($contenido.Count -and -not (Test-Path -LiteralPath (Join-Path $directorio 'ancla.txt'))) {
+        throw "BACKUP_DIR es $directorio y ya tiene archivos: usa una carpeta nueva o vacia."
+    }
+}
+
+# El servicio lista, crea y borra copias, pero no puede borrar ni renombrar la carpeta, que no
+# queda vacia gracias a su ancla. El usuario la lee y la sincroniza (por ejemplo, con Google Drive).
+function Set-PermisosDeRespaldos([string]$directorio, [string]$usuario, [string]$servicios) {
+    Assert-CarpetaDeRespaldos $directorio
+    New-Item -ItemType Directory -Force $directorio | Out-Null
+    $anclaCopias = Join-Path $directorio 'ancla.txt'
+    if (Test-Path -LiteralPath $anclaCopias) { Remove-Item -LiteralPath $anclaCopias -Force }
+    Invoke-Icacls $directorio /inheritance:r /grant:r `
+        '*S-1-5-18:(OI)(CI)(F)' '*S-1-5-32-544:(OI)(CI)(F)' "*${usuario}:(OI)(CI)(F)"
+    if (@(Get-ChildItem -LiteralPath $directorio -Force).Count) {
+        Invoke-Icacls "$directorio\*" /reset /T /C
+    }
+    Invoke-Icacls $directorio /grant "*${servicios}:(RX)" "*${servicios}:(W)" "*${servicios}:(OI)(CI)(IO)(M)"
+    Invoke-Icacls $directorio /setowner '*S-1-5-32-544'
+    Set-Content -LiteralPath $anclaCopias -Encoding ASCII -Value 'Lo crea el instalador de Atalaya: no lo borres.'
+    Invoke-Icacls $anclaCopias /setowner '*S-1-5-32-544'
+    Invoke-Icacls $anclaCopias /inheritance:r /grant:r '*S-1-5-18:(F)' '*S-1-5-32-544:(F)' "*${usuario}:(F)" `
+        "*${servicios}:(R)"
+}
+
 # Carpetas que contienen al clon, hasta la raiz del disco.
 function Get-CarpetasSuperiores {
     $actual = Split-Path $raiz -Parent
@@ -267,6 +315,7 @@ function Assert-Requisitos([string]$node) {
     if (-not (Test-Path (Join-Path $raiz 'operacion\actualizador\estado.json'))) {
         throw 'Primero corre: npm run actualizar:local'
     }
+    Assert-CarpetaDeRespaldos (Get-CarpetaDeRespaldos $node)
 }
 
 # Solo estas identidades acceden al clon: el servicio lee, la actualizacion escribe.
@@ -438,6 +487,16 @@ if ($Accion -eq 'desinstalar') {
     Remove-TareasAjenas (Get-SidsDeCuentas) (Test-CarpetaDeTareas) | Out-Null
     Stop-ProcesosDeCuentas
     Assert-SinEnlaces (Join-Path $raiz 'data')
+    # Las copias de la base se conservan; solo se les quitan los permisos de las cuentas.
+    try {
+        $copias = Get-CarpetaDeRespaldos (Get-Command node).Source
+        if (Test-Path -LiteralPath $copias) {
+            Assert-SinEnlaces $copias
+            foreach ($sid in Get-SidsDeCuentas) { Invoke-Icacls $copias /remove "*$sid" /T /C }
+            Write-Output "Las copias de la base quedan en $copias."
+        }
+    }
+    catch { Write-Warning "No se tocaron los permisos de la carpeta de respaldos: $_" }
     # Las cuentas se comparten entre instalaciones: se quitan con la ultima.
     $otras = Get-ScheduledTask -TaskPath $carpeta -ErrorAction SilentlyContinue
     foreach ($nombre in $cuentas) {
@@ -474,6 +533,7 @@ if ($Accion -eq 'comprobar') {
         Stop-ProcesosDeCuentas
         Assert-SinEnlaces (Join-Path $raiz 'data')
         Assert-Ancla $sids
+        Assert-SinEnlaces (Get-CarpetaDeRespaldos $node)
         Set-ClaveDeCuenta $cuentaServicios
         Set-ClaveDeCuenta $cuentaActualizacion
         $correcto = Test-Permisos $node
@@ -507,6 +567,7 @@ Set-ClaveDeCuenta $cuentaServicios
 Set-ClaveDeCuenta $cuentaActualizacion
 Set-PermisosDelClon $usuario $sidServicios $sidActualizacion
 Assert-Ancla @($sidServicios, $sidActualizacion)
+Set-PermisosDeRespaldos (Get-CarpetaDeRespaldos $node) $usuario $sidServicios
 Set-CarpetasSuperiores @($sidServicios, $sidActualizacion)
 Set-CarpetaDeTareas
 # Tu perfil puede ser legible por cualquier cuenta local: se les niega a estas dos.
@@ -525,3 +586,4 @@ Start-ScheduledTask -TaskPath $carpeta -TaskName $tareaServicio
 Write-Output "Instaladas en el Programador de tareas, carpeta ${carpeta}:"
 Write-Output "  $tareaServicio"
 Write-Output "  $tareaActualizacion (actualiza a las $Hora)"
+Write-Output "Copias diarias de la base en $(Get-CarpetaDeRespaldos $node)"

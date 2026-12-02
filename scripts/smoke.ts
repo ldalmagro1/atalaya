@@ -1,6 +1,8 @@
 /**
  * `npm run smoke`: compila, arranca la plataforma con el comando de producción sobre una base
- * temporal y comprueba la salud, la web y el 404 de la API. Detiene todo, también si falla.
+ * temporal y comprueba la salud, la web, el 404 de la API y los respaldos: la copia automática, la
+ * restauración con la plataforma en uso y el arranque desde una copia en un directorio nuevo.
+ * Detiene todo, también si falla.
  */
 import { execFileSync, execSync, spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -8,10 +10,12 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } 
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as esperar } from 'node:timers/promises';
-import { leerAjustes, RAIZ } from './produccion/ajustes.ts';
+import { leerAjustes, RAIZ, type Ajustes } from './produccion/ajustes.ts';
 import { consultarServicio } from './produccion/coordinacion.ts';
 import { rutaSistema } from './produccion/programas.ts';
+import { crearCopia, listarCopias } from './produccion/respaldo.ts';
 
 /** Puertos propios: no chocan con `npm run dev` ni con una instalación permanente. */
 const PUERTOS = { GATEWAY_PORT: 3901, PR_REVIEWER_PORT: 3911 };
@@ -171,6 +175,140 @@ async function detener(hijo: ChildProcess, pids: Set<number>): Promise<void> {
   console.log('Todo detenido, sin procesos colgados.');
 }
 
+type Seguir = () => void;
+
+/** Arranca la plataforma con el comando de producción, corre `pruebas` y detiene todo. */
+async function conPlataforma(
+  env: NodeJS.ProcessEnv,
+  ajustes: Ajustes,
+  pruebas: (seguir: Seguir) => Promise<void>,
+): Promise<void> {
+  for (const puerto of Object.values(PUERTOS)) {
+    exigir(await puertoLibre(puerto), `El puerto ${puerto} está ocupado.`);
+  }
+  const antes = tamanos(ajustes.logs);
+  const hijo = spawn(process.execPath, ['scripts/produccion/servicio.ts'], {
+    cwd: RAIZ,
+    env,
+    stdio: 'inherit',
+    // En Linux, un grupo propio permite terminar de una vez todo lo que haya lanzado.
+    detached: process.platform !== 'win32',
+  });
+  let fallo: string | null = null;
+  hijo.once('error', (error) => (fallo = error.message));
+  let interrumpido = false;
+  const interrumpir = () => (interrumpido = true);
+  process.on('SIGINT', interrumpir);
+  process.on('SIGTERM', interrumpir);
+
+  const pids = new Set<number>();
+  const anotarPids = () => {
+    for (const { pid } of consultarServicio(ajustes.informe).informe?.servicios ?? []) {
+      if (pid !== null) pids.add(pid);
+    }
+  };
+  const seguir = () => {
+    anotarPids();
+    exigir(!interrumpido, 'Prueba interrumpida.');
+    exigir(
+      fallo === null && hijo.exitCode === null && hijo.signalCode === null,
+      `El comando de producción terminó antes de tiempo (${fallo ?? hijo.exitCode}).`,
+    );
+  };
+  let correcto = false;
+  try {
+    await comprobar(seguir);
+    await pruebas(seguir);
+    correcto = true;
+  } finally {
+    anotarPids();
+    try {
+      await detener(hijo, pids);
+    } finally {
+      // El informe es de esta prueba: si quedara, la siguiente creería que sigue corriendo.
+      rmSync(ajustes.informe, { force: true });
+      if (!correcto) imprimirLogs(ajustes.logs, antes);
+      process.off('SIGINT', interrumpir);
+      process.off('SIGTERM', interrumpir);
+    }
+  }
+}
+
+const REPO = { owner: 'ejemplo', name: 'repo-de-prueba' };
+
+function cambiarBase(base: string, sql: string, ...valores: string[]): void {
+  const db = new DatabaseSync(base, { timeout: 5000 });
+  try {
+    db.prepare(sql).run(...valores);
+  } finally {
+    db.close();
+  }
+}
+
+async function estaElRepo(): Promise<boolean> {
+  const { estado, cuerpo } = await pedir('/api/repos');
+  exigir(estado === 200, `GET /api/repos dio ${estado}: ${cuerpo}`);
+  const { repos } = JSON.parse(cuerpo) as { repos: { owner: string; name: string }[] };
+  return repos.some((repo) => repo.owner === REPO.owner && repo.name === REPO.name);
+}
+
+/** Corre `npm run respaldo:restaurar` como lo haría el usuario, respondiendo la confirmación. */
+async function restaurar(env: NodeJS.ProcessEnv, args: string[], seguir: Seguir): Promise<void> {
+  const comando = spawn(process.execPath, ['scripts/produccion/restaurar.ts', ...args], {
+    cwd: RAIZ,
+    env,
+    stdio: ['pipe', 'inherit', 'inherit'],
+  });
+  comando.stdin.end('restaurar\n');
+  const vigilar = setInterval(() => {
+    try {
+      seguir();
+    } catch {
+      comando.kill();
+    }
+  }, 100);
+  try {
+    await new Promise<void>((resolver, rechazar) => {
+      comando.once('error', rechazar);
+      comando.once('exit', (codigo) =>
+        codigo === 0 ? resolver() : rechazar(new Error(`La restauración terminó con ${codigo}.`)),
+      );
+    });
+  } finally {
+    clearInterval(vigilar);
+  }
+}
+
+/** Con la plataforma en uso: copia automática, copia con datos y restauración sobre la base. */
+async function probarRespaldos(
+  env: NodeJS.ProcessEnv,
+  ajustes: Ajustes,
+  seguir: Seguir,
+): Promise<string> {
+  const limite = Date.now() + PLAZO_ARRANQUE_MS;
+  while (listarCopias(ajustes.copias).length === 0) {
+    seguir();
+    exigir(Date.now() < limite, 'El servicio no hizo la copia automática en 30 s.');
+    await esperar(250);
+  }
+  console.log('Respaldo: el servicio copió la base solo, con la plataforma en uso.');
+
+  const insertar = 'INSERT INTO gateway_repos (owner, name, config_json) VALUES (?, ?, ?)';
+  // La configuración de un repo recién dado de alta (`defaultRepoConfig` de contracts).
+  const config = { version: 1, github: { defaultBranch: null }, jira: null, tools: {} };
+  cambiarBase(ajustes.base, insertar, REPO.owner, REPO.name, JSON.stringify(config));
+  const copia = await crearCopia(ajustes.base, ajustes.copias);
+  exigir(copia, 'No había base que copiar.');
+  cambiarBase(ajustes.base, 'DELETE FROM gateway_repos');
+  exigir(!(await estaElRepo()), 'El repositorio de prueba debía estar borrado.');
+
+  await restaurar(env, [copia], seguir);
+  await comprobar(seguir);
+  exigir(await estaElRepo(), 'La restauración no recuperó el repositorio.');
+  console.log('Restauración: la plataforma en uso volvió a los datos de la copia.');
+  return copia;
+}
+
 async function main(): Promise<void> {
   execSync('npm run build', { cwd: RAIZ, stdio: 'inherit' });
 
@@ -181,6 +319,7 @@ async function main(): Promise<void> {
     GATEWAY_PORT: String(PUERTOS.GATEWAY_PORT),
     PR_REVIEWER_PORT: String(PUERTOS.PR_REVIEWER_PORT),
     DB_PATH: join(temporal, 'atalaya.db'),
+    BACKUP_DIR: join(temporal, 'respaldos'),
     INTERNAL_TOKEN: randomBytes(32).toString('hex'),
     GITHUB_TOKEN: '',
     JIRA_BASE_URL: '',
@@ -197,54 +336,23 @@ async function main(): Promise<void> {
       !existsSync(ajustes.marcaDetenido),
       'El servicio está marcado como detenido: corre «npm run servicio:iniciar».',
     );
-    for (const puerto of Object.values(PUERTOS)) {
-      exigir(await puertoLibre(puerto), `El puerto ${puerto} está ocupado.`);
-    }
 
-    const antes = tamanos(ajustes.logs);
-    const hijo = spawn(process.execPath, ['scripts/produccion/servicio.ts'], {
-      cwd: RAIZ,
-      env,
-      stdio: 'inherit',
-      // En Linux, un grupo propio permite terminar de una vez todo lo que haya lanzado.
-      detached: process.platform !== 'win32',
-    });
-    let fallo: string | null = null;
-    hijo.once('error', (error) => (fallo = error.message));
-    let interrumpido = false;
-    const interrumpir = () => (interrumpido = true);
-    process.on('SIGINT', interrumpir);
-    process.on('SIGTERM', interrumpir);
-
-    const pids = new Set<number>();
-    const anotarPids = () => {
-      for (const { pid } of consultarServicio(ajustes.informe).informe?.servicios ?? []) {
-        if (pid !== null) pids.add(pid);
-      }
-    };
-    let correcto = false;
+    let copia = '';
     try {
-      await comprobar(() => {
-        anotarPids();
-        exigir(!interrumpido, 'Prueba interrumpida.');
-        exigir(
-          fallo === null && hijo.exitCode === null && hijo.signalCode === null,
-          `El comando de producción terminó antes de tiempo (${fallo ?? hijo.exitCode}).`,
-        );
+      await conPlataforma(env, ajustes, async (seguir) => {
+        copia = await probarRespaldos(env, ajustes, seguir);
       });
-      correcto = true;
     } finally {
-      anotarPids();
-      try {
-        await detener(hijo, pids);
-      } finally {
-        // El informe es de esta prueba: si quedara, la siguiente creería que sigue corriendo.
-        rmSync(ajustes.informe, { force: true });
-        if (!correcto) imprimirLogs(ajustes.logs, antes);
-        process.off('SIGINT', interrumpir);
-        process.off('SIGTERM', interrumpir);
-      }
+      rmSync(ajustes.restauracion, { force: true });
     }
+
+    const nueva = join(temporal, 'directorio-nuevo');
+    await restaurar(env, [copia, '--destino', nueva], () => {});
+    const envNuevo = { ...env, DB_PATH: join(nueva, 'atalaya.db') };
+    await conPlataforma(envNuevo, leerAjustes(RAIZ, envNuevo), async () => {
+      exigir(await estaElRepo(), 'La copia restaurada no tiene el repositorio.');
+      console.log('Restauración: la plataforma arranca desde un directorio nuevo con esos datos.');
+    });
     console.log('Prueba de arranque superada.');
   } finally {
     rmSync(temporal, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
