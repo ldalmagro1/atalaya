@@ -353,4 +353,4 @@ En producción, con el servicio corriendo, `npm run actualizar` fallaba siempre 
 - **Lógica compartida.** `/api/mcp/*` y `/mcp` usan el mismo manifiesto y reenvío, y el protocolo es el mismo que el de stdio. Por HTTP solo salen los mensajes de `AppError`.
 - **Nombre del servidor remoto: `atalaya`,** igual que el local; son equipos distintos.
 - **Prueba con una herramienta de lectura pendiente (elegido por Lucas).** Ningún servicio declara herramientas MCP hasta ATAL-8; el criterio de punta a punta queda sin cumplir hasta entonces.
-- **Avisos compactos en turquesa (pedido por Lucas).** `Notice` usa los tokens `secondary` también para advertencias y errores, con texto `text-sm` y el botón a la derecha; al error lo distingue un borde más marcado. Reemplaza el gris y la tinta sólida en todos los avisos de la web.
+- **Avisos compactos en turquesa (pedido por Lucas).** `Notice` usa los tokens `secondary` también para advertencias y errores, con texto `text-base` y el botón a la derecha; al error lo distingue un borde más marcado. Reemplaza el gris y la tinta sólida en todos los avisos de la web.
