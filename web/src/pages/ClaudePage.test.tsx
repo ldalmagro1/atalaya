@@ -1,7 +1,11 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MCP_REGISTER_COMMAND } from '@atalaya/contracts';
+import {
+  MCP_REGISTER_COMMAND,
+  MCP_REMOTE_LOGIN_COMMAND,
+  MCP_REMOTE_REGISTER_COMMAND,
+} from '@atalaya/contracts';
 import { apiError, fakeGateway, healthyBody, jsonResponse, renderApp } from '../test-gateway';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -21,6 +25,8 @@ const manifest = {
 
 const withManifest = (body: unknown = manifest) =>
   fakeGateway({ 'GET /api/claude/manifest': () => jsonResponse(body) });
+
+const copyButtons = () => screen.getAllByRole('button', { name: 'Copiar' });
 
 describe('Conectar con Claude', () => {
   it('se abre desde Configuración', async () => {
@@ -63,7 +69,7 @@ describe('Conectar con Claude', () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     renderApp('/claude');
     expect(screen.getByText(MCP_REGISTER_COMMAND)).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Copiar' }));
+    await userEvent.click(copyButtons()[0]!);
     expect(writeText).toHaveBeenCalledWith(MCP_REGISTER_COMMAND);
     expect(await screen.findByText('Comando copiado.')).toBeTruthy();
   });
@@ -75,8 +81,25 @@ describe('Conectar con Claude', () => {
     });
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     renderApp('/claude');
-    await userEvent.click(screen.getByRole('button', { name: 'Copiar' }));
+    await userEvent.click(copyButtons()[0]!);
     expect(await screen.findByText(/No se pudo copiar/)).toBeTruthy();
+  });
+
+  it('muestra el registro desde otra computadora y copia sus comandos', async () => {
+    withManifest();
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    renderApp('/claude');
+    expect(screen.getByRole('heading', { name: 'Desde otra computadora' })).toBeTruthy();
+    for (const [index, command] of [
+      [1, MCP_REMOTE_REGISTER_COMMAND],
+      [2, MCP_REMOTE_LOGIN_COMMAND],
+    ] as const) {
+      expect(screen.getByText(command)).toBeTruthy();
+      await userEvent.click(copyButtons()[index]!);
+      expect(writeText).toHaveBeenLastCalledWith(command);
+    }
+    expect(screen.getByText(/No hay claves que copiar ni pegar/)).toBeTruthy();
   });
 
   it('explica qué hacer con la ruta del repositorio', async () => {
@@ -96,7 +119,7 @@ describe('Conectar con Claude', () => {
     expect(await page.findByText('No se pudo cargar la lista.')).toBeTruthy();
     expect(page.getByText(/No se pudo conectar con el gateway/)).toBeTruthy();
     // El comando sigue disponible aunque falle la lista.
-    expect(page.getByRole('button', { name: 'Copiar' })).toBeTruthy();
+    expect(page.getAllByRole('button', { name: 'Copiar' })).toHaveLength(3);
     expect(page.getByRole('button', { name: 'Reintentar' })).toBeTruthy();
   });
 

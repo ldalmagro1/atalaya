@@ -37,7 +37,7 @@ Reglas del escalón A:
 - (*ATAL-30*) El JWT se exige a los pedidos que llegan por el túnel: los que traen el `Host` público o alguna cabecera `Cf-*`. Los clientes locales (web en `127.0.0.1`, MCP, servicios y comprobaciones de salud) siguen sin él. Por el dominio no se ofrecen `/internal/*` ni `/api/mcp/*`, y un `POST`, `PUT` o `DELETE` con otro `Origin` se rechaza. Sin `ACCESS_TEAM_DOMAIN` y `ACCESS_AUD` en el `.env`, el gateway rechaza todo pedido del túnel.
 - (*ATAL-30*) `cloudflared` corre como servicio con la cuenta virtual `NT SERVICE\cloudflared`, que no es administradora, con el token en un archivo que solo ella, SYSTEM y los administradores leen. No se actualiza solo.
 - No se publica nada hasta que existan Tunnel, Access y la validación del JWT.
-- El MCP sigue siendo local (stdio) por ahora. El MCP remoto se resuelve en una historia aparte: la ruta `/api/mcp` necesitaría una política propia en Access (Service Auth o Bypass) o autenticación en el gateway.
+- (*ATAL-33*) El MCP local sigue por stdio. Para otra computadora, el gateway lo expone por HTTP en `/mcp`, detrás de una aplicación de Access propia de esa ruta con Managed OAuth (login de GitHub). `/mcp` exige siempre el JWT de esa aplicación (`ACCESS_MCP_AUD`), que no sirve para el resto del gateway. `/api/mcp/*` sigue sin ofrecerse por el dominio. Se descartaron el token de servicio y el Bypass con token propio.
 - La instalación local se actualiza sola desde `main` (*actualizado por ATAL-31*, que reemplaza «sin CD, despliegue manual»): corre desde un clon propio que una vez al día, a las 4:00, trae `main`, compila y reinicia; si falla, vuelve a la versión y la base anteriores. Es el equipo el que consulta a GitHub: no se expone ni se instala un runner. Desplegar fuera de la máquina local sigue fuera de alcance (SE-006). `atalaya` es el único ambiente. Ver la [guía de instalación](../guia-instalacion.md).
 - Ningún proceso de la instalación corre como administrador (*ATAL-31, corrección*). Los servicios usan una cuenta local que no puede escribir el código; la actualización, otra que sí. El usuario pide actualizar dejando un archivo y no ejecuta nada con permisos sobre la instalación. No hay canal que escuche órdenes: se coordinan con archivos en carpetas con permisos distintos. El clon va fuera de los perfiles de usuario y Node instalado para todo el equipo.
 
@@ -61,6 +61,6 @@ Se resuelven con una prueba de concepto sin costo, que es la primera historia pr
 
 - Que Cloudflare Tunnel sea gratuito sin límites ocultos y los límites reales de Access.
 - Consumo real de RAM, CPU y latencia desde Argentina con el gateway y `pr-reviewer` reales.
-- Compatibilidad del MCP remoto con Access en Claude Code.
+- Compatibilidad del MCP remoto con Access en Claude Code, y Managed OAuth en una aplicación limitada a `/mcp` con el plan gratuito.
 - Para el escalón C: RAM de la e2-micro (1 GB, 25% de CPU sostenida), si el tráfico por Tunnel cuenta contra el 1 GB de salida gratuita, y si hace falta cuenta de facturación y cómo cuenta la IP externa.
 - Para la fase multiusuario: límites de la API de GitHub con tokens de usuario de GitHub App, y que Litestream funcione con `better-sqlite3`.

@@ -336,3 +336,15 @@ En producción, con el servicio corriendo, `npm run actualizar` fallaba siempre 
 - **El respaldo previo a cada actualización no cambia:** local, últimos 5, sin tope de antigüedad.
 - **`npm run dev` no respalda;** sí cualquier ejecución del servicio de producción, también `npm start`.
 - **Sin probar en un equipo real:** los permisos de la carpeta con las cuentas, `servicio:instalar` con estos cambios y la sincronización y el borrado en Google Drive.
+
+## ATAL-33
+
+- **Managed OAuth de Cloudflare Access (elegido por Lucas).** Claude Code inicia sesión con GitHub (`claude mcp login`) y Access entrega al gateway un JWT firmado, como a la web. Se descartaron el token de servicio (un secreto guardado en el otro equipo, que identifica una máquina y vence; hay reportes de cabeceras no enviadas por el CLI) y el Bypass con un token propio (apaga los controles y registros de Access).
+- **Aplicación de Access y audiencia propias para `/mcp`.** El token que queda en el otro equipo no sirve para la web ni para la API, y el de la web no sirve en `/mcp`. `ACCESS_MCP_AUD` es opcional (sin ella, `/mcp` responde 403) y no puede ser igual a `ACCESS_AUD`.
+- **Riesgos aceptados.** Quien controle el otro equipo puede usar las herramientas MCP (lectura de repos y borradores) mientras dure la sesión, hasta revocarla en Cloudflare. La autenticación depende de Cloudflare y de la cuenta de GitHub. Managed OAuth permite registrar clientes dinámicamente con redirección a `localhost`: el control es el login y la política de Access.
+- **Sin comprobar en Cloudflare:** Managed OAuth en una aplicación limitada a una ruta, su disponibilidad en el plan gratuito y el login con el CLI. La documentación se consultó solo por resúmenes de búsqueda (02/12/2026). Si falla, la alternativa es el token de servicio y se decide antes de cambiar.
+- **`/mcp` exige el JWT también en pedidos locales.** En el equipo que aloja Atalaya se sigue usando stdio.
+- **Sin sesiones.** Streamable HTTP con respuestas JSON: un servidor por pedido y `405` a todo lo que no sea `POST`. Usa el SDK ya instalado; sin dependencias nuevas.
+- **Lógica compartida.** `/api/mcp/*` y `/mcp` usan el mismo manifiesto y reenvío, y el protocolo es el mismo que el de stdio. Por HTTP solo salen los mensajes de `AppError`.
+- **Nombre del servidor remoto: `atalaya`,** igual que el local; son equipos distintos.
+- **Prueba con una herramienta de lectura pendiente (elegido por Lucas).** Ningún servicio declara herramientas MCP hasta ATAL-8; el criterio de punta a punta queda sin cumplir hasta entonces.

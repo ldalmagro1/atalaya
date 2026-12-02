@@ -2,7 +2,7 @@ import type { IncomingHttpHeaders } from 'node:http';
 import rateLimit from '@fastify/rate-limit';
 import type { FastifyInstance } from 'fastify';
 import { createRemoteJWKSet, errors, jwtVerify, type JWTVerifyGetKey } from 'jose';
-import { PUBLIC_HOSTNAME, PUBLIC_ORIGIN } from '@atalaya/contracts';
+import { MCP_HTTP_PATH, PUBLIC_HOSTNAME, PUBLIC_ORIGIN } from '@atalaya/contracts';
 import { AppError } from '@atalaya/core';
 
 /** Cabecera con el JWT que Cloudflare Access agrega a cada pedido que deja pasar. */
@@ -11,7 +11,7 @@ export const ACCESS_JWT_HEADER = 'cf-access-jwt-assertion';
 /** Valores de `Host` con los que llega un pedido por el dominio publicado. */
 export const PUBLIC_HOSTS: readonly string[] = [PUBLIC_HOSTNAME, `${PUBLIC_HOSTNAME}:443`];
 
-/** Rutas que no se ofrecen por el dominio publicado: la API interna y el MCP, que es local. */
+/** Rutas que no se ofrecen por el dominio publicado: la API interna y la del MCP por stdio. */
 const LOCAL_ONLY_ROUTES = ['/internal/', '/api/mcp/'];
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -22,12 +22,20 @@ export const PUBLIC_REQUESTS_PER_MINUTE = 600;
 export interface AccessConfig {
   /** `<equipo>.cloudflareaccess.com`. */
   readonly teamDomain: string;
-  /** Etiqueta AUD de la aplicación de Access. */
+  /** Etiqueta AUD de la aplicación de Access de la web y la API. */
   readonly audience: string;
+  /** Etiqueta AUD de la aplicación de `/mcp`; sin ella, el MCP por HTTP queda cerrado. */
+  readonly mcpAudience?: string | null;
 }
 
 /** Resuelve si un JWT es válido; si no, lanza el `AppError` que corresponde. */
 export type AccessVerifier = (token: string) => Promise<void>;
+
+/** Un verificador por aplicación de Access: el token de una no sirve en la otra. */
+export interface AccessVerifiers {
+  readonly web: AccessVerifier | null;
+  readonly mcp: AccessVerifier | null;
+}
 
 export const accessIssuer = (teamDomain: string): string => `https://${teamDomain}`;
 
@@ -82,13 +90,28 @@ export function isPublicRequest(headers: IncomingHttpHeaders): boolean {
   return Object.keys(headers).some((name) => name.startsWith('cf-'));
 }
 
+/** Arma los verificadores de la web y del MCP, que comparten las claves del equipo. */
+export function createAccessVerifiers(
+  access: AccessConfig | null,
+  keys?: JWTVerifyGetKey,
+): AccessVerifiers {
+  if (!access) return { web: null, mcp: null };
+  const { teamDomain, audience, mcpAudience } = access;
+  const shared = keys ?? createRemoteJWKSet(accessCertsUrl(teamDomain));
+  return {
+    web: createAccessVerifier({ teamDomain, audience }, shared),
+    mcp: mcpAudience ? createAccessVerifier({ teamDomain, audience: mcpAudience }, shared) : null,
+  };
+}
+
 /**
- * Controles de los pedidos públicos; los locales pasan sin cambios. Sin `verify` (Access sin
- * configurar) no se acepta ninguno. El límite de pedidos va antes: cuenta también los rechazados.
+ * Controles de los pedidos públicos y de `/mcp`, que exige el JWT aunque el pedido sea local; el
+ * resto de los locales pasa sin cambios. Sin verificador (Access sin configurar) no se acepta
+ * ninguno. El límite de pedidos va antes: cuenta también los rechazados.
  */
 export async function registerAccessGuard(
   app: FastifyInstance,
-  verify: AccessVerifier | null,
+  verifiers: AccessVerifiers,
 ): Promise<void> {
   await app.register(rateLimit, {
     global: false,
@@ -101,7 +124,11 @@ export async function registerAccessGuard(
   app.addHook('onRequest', app.rateLimit());
 
   app.addHook('onRequest', async (request) => {
-    if (!isPublicRequest(request.headers)) return;
+    // Se mira la ruta que eligió el enrutador, no la URL: así no se esquiva con `%xx`.
+    const route = request.routeOptions.url ?? '';
+    const mcp = route === MCP_HTTP_PATH;
+    if (!mcp && !isPublicRequest(request.headers)) return;
+    const verify = mcp ? verifiers.mcp : verifiers.web;
     if (!verify) {
       throw new AppError('ACCESS_NOT_CONFIGURED', 'El acceso público no está configurado.', 403);
     }
@@ -112,8 +139,6 @@ export async function registerAccessGuard(
     }
     await verify(token);
 
-    // Se mira la ruta que eligió el enrutador, no la URL: así no se esquiva con `%xx`.
-    const route = request.routeOptions.url ?? '';
     if (LOCAL_ONLY_ROUTES.some((prefix) => route.startsWith(prefix))) {
       throw new AppError('NOT_FOUND', 'Ruta inexistente.', 404);
     }

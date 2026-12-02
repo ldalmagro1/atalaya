@@ -229,6 +229,35 @@ En el túnel, agrega la ruta pública `atalaya.lucasdalmagro.com` con el servici
 4. En el equipo, `Get-NetTCPConnection -State Listen -LocalPort 3001,3101` muestra solo `127.0.0.1`.
 5. `http://127.0.0.1:3001` sigue funcionando sin iniciar sesión.
 
+### MCP desde otra computadora
+
+Opcional, después de publicar. Claude Code en otro equipo usa el MCP en `https://atalaya.lucasdalmagro.com/mcp` entrando con GitHub. **Todavía no se probó en un equipo real**, en particular que _Managed OAuth_ funcione en una aplicación limitada a una ruta.
+
+1. En Zero Trust, crea **otra** aplicación _Self-hosted_ para `atalaya.lucasdalmagro.com` con la ruta `mcp`. No cambies la aplicación de la web.
+2. Deja GitHub como único método y una sola política _Allow_ con tu correo. Sin _Bypass_ ni _Service Auth_.
+3. En _Advanced settings_, activa **Managed OAuth** y permite clientes en _localhost_ y _loopback_. Elige un token de acceso corto (15 minutos) y una sesión de 7 días.
+4. Copia su etiqueta AUD en el `.env` del clon instalado y reinicia (`npm run servicio:detener` y `npm run servicio:iniciar`):
+
+```
+ACCESS_MCP_AUD=<etiqueta AUD de la aplicación /mcp>
+```
+
+5. En el otro equipo:
+
+```powershell
+claude mcp add --scope user --transport http atalaya https://atalaya.lucasdalmagro.com/mcp
+claude mcp login atalaya
+```
+
+Comprobaciones:
+
+- `curl.exe -i -X POST https://atalaya.lucasdalmagro.com/mcp` responde `401` con la cabecera `WWW-Authenticate`.
+- `curl.exe -i -X POST -H "Host: atalaya.lucasdalmagro.com" http://127.0.0.1:3001/mcp` responde `401`.
+- `/mcp` en Claude Code del otro equipo muestra `atalaya` conectado. Anota la versión (`claude --version`).
+- La web en el dominio sigue pidiendo sesión y funcionando.
+
+**Revocar:** en el otro equipo, `claude mcp logout atalaya`; en Cloudflare, revoca las sesiones del usuario. Para cerrar el MCP remoto, borra la aplicación `/mcp` y vacía `ACCESS_MCP_AUD`.
+
 ### Mantener y dejar de publicar
 
 - **Actualizar `cloudflared`:** no lo hace solo. Cada tanto, como administrador: `winget upgrade --id Cloudflare.cloudflared` y `Restart-Service cloudflared`.

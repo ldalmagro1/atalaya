@@ -51,23 +51,14 @@ export async function fetchDeclaration(
   }
 }
 
-/** Rutas `/mcp/*`: manifiesto agregado y reenvío de llamadas. Exigen `X-Atalaya-Client: mcp`. */
-export const mcpRoutes: FastifyPluginAsync<McpRoutesOptions> = async (app, options) => {
+type Log = Parameters<typeof fetchDeclaration>[2];
+
+/** El manifiesto agregado y el reenvío de llamadas, comunes a `/api/mcp/*` y al MCP por HTTP. */
+export function createMcpGateway(options: McpRoutesOptions) {
   const { upstream, tools, proxyTimeoutMs } = options;
 
-  app.addHook('onRequest', async (request) => {
-    if (request.method === 'OPTIONS') return;
-    if (request.headers[MCP_CLIENT_HEADER] !== MCP_CLIENT_VALUE) {
-      throw new AppError(
-        'MCP_CLIENT_REQUIRED',
-        `Falta el encabezado ${MCP_CLIENT_HEADER}: ${MCP_CLIENT_VALUE}.`,
-        403,
-      );
-    }
-  });
-
   async function buildManifest(
-    log: Parameters<typeof fetchDeclaration>[2],
+    log: Log,
   ): Promise<{ manifest: McpManifest; owners: Map<string, ToolEntry> }> {
     const declarations = await Promise.all(
       tools.map(async (tool) => ({
@@ -91,12 +82,13 @@ export const mcpRoutes: FastifyPluginAsync<McpRoutesOptions> = async (app, optio
     return { manifest, owners };
   }
 
-  app.get('/mcp/manifest', async (request) => (await buildManifest(request.log)).manifest);
-
-  app.post('/mcp/tools/:name', async (request, reply) => {
-    const { name } = request.params as { name: string };
-    const body = mcpCallBodySchema.parse(request.body ?? {});
-    const owner = (await buildManifest(request.log)).owners.get(name);
+  /** Devuelve la respuesta correcta del servicio o su error 4xx; cualquier otra cosa lanza. */
+  async function callOwner(
+    name: string,
+    args: Record<string, unknown>,
+    log: Log,
+  ): Promise<{ status: number; body: unknown }> {
+    const owner = (await buildManifest(log)).owners.get(name);
     if (!owner) {
       throw new AppError('MCP_TOOL_NOT_FOUND', `La herramienta MCP «${name}» no existe.`, 404);
     }
@@ -112,23 +104,50 @@ export const mcpRoutes: FastifyPluginAsync<McpRoutesOptions> = async (app, optio
         {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: Buffer.from(JSON.stringify({ arguments: body.arguments })),
+          body: Buffer.from(JSON.stringify({ arguments: args })),
           timeoutMs: proxyTimeoutMs,
         },
       );
       status = response.status;
       payload = await response.json();
     } catch (error) {
-      request.log.warn(
+      log.warn(
         { tool: owner.id, reason: error instanceof Error ? error.name : 'unknown' },
         'Herramienta no disponible',
       );
       throw new AppError('TOOL_UNAVAILABLE', `La herramienta «${owner.id}» no responde.`, 502);
     }
-    if (status >= 200 && status < 300) return reply.code(200).send(payload);
+    if (status >= 200 && status < 300) return { status: 200, body: payload };
     // Un error del servicio con la forma `{ code, message }` se devuelve tal cual; otro, es un 502.
     const error = apiErrorSchema.safeParse(payload);
-    if (error.success && status >= 400 && status < 500) return reply.code(status).send(error.data);
+    if (error.success && status >= 400 && status < 500) return { status, body: error.data };
     throw new AppError('TOOL_UNAVAILABLE', `La herramienta «${owner.id}» falló.`, 502);
+  }
+
+  return { buildManifest, callOwner };
+}
+
+/** Rutas `/mcp/*`: manifiesto agregado y reenvío de llamadas. Exigen `X-Atalaya-Client: mcp`. */
+export const mcpRoutes: FastifyPluginAsync<McpRoutesOptions> = async (app, options) => {
+  const gateway = createMcpGateway(options);
+
+  app.addHook('onRequest', async (request) => {
+    if (request.method === 'OPTIONS') return;
+    if (request.headers[MCP_CLIENT_HEADER] !== MCP_CLIENT_VALUE) {
+      throw new AppError(
+        'MCP_CLIENT_REQUIRED',
+        `Falta el encabezado ${MCP_CLIENT_HEADER}: ${MCP_CLIENT_VALUE}.`,
+        403,
+      );
+    }
+  });
+
+  app.get('/mcp/manifest', async (request) => (await gateway.buildManifest(request.log)).manifest);
+
+  app.post('/mcp/tools/:name', async (request, reply) => {
+    const { name } = request.params as { name: string };
+    const body = mcpCallBodySchema.parse(request.body ?? {});
+    const result = await gateway.callOwner(name, body.arguments, request.log);
+    return reply.code(result.status).send(result.body);
   });
 };

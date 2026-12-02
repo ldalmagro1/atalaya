@@ -3,6 +3,9 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   MCP_REGISTER_COMMAND,
+  MCP_REMOTE_LOGIN_COMMAND,
+  MCP_REMOTE_REGISTER_COMMAND,
+  MCP_REMOTE_URL,
   MCP_REPO_PLACEHOLDER,
   claudeManifestSchema,
   claudeToolGroupSchema,
@@ -24,6 +27,25 @@ describe('MCP_REGISTER_COMMAND', () => {
     ],
   ])('es el mismo que documenta %s', (_name, path) => {
     expect(repoFile(path)).toContain(MCP_REGISTER_COMMAND);
+  });
+});
+
+describe('comandos del MCP remoto', () => {
+  it('apunta por HTTP al dominio publicado y no lleva credenciales', () => {
+    expect(MCP_REMOTE_URL).toBe('https://atalaya.lucasdalmagro.com/mcp');
+    expect(MCP_REMOTE_REGISTER_COMMAND).toContain(`--transport http atalaya ${MCP_REMOTE_URL}`);
+    expect(MCP_REMOTE_REGISTER_COMMAND).not.toMatch(/--header|-H |--client-secret|Authorization/);
+  });
+
+  it.each([
+    ['el README', 'README.md'],
+    [
+      'la guía de instalación',
+      'docs/documentacion-proyecto/documentos-dinamicos/guia-instalacion.md',
+    ],
+  ])('son los mismos que documenta %s', (_name, path) => {
+    expect(repoFile(path)).toContain(MCP_REMOTE_REGISTER_COMMAND);
+    expect(repoFile(path)).toContain(MCP_REMOTE_LOGIN_COMMAND);
   });
 });
 

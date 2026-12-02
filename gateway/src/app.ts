@@ -15,7 +15,7 @@ import type { JWTVerifyGetKey } from 'jose';
 import {
   ACCESS_JWT_HEADER,
   PUBLIC_HOSTS,
-  createAccessVerifier,
+  createAccessVerifiers,
   registerAccessGuard,
   type AccessConfig,
 } from './access.js';
@@ -29,6 +29,7 @@ import { jiraRoutes } from './routes/jira.js';
 import { claudeRoutes } from './routes/claude.js';
 import { systemRoutes } from './routes/system.js';
 import { mcpRoutes } from './routes/mcp.js';
+import { mcpHttpRoutes } from './routes/mcp-http.js';
 import { proxyRoutes } from './routes/proxy.js';
 import { serveWeb } from './routes/web.js';
 import type { ToolEntry } from './tools.config.js';
@@ -117,7 +118,13 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
       }
     });
   }
-  await registerAccessGuard(app, access ? createAccessVerifier(access, options.accessKeys) : null);
+  await registerAccessGuard(app, createAccessVerifiers(access, options.accessKeys));
+  const mcpOptions = {
+    upstream,
+    tools,
+    healthTimeoutMs: options.healthTimeoutMs ?? 1500,
+    proxyTimeoutMs: options.proxyTimeoutMs ?? 30_000,
+  };
   // CORS solo en el contexto de `/api`: la ruta interna no lleva cabeceras CORS.
   await app.register(async (web) => {
     await web.register(cors, {
@@ -148,12 +155,6 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
         await api.register(githubRoutes, { store, github });
         await api.register(jiraRoutes, { store, jira });
         await api.register(systemRoutes, { github, installDir: options.installDir ?? null });
-        const mcpOptions = {
-          upstream,
-          tools,
-          healthTimeoutMs: options.healthTimeoutMs ?? 1500,
-          proxyTimeoutMs: options.proxyTimeoutMs ?? 30_000,
-        };
         await api.register(mcpRoutes, mcpOptions);
         await api.register(claudeRoutes, mcpOptions);
         await api.register(proxyRoutes, {
@@ -167,6 +168,8 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   });
 
   await app.register(internalRepoRoutes, { store, internalToken });
+  // Fuera de `/api` y sin CORS: lo usa Claude Code, no la web.
+  await app.register(mcpHttpRoutes, mcpOptions);
   if (options.webDir) await serveWeb(app, options.webDir);
 
   return app;

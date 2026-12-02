@@ -4,7 +4,7 @@ import fastifyStatic from '@fastify/static';
 import type { FastifyInstance } from 'fastify';
 
 /** Prefijos que nunca devuelven la web: una ruta inexistente responde 404 JSON. */
-const RESERVED = new Set(['api', 'internal']);
+const RESERVED = new Set(['api', 'internal', 'mcp']);
 
 /** Los archivos de `assets/` llevan un hash en el nombre: no cambian nunca. */
 const ASSET_MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000;

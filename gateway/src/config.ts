@@ -54,6 +54,13 @@ const schema = z.object({
       .trim()
       .regex(/^[A-Za-z0-9]{32,128}$/, 'debe ser la etiqueta AUD de la aplicación de Access'),
   ),
+  /** MCP por HTTP: AUD de la aplicación de Access de `/mcp`. Opcional; sin ella queda cerrado. */
+  ACCESS_MCP_AUD: optional(
+    z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9]{32,128}$/, 'debe ser la etiqueta AUD de la aplicación de Access'),
+  ),
 });
 
 /** Credenciales de Jira del gateway. */
@@ -105,6 +112,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
     JIRA_API_TOKEN,
     ACCESS_TEAM_DOMAIN,
     ACCESS_AUD,
+    ACCESS_MCP_AUD,
   } = result.data;
   // Con una sola, alguien creyó publicar con control de acceso: mejor no arrancar.
   if (Boolean(ACCESS_TEAM_DOMAIN) !== Boolean(ACCESS_AUD)) {
@@ -112,9 +120,24 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
       'Configuración inválida del gateway (ACCESS_TEAM_DOMAIN y ACCESS_AUD: van las dos o ninguna)',
     );
   }
+  if (ACCESS_MCP_AUD && !ACCESS_AUD) {
+    throw new Error(
+      'Configuración inválida del gateway (ACCESS_MCP_AUD: exige ACCESS_TEAM_DOMAIN y ACCESS_AUD)',
+    );
+  }
+  // Con la misma etiqueta, el token del MCP serviría para toda la API.
+  if (ACCESS_MCP_AUD && ACCESS_MCP_AUD === ACCESS_AUD) {
+    throw new Error(
+      'Configuración inválida del gateway (ACCESS_MCP_AUD: debe ser distinta de ACCESS_AUD)',
+    );
+  }
   const access =
     ACCESS_TEAM_DOMAIN && ACCESS_AUD
-      ? Object.freeze({ teamDomain: ACCESS_TEAM_DOMAIN, audience: ACCESS_AUD })
+      ? Object.freeze({
+          teamDomain: ACCESS_TEAM_DOMAIN,
+          audience: ACCESS_AUD,
+          mcpAudience: ACCESS_MCP_AUD ?? null,
+        })
       : null;
   const jira =
     JIRA_BASE_URL && JIRA_EMAIL && JIRA_API_TOKEN
