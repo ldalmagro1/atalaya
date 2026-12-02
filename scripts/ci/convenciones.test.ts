@@ -26,6 +26,17 @@ describe('revisarPullRequest', () => {
     expect(revisar({})).toEqual([]);
   });
 
+  it('acepta un fix sin historia', () => {
+    expect(
+      revisar({
+        titulo: 'FIX-01: ordenar la configuración',
+        rama: 'fix-01-ordenar-la-configuracion',
+        cuerpo: completa.replace('ATAL-12', 'FIX-01'),
+        commits: ['FIX-01: ordenar la configuración'],
+      }),
+    ).toEqual([]);
+  });
+
   it('exime a Dependabot', () => {
     expect(
       revisar({
@@ -52,6 +63,9 @@ describe('revisarPullRequest', () => {
       { cuerpo: completa.replace('Suma la vista.', '<!-- Qué cambia y por qué. -->') },
       /Resumen/,
     ],
+    ['rama de fix en mayúsculas', { rama: 'FIX-01-algo' }, /rama/],
+    ['fix con números distintos', { titulo: 'FIX-01: x', rama: 'fix-02-x' }, /FIX-01 .*FIX-02/],
+    ['fix en una rama de historia', { titulo: 'FIX-12: x' }, /FIX-12 .*ATAL-12/],
     ['commit sin prefijo', { commits: ['arreglo'] }, /no empieza/],
     [
       'commit con coautor',

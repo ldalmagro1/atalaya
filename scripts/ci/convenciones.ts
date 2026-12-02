@@ -26,8 +26,9 @@ export const SECCIONES = [
   'Notas de decisiones',
 ];
 
-const TITULO = /^ATAL-(\d+): .+/;
-const RAMA = /^ATAL-(\d+)-[a-z0-9-]+$/;
+/** Una historia (`ATAL-N`) o un fix sin historia (`FIX-NN`). */
+const TITULO = /^((?:ATAL|FIX)-\d+): .+/;
+const RAMA = /^(?:(ATAL-\d+)|fix-(\d+))-[a-z0-9-]+$/;
 
 export function esExento(autor: string): boolean {
   return EXENTOS.includes(autor);
@@ -57,19 +58,22 @@ export function revisarPullRequest(pr: PullRequest): string[] {
   const titulo = TITULO.exec(pr.titulo);
   if (!titulo) {
     problemas.push(
-      'El título no cumple «ATAL-N: mensaje». Edítalo, por ejemplo «ATAL-12: sumar la vista».',
+      'El título no cumple «ATAL-N: mensaje» ni «FIX-NN: mensaje». Edítalo, por ejemplo ' +
+        '«ATAL-12: sumar la vista».',
     );
   }
   const rama = RAMA.exec(pr.rama);
   if (!rama) {
     problemas.push(
-      'La rama no cumple «ATAL-N-descripcion» (minúsculas, números y guiones). ' +
+      'La rama no cumple «ATAL-N-descripcion» ni «fix-NN-descripcion» (minúsculas, números y ' +
+        'guiones). ' +
         'Renómbrala con «git branch -m» y abre el PR desde la rama nueva.',
     );
   }
-  if (titulo && rama && titulo[1] !== rama[1]) {
+  const deLaRama = rama && (rama[1] ?? `FIX-${rama[2]}`);
+  if (titulo && deLaRama && titulo[1] !== deLaRama) {
     problemas.push(
-      `El título es de ATAL-${titulo[1]} y la rama de ATAL-${rama[1]}. Usa la misma historia en ambos.`,
+      `El título es de ${titulo[1]} y la rama de ${deLaRama}. Usa la misma historia o fix en ambos.`,
     );
   }
 
@@ -83,7 +87,9 @@ export function revisarPullRequest(pr: PullRequest): string[] {
   }
   const historia = cuerpo.get('Historia');
   if (historia !== undefined && (historia.trim() === '' || historia.includes('ATAL-N'))) {
-    problemas.push('La sección «Historia» está sin completar: reemplaza «ATAL-N» por la historia.');
+    problemas.push(
+      'La sección «Historia» está sin completar: reemplaza «ATAL-N» por la historia o el fix.',
+    );
   }
   if (cuerpo.get('Resumen')?.trim() === '') {
     problemas.push('La sección «Resumen» está vacía: explica qué cambia y por qué.');
@@ -95,7 +101,7 @@ export function revisarPullRequest(pr: PullRequest): string[] {
     const citado = JSON.stringify(asunto);
     if (!TITULO.test(asunto)) {
       problemas.push(
-        `El commit ${citado} no empieza con «ATAL-N: ». Corrige su mensaje (rebase) y vuelve a subir.`,
+        `El commit ${citado} no empieza con «ATAL-N: » ni «FIX-NN: ». Corrige su mensaje (rebase) y vuelve a subir.`,
       );
     }
     if (/^\s*co-authored-by:/im.test(mensaje)) {

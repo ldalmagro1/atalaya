@@ -1,5 +1,7 @@
 ## Historia
 
+<!-- La historia, o FIX-NN en un fix sin historia. -->
+
 ATAL-N
 
 ## Servicio o paquete afectado
