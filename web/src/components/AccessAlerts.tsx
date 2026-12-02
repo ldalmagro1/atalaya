@@ -53,7 +53,11 @@ export function AccessAlerts({ pathname }: { pathname: string }) {
             key={alert.id}
             variant="warning"
             action={
-              <Button variant="secondary" onClick={() => void dismiss(alert.id)}>
+              <Button
+                variant="ghost"
+                className="border border-secondary-500"
+                onClick={() => void dismiss(alert.id)}
+              >
                 Descartar
               </Button>
             }
