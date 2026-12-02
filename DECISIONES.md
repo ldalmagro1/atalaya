@@ -336,3 +336,22 @@ En producción, con el servicio corriendo, `npm run actualizar` fallaba siempre 
 - **El respaldo previo a cada actualización no cambia:** local, últimos 5, sin tope de antigüedad.
 - **`npm run dev` no respalda;** sí cualquier ejecución del servicio de producción, también `npm start`.
 - **Sin probar en un equipo real:** los permisos de la carpeta con las cuentas, `servicio:instalar` con estos cambios y la sincronización y el borrado en Google Drive.
+
+## ATAL-33
+
+- **Managed OAuth de Cloudflare Access (elegido por Lucas).** Claude Code inicia sesión con GitHub (desde `/mcp`) y Access entrega al gateway un JWT firmado, como a la web. Se descartaron el token de servicio (un secreto guardado en el otro equipo, que identifica una máquina y vence; hay reportes de cabeceras no enviadas por el CLI) y el Bypass con un token propio (apaga los controles y registros de Access).
+- **Aplicación de Access y audiencia propias para `/mcp`.** `ACCESS_MCP_AUD` es opcional (sin ella, `/mcp` responde 403) y no puede ser igual a `ACCESS_AUD`.
+- **Riesgos aceptados.** Quien controle el otro equipo puede usar las herramientas MCP (lectura de repos y borradores) mientras dure la sesión, hasta revocarla en Cloudflare. La autenticación depende de Cloudflare y de la cuenta de GitHub. Managed OAuth permite registrar clientes dinámicamente con redirección a `localhost`: el control es el login y la política de Access.
+- **Probado en Cloudflare (02/12/2026, desde el equipo que aloja Atalaya, Claude Code 2.1.334).** Managed OAuth funciona en una aplicación limitada a `/mcp`. `claude mcp login` falla (`Unrecognized token '<'`): la dirección estándar de descubrimiento queda fuera de la ruta y devuelve el login de la web. Autenticar desde `/mcp` dentro de `claude` sí funciona.
+- **La audiencia no separa los pases (elegido por Lucas: separar por `oauth`).** Una sonda en el origen mostró que el pase de Claude Code trae las audiencias de las dos aplicaciones, y el del navegador a veces también. Solo el de Claude Code trajo el claim `oauth`: `/mcp` lo exige y el resto rechaza todo pase que lo tenga. Se descartó la clave fija por máquina.
+- **Riesgos de apoyarse en `oauth`.** No se consultó documentación que lo garantice. Si Cloudflare lo quitara, `/mcp` dejaría de responder y la web aceptaría los pases de Claude Code. Además, no se comprobó si Access admite ese token en las rutas de la web ni si el pase llegaría allí con la marca.
+- **Alerta si falta `oauth` (pedida por Lucas).** Un `POST /mcp` con pase válido y sin la marca se rechaza y queda como alerta. No detecta un token usado solo contra la web.
+- **Correo autorizado y alerta (pedidos por Lucas).** `ACCESS_ALLOWED_EMAIL` es una segunda barrera por si una política de Access se amplía: otro correo, o ninguno, se rechaza y deja una alerta con el correo parcialmente oculto. Sin la variable, el acceso público queda cerrado. No distingue a quien use la sesión o un token del usuario.
+- **Alertas en la base del gateway** (`gateway_access_alerts`), una abierta por tipo y detalle, visibles en la web y en `servicio:estado` hasta descartarlas. Sin correo ni notificaciones: sumarían un servicio externo.
+- **`/mcp` exige el JWT también en pedidos locales.** En el equipo que aloja Atalaya se sigue usando stdio.
+- **Sin sesiones.** Streamable HTTP con respuestas JSON: un servidor por pedido y `405` a todo lo que no sea `POST`. Usa el SDK ya instalado; sin dependencias nuevas.
+- **Lógica compartida.** `/api/mcp/*` y `/mcp` usan el mismo manifiesto y reenvío, y el protocolo es el mismo que el de stdio. Por HTTP solo salen los mensajes de `AppError`.
+- **Nombre del servidor remoto: `atalaya`,** igual que el local; son equipos distintos.
+- **Prueba con una herramienta de lectura pendiente (elegido por Lucas).** Ningún servicio declara herramientas MCP hasta ATAL-8; el criterio de punta a punta queda sin cumplir hasta entonces.
+- **Avisos compactos en turquesa (pedido por Lucas).** `Notice` usa los tokens `secondary` también para advertencias y errores, con texto `text-base` y el botón a la derecha; al error lo distingue un borde más marcado. Reemplaza el gris y la tinta sólida en todos los avisos de la web.
+- **Un solo aviso cuando falta GitHub (pedido por Lucas).** El inicio mostraba dos que decían lo mismo; queda el de `GitHubStatusNotice`, con la consecuencia y cómo corregirlo, y `HealthBanner` solo avisa gateway o herramientas caídas. Reemplaza lo registrado antes sobre los dos avisos.

@@ -67,7 +67,7 @@ describe('Inicio: avisos', () => {
   });
 
   it.each([
-    ['falta', { configured: false, valid: false, login: null }, 'No hay un token de GitHub'],
+    ['falta', { configured: false, valid: false, login: null }, 'no se pueden agregar'],
     ['es inválido', { configured: true, valid: false, login: null }, 'es inválido, venció'],
   ])('avisa si el token de GitHub %s', async (_caso, status, text) => {
     fakeGateway({ 'GET /api/github/status': () => jsonResponse(status) });
@@ -101,9 +101,12 @@ describe('Inicio: avisos', () => {
           githubConfigured: false,
           tools: [{ id: 'pr_reviewer', ok: false, version: null }],
         }),
+      'GET /api/github/status': () =>
+        jsonResponse({ configured: false, valid: false, login: null }),
     });
     renderApp();
-    expect(await screen.findByText('Falta configurar GitHub.')).toBeTruthy();
-    expect(screen.getByText('Herramientas que no responden:')).toBeTruthy();
+    expect(await screen.findByText('Herramientas que no responden:')).toBeTruthy();
+    // Un solo aviso de GitHub, aunque la salud y el estado informen lo mismo.
+    expect(await screen.findAllByText('Falta configurar GitHub.')).toHaveLength(1);
   });
 });

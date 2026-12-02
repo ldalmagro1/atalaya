@@ -6,7 +6,7 @@ import { leerAjustes } from './ajustes.ts';
 import { respaldarBase, restaurarBase } from './base.ts';
 import { guardarEstado, leerEstado } from './estado.ts';
 import { Registro } from './registro.ts';
-import { problemaDeSalud } from './salud.ts';
+import { alertasDeAcceso, problemaDeSalud } from './salud.ts';
 
 let carpeta: string;
 beforeEach(() => void (carpeta = mkdtempSync(join(tmpdir(), 'atalaya-prod-'))));
@@ -118,5 +118,37 @@ describe('problemaDeSalud', () => {
       throw new Error('ECONNREFUSED');
     }) as typeof fetch;
     expect(await problemaDeSalud(1, sinRed)).toBe('el gateway no responde');
+  });
+});
+
+describe('alertas de acceso en el estado', () => {
+  const responde = (cuerpo: unknown, status = 200) =>
+    (async () => new Response(JSON.stringify(cuerpo), { status })) as typeof fetch;
+
+  it('escribe una línea por alerta abierta', async () => {
+    const lineas = await alertasDeAcceso(
+      3001,
+      responde({
+        alerts: [
+          {
+            kind: 'foreign_email',
+            detail: 'i***@otro.test',
+            occurrences: 2,
+            lastSeenAt: '2026-03-15T12:00:00.000Z',
+          },
+        ],
+      }),
+    );
+    expect(lineas).toHaveLength(1);
+    expect(lineas[0]).toMatch(
+      /^ALERTA de acceso: .*no autorizado \(i\*\*\*@otro\.test\)\. Veces: 2/,
+    );
+  });
+
+  it('sin alertas, sin la ruta o sin gateway no escribe nada', async () => {
+    const caido = (async () => Promise.reject(new Error('sin red'))) as typeof fetch;
+    for (const fetchFn of [responde({ alerts: [] }), responde({}, 404), caido]) {
+      expect(await alertasDeAcceso(3001, fetchFn)).toEqual([]);
+    }
   });
 });

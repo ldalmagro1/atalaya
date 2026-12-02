@@ -4,7 +4,7 @@ import { dirname } from 'node:path';
 import { leerAjustes } from './ajustes.ts';
 import { consultarServicio } from './coordinacion.ts';
 import { resumenDeCopias } from './respaldo.ts';
-import { problemaDeSalud } from './salud.ts';
+import { alertasDeAcceso, problemaDeSalud } from './salud.ts';
 
 const ajustes = leerAjustes();
 const orden = process.argv[2];
@@ -43,6 +43,9 @@ if (orden === 'detener') {
     console.log(
       problema ? `Salud: ${problema}` : `Salud: bien, en http://127.0.0.1:${ajustes.puertoGateway}`,
     );
+    const alertas = await alertasDeAcceso(ajustes.puertoGateway);
+    for (const alerta of alertas) console.log(alerta);
+    if (alertas.length > 0) console.log('Revísalas y descártalas desde la web.');
     process.exitCode = problema ? 1 : 0;
   }
 } else {

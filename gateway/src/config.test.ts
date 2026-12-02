@@ -86,12 +86,58 @@ describe('loadConfig', () => {
       expect(access).toEqual({
         teamDomain: 'equipo-falso.cloudflareaccess.com',
         audience: 'f'.repeat(64),
+        mcpAudience: null,
+        allowedEmail: null,
       });
       expect(Object.isFrozen(access)).toBe(true);
     });
 
     it.each(['ACCESS_TEAM_DOMAIN', 'ACCESS_AUD'])('no arranca si falta %s', (name) => {
       expect(() => loadConfig({ ...accessEnv, [name]: undefined })).toThrow(/las dos o ninguna/);
+    });
+
+    it('lee el correo autorizado y exige las otras dos', () => {
+      const email = 'persona@ejemplo.test';
+      const { access } = loadConfig({ ...accessEnv, ACCESS_ALLOWED_EMAIL: ` ${email} ` });
+      expect(access?.allowedEmail).toBe(email);
+      expect(() => loadConfig({ INTERNAL_TOKEN: TOKEN, ACCESS_ALLOWED_EMAIL: email })).toThrow(
+        /ACCESS_ALLOWED_EMAIL: exige/,
+      );
+    });
+
+    it('rechaza un correo mal formado sin mostrarlo', () => {
+      let message = '';
+      try {
+        loadConfig({ ...accessEnv, ACCESS_ALLOWED_EMAIL: 'no-es-un-correo' });
+      } catch (error) {
+        message = error instanceof Error ? error.message : '';
+      }
+      expect(message).toContain('ACCESS_ALLOWED_EMAIL');
+      expect(message).not.toContain('no-es-un-correo');
+    });
+
+    it('lee la audiencia del MCP por HTTP', () => {
+      const { access } = loadConfig({ ...accessEnv, ACCESS_MCP_AUD: 'e'.repeat(64) });
+      expect(access?.mcpAudience).toBe('e'.repeat(64));
+    });
+
+    it('rechaza ACCESS_MCP_AUD sin las otras dos', () => {
+      expect(() => loadConfig({ INTERNAL_TOKEN: TOKEN, ACCESS_MCP_AUD: 'e'.repeat(64) })).toThrow(
+        /ACCESS_MCP_AUD: exige/,
+      );
+    });
+
+    it('rechaza una ACCESS_MCP_AUD igual a ACCESS_AUD o mal formada, sin mostrarla', () => {
+      for (const value of [accessEnv.ACCESS_AUD, 'valor corto']) {
+        let message = '';
+        try {
+          loadConfig({ ...accessEnv, ACCESS_MCP_AUD: value });
+        } catch (error) {
+          message = error instanceof Error ? error.message : '';
+        }
+        expect(message).toContain('ACCESS_MCP_AUD');
+        expect(message).not.toContain(value);
+      }
     });
 
     it.each([

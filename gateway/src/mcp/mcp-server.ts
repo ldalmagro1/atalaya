@@ -29,8 +29,43 @@ export interface McpServerOptions {
 const unreachable = (url: string) =>
   `No se pudo conectar con el gateway de Atalaya en ${url}. ¿Está corriendo? Iniciá la plataforma con «npm run dev» y volvé a intentar.`;
 
-/** Arma el servidor MCP: un cliente liviano que lee el manifiesto del gateway y reenvía cada llamada. */
-export function createMcpServer(options: McpServerOptions = {}): Server {
+/** Resultado de una llamada tal como lo ve Claude. */
+export interface McpCallResult {
+  [key: string]: unknown;
+  isError?: boolean;
+  content: { type: 'text'; text: string }[];
+}
+
+/** De dónde saca el servidor MCP lo que expone: el gateway por HTTP (stdio) o desde adentro. */
+export interface McpBackend {
+  loadManifest(): Promise<McpManifest>;
+  callTool(name: string, args: Record<string, unknown>): Promise<McpCallResult>;
+}
+
+export const errorResult = (text: string): McpCallResult => ({
+  isError: true,
+  content: [{ type: 'text', text }],
+});
+
+/** Traduce la respuesta de `POST /api/mcp/tools/:name` a un resultado MCP. */
+export function toCallResult(status: number, body: unknown): McpCallResult {
+  if (status < 200 || status >= 300) {
+    return errorResult(
+      body && typeof body === 'object' && 'message' in body && typeof body.message === 'string'
+        ? body.message
+        : `El gateway respondió ${status}.`,
+    );
+  }
+  const result =
+    body && typeof body === 'object' && 'result' in body
+      ? (body as { result: unknown }).result
+      : body;
+  const text = typeof result === 'string' ? result : JSON.stringify(result ?? null);
+  return { content: [{ type: 'text', text }] };
+}
+
+/** Un cliente liviano del gateway: lee el manifiesto y reenvía cada llamada por HTTP. */
+function gatewayBackend(options: McpServerOptions): McpBackend {
   const gatewayUrl = (options.gatewayUrl ?? DEFAULT_GATEWAY_URL).replace(/\/+$/, '');
   const fetchFn = options.fetchFn ?? fetch;
   const log = options.log ?? ((message: string) => console.error(`[atalaya-mcp] ${message}`));
@@ -62,13 +97,45 @@ export function createMcpServer(options: McpServerOptions = {}): Server {
     return (await response.json()) as McpManifest;
   }
 
+  return {
+    loadManifest,
+    async callTool(name, args) {
+      let response: Response;
+      try {
+        response = await request(
+          `/api/mcp/tools/${encodeURIComponent(name)}`,
+          {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ arguments: args }),
+          },
+          callTimeoutMs,
+        );
+      } catch (error) {
+        // El gateway caído se informa como resultado de la herramienta, para que Claude lo lea.
+        return errorResult(error instanceof Error ? error.message : unreachable(gatewayUrl));
+      }
+      const body: unknown = await response.json().catch(() => null);
+      if (!response.ok) log(`La herramienta ${name} falló con ${response.status}.`);
+      return toCallResult(response.status, body);
+    },
+  };
+}
+
+/** Arma el servidor MCP de stdio, que habla con el gateway en `gatewayUrl`. */
+export function createMcpServer(options: McpServerOptions = {}): Server {
+  return buildMcpServer(gatewayBackend(options));
+}
+
+/** El protocolo MCP, igual para stdio y para HTTP. */
+export function buildMcpServer(backend: McpBackend): Server {
   const server = new Server(
     { name: 'atalaya', version: '0.0.0' },
     { capabilities: { tools: {}, prompts: {} } },
   );
 
   server.setRequestHandler(ListToolsRequestSchema, async () => {
-    const { tools } = await loadManifest();
+    const { tools } = await backend.loadManifest();
     return {
       tools: tools.map((tool) => ({
         name: tool.name,
@@ -79,43 +146,12 @@ export function createMcpServer(options: McpServerOptions = {}): Server {
     };
   });
 
-  server.setRequestHandler(CallToolRequestSchema, async (call) => {
-    const { name, arguments: args } = call.params;
-    let response: Response;
-    try {
-      response = await request(
-        `/api/mcp/tools/${encodeURIComponent(name)}`,
-        {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ arguments: args ?? {} }),
-        },
-        callTimeoutMs,
-      );
-    } catch (error) {
-      // El gateway caído se informa como resultado de la herramienta, para que Claude lo lea.
-      const message = error instanceof Error ? error.message : unreachable(gatewayUrl);
-      return { isError: true, content: [{ type: 'text' as const, text: message }] };
-    }
-    const body: unknown = await response.json().catch(() => null);
-    if (!response.ok) {
-      const message =
-        body && typeof body === 'object' && 'message' in body && typeof body.message === 'string'
-          ? body.message
-          : `El gateway respondió ${response.status}.`;
-      log(`La herramienta ${name} falló con ${response.status}.`);
-      return { isError: true, content: [{ type: 'text' as const, text: message }] };
-    }
-    const result =
-      body && typeof body === 'object' && 'result' in body
-        ? (body as { result: unknown }).result
-        : body;
-    const text = typeof result === 'string' ? result : JSON.stringify(result ?? null);
-    return { content: [{ type: 'text' as const, text }] };
-  });
+  server.setRequestHandler(CallToolRequestSchema, async (call) =>
+    backend.callTool(call.params.name, call.params.arguments ?? {}),
+  );
 
   server.setRequestHandler(ListPromptsRequestSchema, async () => {
-    const { prompts } = await loadManifest();
+    const { prompts } = await backend.loadManifest();
     return {
       prompts: prompts.map((prompt) => ({
         name: prompt.name,
@@ -126,7 +162,7 @@ export function createMcpServer(options: McpServerOptions = {}): Server {
   });
 
   server.setRequestHandler(GetPromptRequestSchema, async (call) => {
-    const { prompts } = await loadManifest();
+    const { prompts } = await backend.loadManifest();
     const prompt = prompts.find((candidate) => candidate.name === call.params.name);
     if (!prompt) {
       throw new McpError(ErrorCode.InvalidParams, `El prompt «${call.params.name}» no existe.`);

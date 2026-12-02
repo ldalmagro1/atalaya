@@ -229,6 +229,51 @@ En el túnel, agrega la ruta pública `atalaya.lucasdalmagro.com` con el servici
 4. En el equipo, `Get-NetTCPConnection -State Listen -LocalPort 3001,3101` muestra solo `127.0.0.1`.
 5. `http://127.0.0.1:3001` sigue funcionando sin iniciar sesión.
 
+### MCP desde otra computadora
+
+Opcional, después de publicar. Claude Code en otro equipo usa el MCP en `https://atalaya.lucasdalmagro.com/mcp` entrando con GitHub. El login se probó desde el equipo que aloja Atalaya; **falta probarlo de punta a punta desde otro equipo**.
+
+1. En Zero Trust, crea **otra** aplicación _Self-hosted_ para `atalaya.lucasdalmagro.com` con la ruta `mcp`. No cambies la aplicación de la web.
+2. Deja GitHub como único método y una sola política _Allow_ con tu correo. Sin _Bypass_ ni _Service Auth_.
+3. En _Advanced settings_, activa **Managed OAuth** y permite clientes en _localhost_ y _loopback_. Elige un token de acceso corto (15 minutos) y una sesión de 7 días.
+4. Copia su etiqueta AUD en el `.env` del clon instalado y reinicia (`npm run servicio:detener` y `npm run servicio:iniciar`):
+
+```
+ACCESS_MCP_AUD=<etiqueta AUD de la aplicación /mcp>
+ACCESS_ALLOWED_EMAIL=<el correo que admiten tus políticas de Access>
+```
+
+`ACCESS_ALLOWED_EMAIL` hace falta para **todo** el acceso por el dominio, también la web: ponlo antes de actualizar la instalación o el dominio responderá `403` hasta que esté.
+
+5. En el otro equipo:
+
+```powershell
+claude mcp add --scope user --transport http atalaya https://atalaya.lucasdalmagro.com/mcp
+claude
+```
+
+   Dentro de Claude Code: `/mcp` → `atalaya` → **Authenticate**. `claude mcp login atalaya` falló en las pruebas (`JSON Parse error: Unrecognized token '<'`, con la versión 2.1.334): la dirección estándar de descubrimiento queda fuera de `/mcp` y devuelve el login de la web.
+
+Comprobaciones:
+
+- `curl.exe -i -X POST https://atalaya.lucasdalmagro.com/mcp` responde `401` con la cabecera `WWW-Authenticate`.
+- `curl.exe -i -X POST -H "Host: atalaya.lucasdalmagro.com" http://127.0.0.1:3001/mcp` responde `401`.
+- `/mcp` en Claude Code del otro equipo muestra `atalaya` conectado. Anota la versión (`claude --version`).
+- La web en el dominio sigue pidiendo sesión y funcionando, y no aparece ningún aviso de alerta.
+
+#### Alertas de acceso
+
+El gateway muestra un aviso en la web y en `npm run servicio:estado` hasta que lo descartes desde la web:
+
+| Alerta | Qué hacer |
+| --- | --- |
+| Un pase del MCP llegó sin la marca `oauth` | La web podría estar aceptando pases de Claude Code: desactiva Managed OAuth en la aplicación `/mcp`, revoca las sesiones y revísalo |
+| Intentó entrar una cuenta no autorizada | Cloudflare la dejó pasar: revisa las políticas de las aplicaciones y sus registros |
+
+No avisan por correo. No detectan a quien Cloudflare rechaza (está en _Zero Trust → Logs → Access_), ni a quien use tu sesión o un token tuyo. La de `oauth` salta cuando algo usa `/mcp`: un pase robado y usado solo contra la web, sin la marca, no se detectaría.
+
+**Revocar:** en el otro equipo, `claude mcp logout atalaya`; en Cloudflare, revoca las sesiones del usuario. Para cerrar el MCP remoto, borra la aplicación `/mcp` y vacía `ACCESS_MCP_AUD`.
+
 ### Mantener y dejar de publicar
 
 - **Actualizar `cloudflared`:** no lo hace solo. Cada tanto, como administrador: `winget upgrade --id Cloudflare.cloudflared` y `Restart-Service cloudflared`.

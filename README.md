@@ -155,6 +155,17 @@ Si el gateway no escucha en `http://127.0.0.1:3001`, agrega `-e ATALAYA_GATEWAY_
 
 Después abre Claude Code, corre `/mcp` para ver el servidor `atalaya` y sus herramientas (con prefijo, por ejemplo `pr_reviewer_...`), y usa `/status` y `/usage` para confirmar con qué cuenta corre la sesión y que el consumo cuenta contra tu plan.
 
+### Desde otra computadora
+
+Con la instalación [publicada](docs/documentacion-proyecto/documentos-dinamicos/guia-instalacion.md#publicarla-con-cloudflare), el gateway expone el mismo MCP por HTTP en `/mcp`. En el otro equipo, sin clonar el repositorio:
+
+```powershell
+claude mcp add --scope user --transport http atalaya https://atalaya.lucasdalmagro.com/mcp
+claude
+```
+
+Dentro de Claude Code, `/mcp` → `atalaya` → **Authenticate** abre el navegador para entrar con GitHub en Cloudflare Access; no hay claves que copiar. `/mcp` exige siempre un pase de Managed OAuth con la audiencia `ACCESS_MCP_AUD` y el correo `ACCESS_ALLOWED_EMAIL`, también desde el equipo que aloja Atalaya, donde se sigue usando el registro por stdio. Los pasos en Cloudflare están en la guía, [MCP desde otra computadora](docs/documentacion-proyecto/documentos-dinamicos/guia-instalacion.md#mcp-desde-otra-computadora).
+
 ## Mapa de carpetas
 
 ```

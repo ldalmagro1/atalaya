@@ -5,11 +5,13 @@ import {
   RepoDetailView,
   RepoListResponse,
   SESSION_ERROR_CODES,
+  accessAlertsResponseSchema,
   apiErrorSchema,
   claudeManifestSchema,
   healthResponseSchema,
   toolsResponseSchema,
   versionStatusSchema,
+  type AccessAlertsResponse,
   type ApiError,
   type ClaudeManifest,
   type CreateRepoBody,
@@ -170,6 +172,10 @@ export const apiDelete = async (path: string, signal?: AbortSignal): Promise<voi
 };
 
 export const api = {
+  accessAlerts: (signal?: AbortSignal): Promise<AccessAlertsResponse> =>
+    apiGet('/access/alerts', accessAlertsResponseSchema, signal),
+  dismissAccessAlert: (id: number): Promise<AccessAlertsResponse> =>
+    apiPost(`/access/alerts/${id}/dismiss`, accessAlertsResponseSchema),
   health: (signal?: AbortSignal): Promise<HealthResponse> =>
     apiGet('/health', healthResponseSchema, signal),
   tools: (signal?: AbortSignal): Promise<ToolsResponse> =>

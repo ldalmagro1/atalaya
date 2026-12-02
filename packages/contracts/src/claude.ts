@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PUBLIC_ORIGIN } from './access.js';
 import { mcpAccessSchema, mcpPromptDefSchema, mcpToolDefSchema } from './mcp.js';
 import { ToolId } from './repoConfig.js';
 
@@ -8,6 +9,16 @@ import { ToolId } from './repoConfig.js';
  */
 export const MCP_REPO_PLACEHOLDER = '<ruta-del-repo>';
 export const MCP_REGISTER_COMMAND = `claude mcp add --scope user --transport stdio atalaya -- node ${MCP_REPO_PLACEHOLDER}\\gateway\\dist\\gateway\\src\\mcp\\server.js`;
+
+/** Ruta del MCP por HTTP en el gateway, la única de MCP que se ofrece por el dominio publicado. */
+export const MCP_HTTP_PATH = '/mcp';
+export const MCP_REMOTE_URL = `${PUBLIC_ORIGIN}${MCP_HTTP_PATH}`;
+
+/**
+ * Comando para registrar el MCP en otra computadora. La sesión (Managed OAuth de Cloudflare Access)
+ * se inicia después desde `/mcp`. No lleva ningún secreto; lo comparten la web y los documentos.
+ */
+export const MCP_REMOTE_REGISTER_COMMAND = `claude mcp add --scope user --transport http atalaya ${MCP_REMOTE_URL}`;
 
 /** Una herramienta MCP tal como la muestra la web: sin el esquema de su entrada. */
 export const claudeToolSchema = mcpToolDefSchema.pick({ name: true, description: true }).extend({

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   MCP_REGISTER_COMMAND,
+  MCP_REMOTE_REGISTER_COMMAND,
   MCP_REPO_PLACEHOLDER,
   type ClaudeManifest,
   type ClaudeToolGroup,
@@ -74,6 +75,35 @@ function Register() {
       <Notice variant="info">
         Las revisiones las hace Claude en tu sesión y consumen tu plan. Ninguna herramienta MCP
         publica en GitHub: publicar solo se puede desde esta web.
+      </Notice>
+    </Card>
+  );
+}
+
+function RemoteRegister() {
+  return (
+    <Card className="space-y-4">
+      <h2 className="text-xl">Desde otra computadora</h2>
+      <p className="text-text-600">
+        Para usar Atalaya desde Claude Code en otro equipo, a través del dominio publicado. Allí no
+        hace falta clonar el repositorio; el equipo que aloja Atalaya tiene que estar encendido.
+      </p>
+      <p>1. Registra el servidor:</p>
+      <CopyCommand command={MCP_REMOTE_REGISTER_COMMAND} />
+      <p>
+        2. Abre Claude Code, corre <span className={code}>/mcp</span>, elige{' '}
+        <span className={code}>atalaya</span> y luego <span className={code}>Authenticate</span>.
+      </p>
+      <p className="text-text-600">
+        Se abre el navegador: entra con la cuenta de GitHub autorizada en Cloudflare Access. No hay
+        claves que copiar ni pegar. Al terminar, <span className={code}>atalaya</span> debe aparecer
+        conectado. Cuando la sesión venza, repite este paso. Usa este camino:{' '}
+        <span className={code}>claude mcp login</span> falló en las pruebas.
+      </p>
+      <Notice variant="info">
+        Mientras dure la sesión, quien use esa computadora puede usar las herramientas de Atalaya.
+        Al terminar en un equipo ajeno, corre{' '}
+        <span className={code}>claude mcp logout atalaya</span> y revoca la sesión en Cloudflare.
       </Notice>
     </Card>
   );
@@ -181,6 +211,7 @@ export function ClaudePage() {
     <>
       <SubpageHeader title="Conectar con Claude" />
       <Register />
+      <RemoteRegister />
       <section className="space-y-4">
         <h2 className="text-xl">Qué expone Atalaya</h2>
         <p className="text-text-600">
