@@ -3,6 +3,7 @@ import { PROJECT_NAME } from '@atalaya/contracts';
 import logo from '../assets/atalaya-icono.svg';
 import { PlatformProvider } from '../hooks/usePlatform';
 import { useTheme } from '../theme/ThemeProvider';
+import { AccessAlerts } from './AccessAlerts';
 import { Button } from './Button';
 import { buttonClass } from './buttonClass';
 import { LogoutLink } from './LogoutLink';
@@ -14,7 +15,8 @@ export function Layout() {
   const { theme, toggleTheme } = useTheme();
   const next = theme === 'dark' ? 'claro' : 'oscuro';
   // El inicio ya lista los repositorios: ahí el desplegable sobra.
-  const isHome = useLocation().pathname === '/';
+  const { pathname } = useLocation();
+  const isHome = pathname === '/';
 
   return (
     <PlatformProvider>
@@ -57,6 +59,7 @@ export function Layout() {
         </header>
         <main className="mx-auto max-w-5xl space-y-6 px-4 pb-12 pt-6">
           <SessionNotice />
+          <AccessAlerts pathname={pathname} />
           <Outlet />
         </main>
       </div>

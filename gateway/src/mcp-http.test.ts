@@ -17,6 +17,7 @@ const ACCESS = {
   teamDomain: 'equipo-falso.cloudflareaccess.com',
   audience: 'a'.repeat(64),
   mcpAudience: 'c'.repeat(64),
+  allowedEmail: 'persona@ejemplo.test',
 };
 
 type PrivateKey = Awaited<ReturnType<typeof generateKeyPair>>['privateKey'];
@@ -37,7 +38,9 @@ afterAll(() => rmSync(webDir, { recursive: true, force: true }));
 
 function sign(audience = ACCESS.mcpAudience, expiresIn = 300): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
-  return new SignJWT({ email: 'persona@ejemplo.test' })
+  // Solo el pase de Managed OAuth, el de `/mcp`, lleva la marca.
+  const oauth = audience === ACCESS.mcpAudience ? { oauth: {} } : {};
+  return new SignJWT({ email: ACCESS.allowedEmail, ...oauth })
     .setProtectedHeader({ alg: 'RS256', kid: 'clave-1' })
     .setIssuer(`https://${ACCESS.teamDomain}`)
     .setAudience(audience)

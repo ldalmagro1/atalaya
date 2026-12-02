@@ -19,10 +19,12 @@ import {
   registerAccessGuard,
   type AccessConfig,
 } from './access.js';
+import { AccessAlertStore } from './access-alerts.js';
 import type { JiraCredentials } from './config.js';
 import { RepoStore } from './repos/repo-store.js';
 import { repoToolRoutes } from './routes/repo-tools.js';
 import { internalRepoRoutes, repoRoutes } from './routes/repos.js';
+import { accessAlertRoutes } from './routes/access-alerts.js';
 import { healthRoutes } from './routes/health.js';
 import { githubRoutes } from './routes/github.js';
 import { jiraRoutes } from './routes/jira.js';
@@ -118,7 +120,11 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
       }
     });
   }
-  await registerAccessGuard(app, createAccessVerifiers(access, options.accessKeys));
+  const alerts = new AccessAlertStore(db);
+  if (access && !access.allowedEmail) {
+    app.log.warn('Falta ACCESS_ALLOWED_EMAIL: el acceso público queda cerrado.');
+  }
+  await registerAccessGuard(app, createAccessVerifiers(access, options.accessKeys), alerts);
   const mcpOptions = {
     upstream,
     tools,
@@ -139,6 +145,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
           githubConfigured: github !== null,
           jiraConfigured: jira !== null,
         });
+        await api.register(accessAlertRoutes, { alerts });
         await api.register(repoRoutes, {
           store,
           upstream,

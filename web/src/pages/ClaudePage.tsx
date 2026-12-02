@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   MCP_REGISTER_COMMAND,
-  MCP_REMOTE_LOGIN_COMMAND,
   MCP_REMOTE_REGISTER_COMMAND,
   MCP_REPO_PLACEHOLDER,
   type ClaudeManifest,
@@ -91,15 +90,15 @@ function RemoteRegister() {
       </p>
       <p>1. Registra el servidor:</p>
       <CopyCommand command={MCP_REMOTE_REGISTER_COMMAND} />
-      <p>2. Inicia sesión:</p>
-      <CopyCommand command={MCP_REMOTE_LOGIN_COMMAND} />
-      <p className="text-text-600">
-        Se abre el navegador: entra con la cuenta de GitHub autorizada en Cloudflare Access. No hay
-        claves que copiar ni pegar. Cuando la sesión venza, repite este paso.
+      <p>
+        2. Abre Claude Code, corre <span className={code}>/mcp</span>, elige{' '}
+        <span className={code}>atalaya</span> y luego <span className={code}>Authenticate</span>.
       </p>
       <p className="text-text-600">
-        3. Abre Claude Code y corre <span className={code}>/mcp</span>: debe aparecer{' '}
-        <span className={code}>atalaya</span> conectado.
+        Se abre el navegador: entra con la cuenta de GitHub autorizada en Cloudflare Access. No hay
+        claves que copiar ni pegar. Al terminar, <span className={code}>atalaya</span> debe aparecer
+        conectado. Cuando la sesión venza, repite este paso. Usa este camino:{' '}
+        <span className={code}>claude mcp login</span> falló en las pruebas.
       </p>
       <Notice variant="info">
         Mientras dure la sesión, quien use esa computadora puede usar las herramientas de Atalaya.

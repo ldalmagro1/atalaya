@@ -61,6 +61,8 @@ const schema = z.object({
       .trim()
       .regex(/^[A-Za-z0-9]{32,128}$/, 'debe ser la etiqueta AUD de la aplicación de Access'),
   ),
+  /** Único correo que admite el acceso público; sin él queda cerrado. */
+  ACCESS_ALLOWED_EMAIL: optional(z.string().trim().pipe(z.email('debe ser un correo'))),
 });
 
 /** Credenciales de Jira del gateway. */
@@ -113,6 +115,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
     ACCESS_TEAM_DOMAIN,
     ACCESS_AUD,
     ACCESS_MCP_AUD,
+    ACCESS_ALLOWED_EMAIL,
   } = result.data;
   // Con una sola, alguien creyó publicar con control de acceso: mejor no arrancar.
   if (Boolean(ACCESS_TEAM_DOMAIN) !== Boolean(ACCESS_AUD)) {
@@ -123,6 +126,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
   if (ACCESS_MCP_AUD && !ACCESS_AUD) {
     throw new Error(
       'Configuración inválida del gateway (ACCESS_MCP_AUD: exige ACCESS_TEAM_DOMAIN y ACCESS_AUD)',
+    );
+  }
+  if (ACCESS_ALLOWED_EMAIL && !ACCESS_AUD) {
+    throw new Error(
+      'Configuración inválida del gateway (ACCESS_ALLOWED_EMAIL: exige ACCESS_TEAM_DOMAIN y ACCESS_AUD)',
     );
   }
   // Con la misma etiqueta, el token del MCP serviría para toda la API.
@@ -137,6 +145,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
           teamDomain: ACCESS_TEAM_DOMAIN,
           audience: ACCESS_AUD,
           mcpAudience: ACCESS_MCP_AUD ?? null,
+          allowedEmail: ACCESS_ALLOWED_EMAIL ?? null,
         })
       : null;
   const jira =

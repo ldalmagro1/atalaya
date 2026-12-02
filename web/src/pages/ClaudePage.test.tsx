@@ -1,11 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  MCP_REGISTER_COMMAND,
-  MCP_REMOTE_LOGIN_COMMAND,
-  MCP_REMOTE_REGISTER_COMMAND,
-} from '@atalaya/contracts';
+import { MCP_REGISTER_COMMAND, MCP_REMOTE_REGISTER_COMMAND } from '@atalaya/contracts';
 import { apiError, fakeGateway, healthyBody, jsonResponse, renderApp } from '../test-gateway';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -85,20 +81,16 @@ describe('Conectar con Claude', () => {
     expect(await screen.findByText(/No se pudo copiar/)).toBeTruthy();
   });
 
-  it('muestra el registro desde otra computadora y copia sus comandos', async () => {
+  it('muestra el registro desde otra computadora y copia su comando', async () => {
     withManifest();
     const writeText = vi.fn(async () => undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     renderApp('/claude');
     expect(screen.getByRole('heading', { name: 'Desde otra computadora' })).toBeTruthy();
-    for (const [index, command] of [
-      [1, MCP_REMOTE_REGISTER_COMMAND],
-      [2, MCP_REMOTE_LOGIN_COMMAND],
-    ] as const) {
-      expect(screen.getByText(command)).toBeTruthy();
-      await userEvent.click(copyButtons()[index]!);
-      expect(writeText).toHaveBeenLastCalledWith(command);
-    }
+    expect(screen.getByText(MCP_REMOTE_REGISTER_COMMAND)).toBeTruthy();
+    await userEvent.click(copyButtons()[1]!);
+    expect(writeText).toHaveBeenLastCalledWith(MCP_REMOTE_REGISTER_COMMAND);
+    expect(screen.getByText('Authenticate')).toBeTruthy();
     expect(screen.getByText(/No hay claves que copiar ni pegar/)).toBeTruthy();
   });
 
@@ -119,7 +111,7 @@ describe('Conectar con Claude', () => {
     expect(await page.findByText('No se pudo cargar la lista.')).toBeTruthy();
     expect(page.getByText(/No se pudo conectar con el gateway/)).toBeTruthy();
     // El comando sigue disponible aunque falle la lista.
-    expect(page.getAllByRole('button', { name: 'Copiar' })).toHaveLength(3);
+    expect(page.getAllByRole('button', { name: 'Copiar' })).toHaveLength(2);
     expect(page.getByRole('button', { name: 'Reintentar' })).toBeTruthy();
   });
 

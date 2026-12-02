@@ -161,10 +161,10 @@ Con la instalación [publicada](docs/documentacion-proyecto/documentos-dinamicos
 
 ```powershell
 claude mcp add --scope user --transport http atalaya https://atalaya.lucasdalmagro.com/mcp
-claude mcp login atalaya
+claude
 ```
 
-El segundo comando abre el navegador para entrar con GitHub en Cloudflare Access; no hay claves que copiar. `/mcp` exige siempre el JWT de su propia aplicación de Access (`ACCESS_MCP_AUD`), también desde el equipo que aloja Atalaya, donde se sigue usando el registro por stdio. Los pasos en Cloudflare están en la guía, [MCP desde otra computadora](docs/documentacion-proyecto/documentos-dinamicos/guia-instalacion.md#mcp-desde-otra-computadora).
+Dentro de Claude Code, `/mcp` → `atalaya` → **Authenticate** abre el navegador para entrar con GitHub en Cloudflare Access; no hay claves que copiar. `/mcp` exige siempre un pase de Managed OAuth con la audiencia `ACCESS_MCP_AUD` y el correo `ACCESS_ALLOWED_EMAIL`, también desde el equipo que aloja Atalaya, donde se sigue usando el registro por stdio. Los pasos en Cloudflare están en la guía, [MCP desde otra computadora](docs/documentacion-proyecto/documentos-dinamicos/guia-instalacion.md#mcp-desde-otra-computadora).
 
 ## Mapa de carpetas
 

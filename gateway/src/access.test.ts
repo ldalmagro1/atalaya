@@ -11,7 +11,11 @@ import { startMcpService, TOKEN as SERVICE_TOKEN } from './mcp-test-service.js';
 import { createTestDb } from './test-db.js';
 
 const TOKEN = 'tok-' + '0a1b2c3d'.repeat(5);
-const ACCESS = { teamDomain: 'equipo-falso.cloudflareaccess.com', audience: 'a'.repeat(64) };
+const ACCESS = {
+  teamDomain: 'equipo-falso.cloudflareaccess.com',
+  audience: 'a'.repeat(64),
+  allowedEmail: 'persona@ejemplo.test',
+};
 const ISSUER = `https://${ACCESS.teamDomain}`;
 const LOCAL = '127.0.0.1:3001';
 

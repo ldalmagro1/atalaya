@@ -3,7 +3,6 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   MCP_REGISTER_COMMAND,
-  MCP_REMOTE_LOGIN_COMMAND,
   MCP_REMOTE_REGISTER_COMMAND,
   MCP_REMOTE_URL,
   MCP_REPO_PLACEHOLDER,
@@ -45,7 +44,7 @@ describe('comandos del MCP remoto', () => {
     ],
   ])('son los mismos que documenta %s', (_name, path) => {
     expect(repoFile(path)).toContain(MCP_REMOTE_REGISTER_COMMAND);
-    expect(repoFile(path)).toContain(MCP_REMOTE_LOGIN_COMMAND);
+    expect(repoFile(path)).toContain('**Authenticate**');
   });
 });
 

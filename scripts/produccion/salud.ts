@@ -28,6 +28,34 @@ export async function problemaDeSalud(
   }
 }
 
+const ALERTAS: Record<string, string> = {
+  missing_oauth: 'un pase del MCP llegó sin la marca `oauth`',
+  foreign_email: 'intentó entrar un correo no autorizado',
+};
+
+/** Una línea por alerta de acceso abierta; sin respuesta o en una versión sin alertas, ninguna. */
+export async function alertasDeAcceso(
+  puerto: number,
+  fetchFn: typeof fetch = fetch,
+): Promise<string[]> {
+  try {
+    const respuesta = await fetchFn(`http://127.0.0.1:${puerto}/api/access/alerts`, {
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!respuesta.ok) return [];
+    const cuerpo = (await respuesta.json()) as {
+      alerts?: { kind: string; detail: string; occurrences: number; lastSeenAt: string }[];
+    };
+    return (cuerpo.alerts ?? []).map(({ kind, detail, occurrences, lastSeenAt }) => {
+      const que = `${ALERTAS[kind] ?? kind}${detail ? ` (${detail})` : ''}`;
+      const ultima = new Date(lastSeenAt).toLocaleString('es-AR');
+      return `ALERTA de acceso: ${que}. Veces: ${occurrences}, última: ${ultima}.`;
+    });
+  } catch {
+    return [];
+  }
+}
+
 /** Reintenta hasta que la plataforma esté sana o se agote el tiempo. */
 export async function esperarSalud({
   puerto,

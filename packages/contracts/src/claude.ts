@@ -15,11 +15,10 @@ export const MCP_HTTP_PATH = '/mcp';
 export const MCP_REMOTE_URL = `${PUBLIC_ORIGIN}${MCP_HTTP_PATH}`;
 
 /**
- * Comandos para usar el MCP desde otra computadora: registrarlo y entrar con GitHub (Managed OAuth
- * de Cloudflare Access). No llevan ningún secreto. También los comparten la web y los documentos.
+ * Comando para registrar el MCP en otra computadora. La sesión (Managed OAuth de Cloudflare Access)
+ * se inicia después desde `/mcp`. No lleva ningún secreto; lo comparten la web y los documentos.
  */
 export const MCP_REMOTE_REGISTER_COMMAND = `claude mcp add --scope user --transport http atalaya ${MCP_REMOTE_URL}`;
-export const MCP_REMOTE_LOGIN_COMMAND = 'claude mcp login atalaya';
 
 /** Una herramienta MCP tal como la muestra la web: sin el esquema de su entrada. */
 export const claudeToolSchema = mcpToolDefSchema.pick({ name: true, description: true }).extend({
