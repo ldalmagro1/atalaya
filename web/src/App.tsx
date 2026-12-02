@@ -6,8 +6,10 @@ import { AddRepoPage } from './pages/AddRepoPage';
 import { ClaudePage } from './pages/ClaudePage';
 import { HomePage } from './pages/HomePage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { PlatformStatusPage } from './pages/PlatformStatusPage';
 import { RepoPage } from './pages/RepoPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { VersionStatusPage } from './pages/VersionStatusPage';
 import { webTools } from './tools/registry';
 
 // En el build de producción `DEV` es `false` y el import se elimina junto con la página.
@@ -30,6 +32,8 @@ export function App() {
         <Route path="repos/nuevo" element={<AddRepoPage />} />
         <Route path="repos/:id" element={<RepoPage />} />
         <Route path="configuracion" element={<SettingsPage />} />
+        <Route path="configuracion/estado" element={<PlatformStatusPage />} />
+        <Route path="configuracion/version" element={<VersionStatusPage />} />
         <Route path="claude" element={<ClaudePage />} />
         {webTools.map(({ toolId, routes }) =>
           routes ? (

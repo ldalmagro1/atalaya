@@ -77,7 +77,7 @@ TypeScript (modo estricto) en un monorepo de npm workspaces · Node 24+ · Fasti
 
 - **Ramas:** `ATAL-N-slug`, donde `N` es el número de la historia y el slug resume su título (por ejemplo, `ATAL-22-configurar-la-integracion-continua`).
 - **Commits:** `ATAL-N: mensaje` en español, en imperativo o infinitivo corto.
-- **Pull requests:** una historia por PR, con la plantilla completa. El CI (typecheck, lint, formato, tests con cobertura, build, secretos, dependencias, CodeQL, bundle, arranque y convenciones) debe estar en verde antes de fusionar. **Convenciones** exige título `ATAL-N: mensaje`, rama `ATAL-N-descripcion` de la misma historia, la plantilla completa y commits con ese prefijo y sin `Co-Authored-By`.
+- **Pull requests:** una historia por PR, con la plantilla completa. El CI (typecheck, lint, formato, tests con cobertura, build, secretos, dependencias, CodeQL, bundle, arranque y convenciones) debe estar en verde antes de fusionar. **Convenciones** exige título `ATAL-N: mensaje`, rama `ATAL-N-descripcion` de la misma historia, la plantilla completa y commits con ese prefijo y sin `Co-Authored-By`. Un fix sin historia usa rama `fix-NN-descripcion` y título y commits `FIX-NN: mensaje`, y se anota en el [registro de fixes](docs/documentacion-proyecto/documentos-dinamicos/registro-de-fixes.md).
 - **Ramas fusionadas:** en GitHub, la rama de un PR se borra sola al fusionarlo (opción _Automatically delete head branches_; se puede restaurar desde el PR). En local, `/iniciar-US` ofrece borrar las ramas ya fusionadas en `main` junto con sus worktrees, siempre con confirmación y sin forzar. A mano: `git fetch --prune`, `git worktree remove <ruta>` si la rama tiene worktree y `git branch -d <rama>`.
 
 ## Seguridad de dependencias y de código
@@ -128,7 +128,7 @@ Con `npm run dev`, la web queda en `http://127.0.0.1:5173` y habla solo con el g
 | `/`                | Los repositorios guardados, el botón para agregar uno y los avisos de GitHub y de problemas                  |
 | `/repos/nuevo`     | El alta de un repositorio y, al registrarlo, la verificación de acceso a GitHub                              |
 | `/repos/:id`       | El repositorio y la herramienta elegida en la barra (`?tool=`), con los botones de GitHub abajo a la derecha |
-| `/configuracion`   | El estado de la plataforma, a pedido, y el acceso a `/claude`                                                |
+| `/configuracion`   | El acceso a `/claude` y a los chequeos `/configuracion/estado` (plataforma) y `/configuracion/version`       |
 | `/claude`          | Cómo registrar el servidor MCP en Claude Code y qué herramientas y prompts expone                            |
 | `/tools/:toolId/*` | Las páginas propias de cada herramienta                                                                      |
 | `/dev/componentes` | Muestra de componentes; solo en desarrollo, no existe en el build de producción                              |

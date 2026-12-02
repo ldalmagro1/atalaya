@@ -27,6 +27,7 @@ import { healthRoutes } from './routes/health.js';
 import { githubRoutes } from './routes/github.js';
 import { jiraRoutes } from './routes/jira.js';
 import { claudeRoutes } from './routes/claude.js';
+import { systemRoutes } from './routes/system.js';
 import { mcpRoutes } from './routes/mcp.js';
 import { proxyRoutes } from './routes/proxy.js';
 import { serveWeb } from './routes/web.js';
@@ -68,6 +69,8 @@ export interface BuildAppOptions {
   access?: AccessConfig | null;
   /** Claves falsas para los tests; sin ellas se descargan las del equipo de Access. */
   accessKeys?: JWTVerifyGetKey;
+  /** Raíz de la instalación cuya versión se informa. */
+  installDir?: string | null;
   /** Carpeta de la web compilada (producción); sin ella, la web la sirve Vite. */
   webDir?: string | null;
   /** Nivel de log y destino (los tests capturan los logs con `stream`). */
@@ -144,6 +147,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
         });
         await api.register(githubRoutes, { store, github });
         await api.register(jiraRoutes, { store, jira });
+        await api.register(systemRoutes, { github, installDir: options.installDir ?? null });
         const mcpOptions = {
           upstream,
           tools,

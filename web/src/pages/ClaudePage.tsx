@@ -12,11 +12,13 @@ import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { Notice } from '../components/Notice';
+import { SubpageHeader } from '../components/SubpageHeader';
 import { Spinner } from '../components/Spinner';
 import { useAsync } from '../hooks/useAsync';
 import { usePlatform } from '../hooks/usePlatform';
 
-const code = 'font-mono text-sm';
+// Sin tamaño propio: el código toma el del texto que lo rodea.
+const code = 'font-mono';
 
 function CopyCommand({ command }: { command: string }) {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
@@ -31,19 +33,20 @@ function CopyCommand({ command }: { command: string }) {
   };
 
   return (
-    <div className="space-y-2">
-      <pre className="overflow-x-auto rounded-xl border border-background-200 bg-background-50 p-3">
-        <code className={code}>{command}</code>
-      </pre>
-      <div className="flex flex-wrap items-center gap-3">
-        <Button variant="secondary" onClick={() => void copy()}>
+    <div className="space-y-1">
+      <div className="flex items-center gap-2">
+        {/* El comando se parte en varias líneas en lugar de desplazarse. */}
+        <pre className="min-w-0 flex-1 whitespace-pre-wrap break-words rounded-xl border border-background-200 bg-background-50 p-3">
+          <code className={code}>{command}</code>
+        </pre>
+        <Button variant="secondary" className="shrink-0" onClick={() => void copy()}>
           Copiar
         </Button>
-        <span role="status" className="text-sm text-text-600">
-          {state === 'copied' && 'Comando copiado.'}
-          {state === 'failed' && 'No se pudo copiar. Selecciona el comando y cópialo a mano.'}
-        </span>
       </div>
+      <p role="status" className="text-sm text-text-600">
+        {state === 'copied' && 'Comando copiado.'}
+        {state === 'failed' && 'No se pudo copiar. Selecciona el comando y cópialo a mano.'}
+      </p>
     </div>
   );
 }
@@ -51,7 +54,7 @@ function CopyCommand({ command }: { command: string }) {
 function Register() {
   return (
     <Card className="space-y-4">
-      <h2>Registrar el servidor</h2>
+      <h2 className="text-xl">Registrar el servidor</h2>
       <p className="text-text-600">
         Atalaya se conecta a Claude Code con un servidor MCP local. Se registra una sola vez, con el
         gateway compilado (<span className={code}>npm run build</span>).
@@ -79,7 +82,9 @@ function Register() {
 function Group({ group, name }: { group: ClaudeToolGroup; name: string }) {
   return (
     <Card className="space-y-4" aria-labelledby={`grupo-${group.toolId}`}>
-      <h3 id={`grupo-${group.toolId}`}>{name}</h3>
+      <h3 id={`grupo-${group.toolId}`} className="text-base">
+        {name}
+      </h3>
       {group.tools.length > 0 && (
         <div className="space-y-2">
           <h4>Herramientas</h4>
@@ -134,7 +139,7 @@ function Exposed({ manifest }: { manifest: ClaudeManifest }) {
       )}
       {manifest.groups.length === 0 ? (
         <Card className="space-y-1">
-          <h3>Todavía no hay herramientas MCP</h3>
+          <h3 className="text-base">Todavía no hay herramientas MCP</h3>
           <p className="text-text-600">
             Ninguna herramienta de Atalaya expone herramientas ni prompts por MCP. Aparecerán aquí
             cuando alguna las declare.
@@ -174,10 +179,10 @@ function Available() {
 export function ClaudePage() {
   return (
     <>
-      <h1>Conectar con Claude</h1>
+      <SubpageHeader title="Conectar con Claude" />
       <Register />
       <section className="space-y-4">
-        <h2>Qué expone Atalaya</h2>
+        <h2 className="text-xl">Qué expone Atalaya</h2>
         <p className="text-text-600">
           Las herramientas y prompts que Claude ve, agrupados por herramienta de Atalaya.{' '}
           <span className={code}>read</span> solo lee; <span className={code}>draft</span> guarda un
