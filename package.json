@@ -26,6 +26,7 @@
     "servicio:detener": "node scripts/produccion/control.ts detener",
     "servicio:iniciar": "node scripts/produccion/control.ts iniciar",
     "servicio:estado": "node scripts/produccion/control.ts estado",
+    "respaldo:restaurar": "node scripts/produccion/restaurar.ts",
     "test": "npm run test --workspaces --if-present && vitest run --dir scripts",
     "test:coverage": "npm run test:coverage --workspaces --if-present && vitest run --dir scripts",
     "typecheck": "npm run typecheck --workspaces --if-present && tsc -p scripts",

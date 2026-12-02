@@ -25,7 +25,8 @@ function exigirCarpetaPropia(ruta: string): void {
   }
 }
 
-function exigirArchivoPropio(ruta: string): boolean {
+/** `false` si no existe; lanza si es un enlace o no es un archivo común. */
+export function exigirArchivoPropio(ruta: string): boolean {
   exigirCarpetaPropia(ruta);
   const datos = lstatSync(ruta, { throwIfNoEntry: false });
   if (!datos) return false;

@@ -321,3 +321,18 @@ En producción, con el servicio corriendo, `npm run actualizar` fallaba siempre 
 - **Sin actualizador** (desarrollo) la versión instalada es el commit de `HEAD`.
 - **Convenciones acepta fixes (confirmado por Lucas).** El chequeo admite rama `fix-NN-…` con título `FIX-NN: …` del mismo número, y commits `ATAL-N: ` o `FIX-NN: `.
 - **Aviso del inicio.** `HealthBanner` perdió su modo completo, que solo usaba la pantalla anterior de Configuración.
+
+## ATAL-32
+
+- **Copia local y Google Drive para escritorio (elegido por Lucas).** Atalaya copia la base a una carpeta local y Drive la sincroniza: sin código de subida, credenciales ni método de pago. Se compararon Cloudflare R2, Backblaze B2 y Litestream hacia R2, y no se adoptan: no hay que verificar la compatibilidad con `better-sqlite3` ni el pago que pide la historia en caso de adoptarlos.
+- **Sin cifrar (elegido por Lucas),** con la carpeta privada en Drive. Quien acceda a la cuenta de Google, o una aplicación con permiso sobre Drive, puede leer los datos. Cifrar exigiría guardar la clave fuera del equipo.
+- **Cada 24 horas, 14 días y 14 copias como máximo (elegido por Lucas, sin registros infinitos).** Se borra solo después de una copia correcta y nunca la más reciente. La papelera de Drive suma hasta 30 días.
+- **Carpeta en `C:\<clon>-respaldos` (elegido por Lucas).** Se descartó `Documentos`, que exigía abrir una excepción en el perfil a la cuenta del servicio. Se cambia con `BACKUP_DIR`, fuera del clon.
+- **La copia la hace el supervisor,** con la cuenta dueña de la base. `atalaya-update` no entra en la carpeta. Un servicio comprometido puede borrar o alterar las copias; la validación detecta una copia dañada, no una manipulada.
+- **`node:sqlite` en los scripts (confirmado en el plan)** en lugar de `better-sqlite3`: el supervisor sigue vivo durante las actualizaciones y, con el módulo nativo cargado, `npm ci` podría fallar en Windows. No suma dependencias.
+- **La restauración es automática (elegido por Lucas) y la hace el servicio.** El usuario deja el nombre de una copia en `operacion/control`; el pedido vence a los dos minutos y se atiende una sola vez. Mientras restaura no toma pausas de la actualización, que desiste. Si la plataforma no responde bien, vuelve atrás. El comando exige escribir `restaurar`.
+- **Una base dañada** no se puede copiar antes de restaurar: sus archivos se apartan en `data/base-descartada/`, solo la última vez.
+- **Estado solo en consola y log (elegido por Lucas);** la web queda para otra historia.
+- **El respaldo previo a cada actualización no cambia:** local, últimos 5, sin tope de antigüedad.
+- **`npm run dev` no respalda;** sí cualquier ejecución del servicio de producción, también `npm start`.
+- **Sin probar en un equipo real:** los permisos de la carpeta con las cuentas, `servicio:instalar` con estos cambios y la sincronización y el borrado en Google Drive.
