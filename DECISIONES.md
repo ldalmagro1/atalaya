@@ -311,3 +311,13 @@ En producción, con el servicio corriendo, `npm run actualizar` fallaba siempre 
 - **Insignias.** `draft` usa la variante `minor` y `read`, la `neutral`, para distinguirlas sin colores fijos.
 - **Si la lista falla,** la página sigue mostrando cómo registrar el servidor y el botón **Copiar**; solo la sección de la lista muestra el error, con **Reintentar**.
 - **Fuera de alcance.** Mostrar el esquema de entrada o los argumentos de los prompts, y el registro remoto (ATAL-33). `pr-reviewer` todavía no declara herramientas MCP (ATAL-8): hasta entonces la página real muestra «Todavía no hay herramientas MCP».
+
+## FIX-01
+
+- **Fixes sin historia (pedido por Lucas).** Rama `fix-NN-…`, commits `FIX-NN: …` y registro en `docs/documentacion-proyecto/documentos-dinamicos/registro-de-fixes.md`, como excepción a «cada tarea es una historia ATAL-N».
+- **Ahorro de energía (elegido por Lucas).** Windows demora las tareas de Atalaya mientras está activo. No se cambia el actualizador ni el equipo.
+- **Versión instalada.** El gateway solo lee `operacion/actualizador/` y `.git/HEAD`, y compara con `main` de `ldalmagro1/atalaya` (fijo en `packages/contracts`) con el token de GitHub ya configurado, a través de `compareWithBranch` en `core`. Se consulta solo al abrir o repetir el chequeo.
+- **Atrasada** es: hay commits en `main` sin instalar y la última corrida diaria fue posterior al más antiguo, o ese commit tiene más de un día. Sin revisiones por más de 5 minutos se avisa que el actualizador está frenado.
+- **Sin actualizador** (desarrollo) la versión instalada es el commit de `HEAD`.
+- **Convenciones acepta fixes (confirmado por Lucas).** El chequeo admite rama `fix-NN-…` con título `FIX-NN: …` del mismo número, y commits `ATAL-N: ` o `FIX-NN: `.
+- **Aviso del inicio.** `HealthBanner` perdió su modo completo, que solo usaba la pantalla anterior de Configuración.

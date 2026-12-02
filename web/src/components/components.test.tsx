@@ -137,22 +137,22 @@ describe('HealthBanner', () => {
     expect(alert.textContent).not.toContain('otra');
   });
 
-  it('confirma cuando todo responde', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() =>
-        Promise.resolve(
-          jsonResponse({
-            ok: true,
-            tools: [{ id: 'pr_reviewer', ok: true, version: '0.0.0' }],
-            githubConfigured: true,
-            jiraConfigured: false,
-          }),
-        ),
+  it('no muestra nada cuando todo responde', async () => {
+    const fetchMock = vi.fn(() =>
+      Promise.resolve(
+        jsonResponse({
+          ok: true,
+          tools: [{ id: 'pr_reviewer', ok: true, version: '0.0.0' }],
+          githubConfigured: true,
+          jiraConfigured: false,
+        }),
       ),
     );
+    vi.stubGlobal('fetch', fetchMock);
     renderBanner();
-    await waitFor(() => expect(screen.getByText('Todas las herramientas responden.')).toBeTruthy());
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
 

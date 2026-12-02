@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { listenLocal, openDatabase, runCoreMigrations, runMigrations } from '@atalaya/core';
 import { allowedHosts, buildApp } from './app.js';
-import { loadConfig, loadEnvFile } from './config.js';
+import { REPO_ROOT, loadConfig, loadEnvFile } from './config.js';
 import { registeredTools } from './tools.config.js';
 
 loadEnvFile();
@@ -29,6 +29,7 @@ const app = await buildApp({
   tools: registeredTools(config),
   githubToken: config.githubToken,
   jira: config.jira,
+  installDir: REPO_ROOT,
   webDir: config.webDir,
   allowedHosts: allowedHosts(config.port),
   access: config.access,

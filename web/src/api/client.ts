@@ -9,11 +9,13 @@ import {
   claudeManifestSchema,
   healthResponseSchema,
   toolsResponseSchema,
+  versionStatusSchema,
   type ApiError,
   type ClaudeManifest,
   type CreateRepoBody,
   type HealthResponse,
   type ToolsResponse,
+  type VersionStatus,
 } from '@atalaya/contracts';
 import type { ZodType } from 'zod';
 
@@ -174,6 +176,8 @@ export const api = {
     apiGet('/tools', toolsResponseSchema, signal),
   claudeManifest: (signal?: AbortSignal): Promise<ClaudeManifest> =>
     apiGet('/claude/manifest', claudeManifestSchema, signal),
+  versionStatus: (signal?: AbortSignal): Promise<VersionStatus> =>
+    apiGet('/system/version', versionStatusSchema, signal),
   repos: (signal?: AbortSignal): Promise<RepoListResponse> =>
     apiGet('/repos', RepoListResponse, signal),
   repo: (id: number, signal?: AbortSignal): Promise<RepoDetailView> =>

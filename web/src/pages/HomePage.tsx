@@ -81,7 +81,7 @@ export function HomePage() {
 
   return (
     <>
-      <HealthBanner problemsOnly />
+      <HealthBanner />
       <GitHubStatusNotice status={github} />
 
       <section className="space-y-4">

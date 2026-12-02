@@ -126,6 +126,8 @@ Comprobación: `powercfg /query SCHEME_CURRENT SUB_SLEEP STANDBYIDLE` muestra `0
 
 Si el equipo estaba apagado o suspendido a las 4:00, la actualización corre apenas esté disponible; la tarea no lo despierta.
 
+**Ahorro de energía.** Mientras está activo, Windows demora las tareas de Atalaya. Al encender el equipo, déjalo unos minutos sin ahorro de energía para que la actualización corra. **Configuración → Versión instalada** muestra si quedó atrasada.
+
 **Inicio rápido de Windows.** Con el inicio rápido activo, apagar y encender puede no disparar el arranque; el disparador de cada minuto lo cubre. Para un arranque completo siempre, desactívalo en Panel de control → Opciones de energía → Elegir la acción de los botones.
 
 ### Encendido tras un corte de luz

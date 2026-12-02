@@ -17,7 +17,14 @@ const variants: Record<ButtonVariant, string> = {
 const DEFAULT_SIZE = 'px-4 py-2 text-base';
 const sizes: Partial<Record<ButtonVariant, string>> = { github: 'px-3 py-1 text-base' };
 
+const COMPACT_SIZES = { small: 'px-3 py-1 text-sm', medium: 'px-3 py-1.5 text-base' };
+
 /** Clases de un botón; sirve también para los enlaces que se ven como uno. */
-export function buttonClass(variant: ButtonVariant = 'primary', className = ''): string {
-  return `inline-flex items-center justify-center gap-2 rounded-xl ${sizes[variant] ?? DEFAULT_SIZE} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 disabled:cursor-not-allowed disabled:opacity-50 ${variants[variant]} ${className}`;
+export function buttonClass(
+  variant: ButtonVariant = 'primary',
+  className = '',
+  size: 'default' | keyof typeof COMPACT_SIZES = 'default',
+): string {
+  const sizing = size === 'default' ? (sizes[variant] ?? DEFAULT_SIZE) : COMPACT_SIZES[size];
+  return `inline-flex items-center justify-center gap-2 rounded-xl ${sizing} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 disabled:cursor-not-allowed disabled:opacity-50 ${variants[variant]} ${className}`;
 }

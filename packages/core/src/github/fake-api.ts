@@ -15,6 +15,9 @@ export function fakeApi(overrides: Overrides = {}): GitHubApi {
         data: { default_branch: 'main', html_url: 'https://github.com/acme/api' },
       }),
       getContent: vi.fn().mockResolvedValue({ data: [] }),
+      compareCommitsWithBasehead: vi
+        .fn()
+        .mockResolvedValue({ data: { status: 'identical', ahead_by: 0, commits: [] } }),
       ...overrides.repos,
     },
     pulls: {
