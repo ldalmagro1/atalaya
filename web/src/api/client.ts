@@ -6,9 +6,11 @@ import {
   RepoListResponse,
   SESSION_ERROR_CODES,
   apiErrorSchema,
+  claudeManifestSchema,
   healthResponseSchema,
   toolsResponseSchema,
   type ApiError,
+  type ClaudeManifest,
   type CreateRepoBody,
   type HealthResponse,
   type ToolsResponse,
@@ -170,6 +172,8 @@ export const api = {
     apiGet('/health', healthResponseSchema, signal),
   tools: (signal?: AbortSignal): Promise<ToolsResponse> =>
     apiGet('/tools', toolsResponseSchema, signal),
+  claudeManifest: (signal?: AbortSignal): Promise<ClaudeManifest> =>
+    apiGet('/claude/manifest', claudeManifestSchema, signal),
   repos: (signal?: AbortSignal): Promise<RepoListResponse> =>
     apiGet('/repos', RepoListResponse, signal),
   repo: (id: number, signal?: AbortSignal): Promise<RepoDetailView> =>

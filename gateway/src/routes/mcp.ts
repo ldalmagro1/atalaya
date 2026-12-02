@@ -20,7 +20,7 @@ export interface McpRoutesOptions {
 }
 
 /** Lo que declara un servicio, con el id de su herramienta. `null` si no responde. */
-async function fetchDeclaration(
+export async function fetchDeclaration(
   options: McpRoutesOptions,
   tool: ToolEntry,
   log: { warn: (obj: object, msg: string) => void },

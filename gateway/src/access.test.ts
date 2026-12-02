@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { PUBLIC_HOSTNAME, PUBLIC_ORIGIN, SESSION_ERROR_CODES } from '@atalaya/contracts';
 import { PUBLIC_REQUESTS_PER_MINUTE, accessCertsUrl } from './access.js';
 import { allowedHosts, buildApp, type BuildAppOptions } from './app.js';
+import { startMcpService, TOKEN as SERVICE_TOKEN } from './mcp-test-service.js';
 import { createTestDb } from './test-db.js';
 
 const TOKEN = 'tok-' + '0a1b2c3d'.repeat(5);
@@ -234,6 +235,28 @@ describe('Cloudflare Access', () => {
     expect(res.statusCode).toBe(404);
     // El 404 es el del control de acceso, no el de la ruta al no encontrar algo.
     expect(res.json()).toEqual({ code: 'NOT_FOUND', message: 'Ruta inexistente.' });
+  });
+
+  it('ofrece por el dominio publicado la lista de la página de Claude, con sesión', async () => {
+    const service = await startMcpService();
+    const withTools = await build({
+      internalToken: SERVICE_TOKEN,
+      tools: [{ id: 'pr_reviewer', baseUrl: service.baseUrl }],
+    });
+    const headers = await published();
+
+    const res = await withTools.inject({ method: 'GET', url: '/api/claude/manifest', headers });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().groups[0].toolId).toBe('pr_reviewer');
+
+    const anonymous = await withTools.inject({
+      method: 'GET',
+      url: '/api/claude/manifest',
+      headers: { host: PUBLIC_HOSTNAME },
+    });
+    expect(anonymous.statusCode).toBe(401);
+    await withTools.close();
+    await service.app.close();
   });
 
   it('acepta cambios desde el origen publicado o sin Origin', async () => {

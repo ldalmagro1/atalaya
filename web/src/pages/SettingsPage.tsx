@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { HealthBanner } from '../components/HealthBanner';
+import { buttonClass } from '../components/buttonClass';
 import { usePlatform } from '../hooks/usePlatform';
 
 export function SettingsPage() {
@@ -25,6 +27,15 @@ export function SettingsPage() {
         </p>
         <Button onClick={checkStatus}>Revisar estado</Button>
         {requested && <HealthBanner />}
+      </Card>
+      <Card className="space-y-3">
+        <h2>Claude Code</h2>
+        <p className="text-text-600">
+          Cómo conectar Claude Code con Atalaya y qué herramientas y prompts expone.
+        </p>
+        <Link to="/claude" className={buttonClass('secondary')}>
+          Conectar con Claude
+        </Link>
       </Card>
     </>
   );

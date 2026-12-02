@@ -140,7 +140,7 @@ Después de encender no hace falta iniciar sesión.
 Registra el servidor MCP apuntando a este clon (ver el README, _Servidor MCP_):
 
 ```powershell
-claude mcp add --scope user --transport stdio atalaya -- node <ruta-del-clon>\gateway\dist\gateway\src\mcp\server.js
+claude mcp add --scope user --transport stdio atalaya -- node <ruta-del-repo>\gateway\dist\gateway\src\mcp\server.js
 ```
 
 Si ya estaba registrado con otra carpeta, quítalo antes con `claude mcp remove --scope user atalaya`. Comprobación: `/mcp` en Claude Code muestra `atalaya` conectado.

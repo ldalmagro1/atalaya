@@ -1,0 +1,190 @@
+import { useState } from 'react';
+import {
+  MCP_REGISTER_COMMAND,
+  MCP_REPO_PLACEHOLDER,
+  type ClaudeManifest,
+  type ClaudeToolGroup,
+  type ToolsResponse,
+} from '@atalaya/contracts';
+import { api } from '../api/client';
+import { describeApiError } from '../api/errorMessages';
+import { Badge } from '../components/Badge';
+import { Button } from '../components/Button';
+import { Card } from '../components/Card';
+import { Notice } from '../components/Notice';
+import { Spinner } from '../components/Spinner';
+import { useAsync } from '../hooks/useAsync';
+import { usePlatform } from '../hooks/usePlatform';
+
+const code = 'font-mono text-sm';
+
+function CopyCommand({ command }: { command: string }) {
+  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(command);
+      setState('copied');
+    } catch {
+      setState('failed');
+    }
+  };
+
+  return (
+    <div className="space-y-2">
+      <pre className="overflow-x-auto rounded-xl border border-background-200 bg-background-50 p-3">
+        <code className={code}>{command}</code>
+      </pre>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button variant="secondary" onClick={() => void copy()}>
+          Copiar
+        </Button>
+        <span role="status" className="text-sm text-text-600">
+          {state === 'copied' && 'Comando copiado.'}
+          {state === 'failed' && 'No se pudo copiar. Selecciona el comando y cópialo a mano.'}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function Register() {
+  return (
+    <Card className="space-y-4">
+      <h2>Registrar el servidor</h2>
+      <p className="text-text-600">
+        Atalaya se conecta a Claude Code con un servidor MCP local. Se registra una sola vez, con el
+        gateway compilado (<span className={code}>npm run build</span>).
+      </p>
+      <CopyCommand command={MCP_REGISTER_COMMAND} />
+      <p className="text-text-600">
+        Reemplaza <span className={code}>{MCP_REPO_PLACEHOLDER}</span> por la ruta absoluta de la
+        carpeta donde clonaste Atalaya: el navegador no la conoce. Si el gateway no escucha en{' '}
+        <span className={code}>http://127.0.0.1:3001</span>, agrega{' '}
+        <span className={code}>-e ATALAYA_GATEWAY_URL=&lt;url&gt;</span> antes del{' '}
+        <span className={code}>--</span>.
+      </p>
+      <p className="text-text-600">
+        Para comprobarlo, abre Claude Code y corre <span className={code}>/mcp</span>: debe aparecer{' '}
+        <span className={code}>atalaya</span> conectado, con las herramientas de abajo.
+      </p>
+      <Notice variant="info">
+        Las revisiones las hace Claude en tu sesión y consumen tu plan. Ninguna herramienta MCP
+        publica en GitHub: publicar solo se puede desde esta web.
+      </Notice>
+    </Card>
+  );
+}
+
+function Group({ group, name }: { group: ClaudeToolGroup; name: string }) {
+  return (
+    <Card className="space-y-4" aria-labelledby={`grupo-${group.toolId}`}>
+      <h3 id={`grupo-${group.toolId}`}>{name}</h3>
+      {group.tools.length > 0 && (
+        <div className="space-y-2">
+          <h4>Herramientas</h4>
+          <ul className="space-y-3">
+            {group.tools.map((tool) => (
+              <li key={tool.name} className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={`${code} font-bold`}>{tool.name}</span>
+                  <Badge variant={tool.access === 'draft' ? 'minor' : 'neutral'}>
+                    {tool.access}
+                  </Badge>
+                </div>
+                <p className="text-text-600">{tool.description}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {group.prompts.length > 0 && (
+        <div className="space-y-2">
+          <h4>Prompts</h4>
+          <ul className="space-y-3">
+            {group.prompts.map((prompt) => (
+              <li key={prompt.name} className="space-y-1">
+                <span className={`${code} font-bold`}>{prompt.name}</span>
+                <p className="text-text-600">{prompt.description}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** Nombre visible de la herramienta, si responde; si no, su id. */
+function displayName(toolId: string, tools: ToolsResponse | null): string {
+  return tools?.tools.find((tool) => tool.id === toolId)?.name ?? toolId;
+}
+
+function Exposed({ manifest }: { manifest: ClaudeManifest }) {
+  const { health, tools } = usePlatform();
+  const down = health.data?.tools.filter((tool) => !tool.ok) ?? [];
+
+  return (
+    <div className="space-y-4">
+      {down.length > 0 && (
+        <Notice variant="warning">
+          <span className="font-bold">Herramientas sin respuesta:</span>{' '}
+          {down.map((tool) => tool.id).join(', ')}. No aparecen en la lista hasta que vuelvan.
+        </Notice>
+      )}
+      {manifest.groups.length === 0 ? (
+        <Card className="space-y-1">
+          <h3>Todavía no hay herramientas MCP</h3>
+          <p className="text-text-600">
+            Ninguna herramienta de Atalaya expone herramientas ni prompts por MCP. Aparecerán aquí
+            cuando alguna las declare.
+          </p>
+        </Card>
+      ) : (
+        manifest.groups.map((group) => (
+          <Group key={group.toolId} group={group} name={displayName(group.toolId, tools.data)} />
+        ))
+      )}
+    </div>
+  );
+}
+
+function Available() {
+  const manifest = useAsync((signal) => api.claudeManifest(signal));
+
+  if (manifest.error) {
+    return (
+      <Notice
+        variant="error"
+        action={
+          <Button variant="secondary" onClick={manifest.reload}>
+            Reintentar
+          </Button>
+        }
+      >
+        <span className="font-bold">No se pudo cargar la lista.</span>{' '}
+        {describeApiError(manifest.error)} Comprueba que el gateway esté en marcha.
+      </Notice>
+    );
+  }
+  if (!manifest.data) return <Spinner label="Cargando las herramientas…" />;
+  return <Exposed manifest={manifest.data} />;
+}
+
+export function ClaudePage() {
+  return (
+    <>
+      <h1>Conectar con Claude</h1>
+      <Register />
+      <section className="space-y-4">
+        <h2>Qué expone Atalaya</h2>
+        <p className="text-text-600">
+          Las herramientas y prompts que Claude ve, agrupados por herramienta de Atalaya.{' '}
+          <span className={code}>read</span> solo lee; <span className={code}>draft</span> guarda un
+          borrador local. Ninguna publica ni escribe en GitHub o Jira.
+        </p>
+        <Available />
+      </section>
+    </>
+  );
+}

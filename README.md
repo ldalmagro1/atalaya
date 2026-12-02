@@ -128,7 +128,8 @@ Con `npm run dev`, la web queda en `http://127.0.0.1:5173` y habla solo con el g
 | `/`                | Los repositorios guardados, el botón para agregar uno y los avisos de GitHub y de problemas                  |
 | `/repos/nuevo`     | El alta de un repositorio y, al registrarlo, la verificación de acceso a GitHub                              |
 | `/repos/:id`       | El repositorio y la herramienta elegida en la barra (`?tool=`), con los botones de GitHub abajo a la derecha |
-| `/configuracion`   | El estado de la plataforma, a pedido                                                                         |
+| `/configuracion`   | El estado de la plataforma, a pedido, y el acceso a `/claude`                                                |
+| `/claude`          | Cómo registrar el servidor MCP en Claude Code y qué herramientas y prompts expone                            |
 | `/tools/:toolId/*` | Las páginas propias de cada herramienta                                                                      |
 | `/dev/componentes` | Muestra de componentes; solo en desarrollo, no existe en el build de producción                              |
 
@@ -138,13 +139,15 @@ La barra superior tiene la configuración, el tema y, fuera del inicio, el despl
 
 Atalaya expone sus herramientas a Claude mediante un único servidor MCP (ADR-002). Es un proceso liviano por stdio que lee el manifiesto del gateway (`GET /api/mcp/manifest`) y reenvía cada llamada (`POST /api/mcp/tools/:name`) con el encabezado `X-Atalaya-Client: mcp`. **El gateway tiene que estar corriendo** (`npm run dev`); si no, el servidor MCP responde con un error que lo explica.
 
+La web lista lo que expone cada herramienta con `GET /api/claude/manifest`: solo lectura, sin el esquema de entrada y sin el encabezado `X-Atalaya-Client`, para que funcione también por el dominio publicado, donde `/api/mcp/*` no se ofrece.
+
 Las herramientas tienen acceso `read` o `draft`; ninguna puede publicar ni escribir fuera del borrador local. El contenido que devuelven es dato no confiable.
 
-Registro, una sola vez (reemplaza `<ruta>` por la ruta absoluta del repositorio):
+Registro, una sola vez (reemplaza `<ruta-del-repo>` por la ruta absoluta del repositorio). La web lo muestra, con un botón para copiarlo, en `/claude` (desde **Configuración**):
 
-```bash
+```powershell
 npm run build
-claude mcp add --scope user --transport stdio atalaya -- node <ruta>/gateway/dist/gateway/src/mcp/server.js
+claude mcp add --scope user --transport stdio atalaya -- node <ruta-del-repo>\gateway\dist\gateway\src\mcp\server.js
 ```
 
 Si el gateway no escucha en `http://127.0.0.1:3001`, agrega `-e ATALAYA_GATEWAY_URL=<url>` antes del `--`. Para probarlo sin compilar: `npm run mcp -w @atalaya/gateway`.
