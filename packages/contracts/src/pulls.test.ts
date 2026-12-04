@@ -22,6 +22,7 @@ describe('respuestas de pull requests', () => {
       deletions: 0,
       patchChars: 20,
       ignored: false,
+      deliverable: true,
     };
     const detail = {
       ...summary,

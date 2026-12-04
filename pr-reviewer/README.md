@@ -2,16 +2,17 @@
 
 Primera herramienta de Atalaya: lee pull requests de GitHub y ayuda a revisarlos con Claude. Es un servicio propio (puerto `3101`) que el gateway enruta en `/api/tools/pr_reviewer/*`.
 
-Lista los PRs abiertos de un repositorio, entrega un PR a Claude para que lo revise desde tu sesión (MCP), guarda sus hallazgos como borrador y publica en GitHub los que se aceptan, solo desde la web y con confirmación. La interfaz llega en una historia del épico. Nunca llama a un modelo, ni inicia una revisión ni publica por su cuenta (ADR-002).
+Lista los PRs abiertos de un repositorio, entrega un PR a Claude para que lo revise desde tu sesión (MCP), guarda sus hallazgos como borrador y publica en GitHub los que se aceptan, solo desde la web y con confirmación. Su interfaz vive en `web/src/tools/pr-reviewer/`. Nunca llama a un modelo, ni inicia una revisión ni publica por su cuenta (ADR-002).
 
 ## Rutas
 
 Además de las comunes a todo servicio (`GET /internal/health`, `GET /internal/manifest` y `POST /internal/settings/validate`):
 
-| Ruta                                    | Qué devuelve                                                                                                             |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `GET /repos/:owner/:name/pulls`         | `{ pulls }`: hasta 50 PRs abiertos, del actualizado más recientemente al más antiguo.                                    |
-| `GET /repos/:owner/:name/pulls/:number` | El detalle del PR y `files` (hasta 300), cada uno con `{ filename, status, additions, deletions, patchChars, ignored }`. |
+| Ruta                                                | Qué devuelve                                                                                                                                       |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /repos/:owner/:name/pulls`                     | `{ pulls }`: hasta 50 PRs abiertos, del actualizado más recientemente al más antiguo.                                                              |
+| `GET /repos/:owner/:name/pulls/:number`             | El detalle del PR y `files` (hasta 300), cada uno con `{ filename, status, additions, deletions, patchChars, ignored, deliverable }`.              |
+| `POST /repos/:owner/:name/pulls/:number/input-size` | Cuánto mediría el pedido: `{ headSha, maxChars, baseChars, files: [{ filename, chars }] }`. Body `{ files? }`; sin él, los no ignorados. Solo lee. |
 
 La web las usa a través del gateway (`/api/tools/pr_reviewer/repos/...`). Las formas están en `@atalaya/contracts` (`pulls.ts`). Antes de ir a GitHub, el servicio consulta `GET /internal/repos/:owner/:name` del gateway.
 
@@ -46,13 +47,15 @@ Aparte de lo que envía Atalaya, Claude Code carga el `CLAUDE.md` de la carpeta 
 
 ## Borradores (API para la web)
 
-| Ruta                               | Descripción                                                               |
-| ---------------------------------- | ------------------------------------------------------------------------- |
-| `GET /reviews?repo=owner/nombre`   | `{ reviews }` sin hallazgos, las más recientes primero.                   |
-| `GET /reviews/:id`                 | La revisión con sus hallazgos.                                            |
-| `PATCH /reviews/:id/findings/:fid` | Body parcial `{ status?, title?, explanation?, suggestion?, severity? }`. |
-| `POST /reviews/:id/findings/bulk`  | Body `{ ids, status }`. Devuelve la revisión.                             |
-| `DELETE /reviews/:id`              | Borra la revisión y sus hallazgos (204).                                  |
+| Ruta                               | Descripción                                                                                     |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `GET /reviews?repo=owner/nombre`   | `{ reviews }` sin hallazgos, las más recientes primero.                                         |
+| `GET /reviews/:id`                 | La revisión con sus hallazgos.                                                                  |
+| `PATCH /reviews/:id/findings/:fid` | Body parcial `{ status?, title?, explanation?, suggestion?, severity? }`.                       |
+| `POST /reviews/:id/findings/bulk`  | Body `{ ids, status }`. Devuelve la revisión.                                                   |
+| `POST /reviews/:id/discard`        | Descarta un borrador: sigue en la lista, no se publica ni entra al historial que recibe Claude. |
+| `POST /reviews/:id/restore`        | Vuelve a borrador una descartada.                                                               |
+| `DELETE /reviews/:id`              | Borra la revisión y sus hallazgos (204). La web no la usa.                                      |
 
 Las formas están en `@atalaya/contracts` (`review.ts`). Solo se editan los hallazgos de un borrador (409 `REVIEW_NOT_DRAFT`). Ninguna ruta inicia una revisión.
 

@@ -37,8 +37,14 @@ function ImageAsLink({ src, alt }: { src?: unknown; alt?: string }) {
 export function MarkdownView({
   children,
   repoUrl,
+  imagesAsLinks = repoUrl !== undefined,
+  italicCode = false,
 }: {
   children: string;
+  /** Para texto de un tercero o de un modelo: no se descarga ninguna imagen. */
+  imagesAsLinks?: boolean;
+  /** El código en línea en cursiva y con la fuente del texto; los bloques no cambian. */
+  italicCode?: boolean;
   /**
    * Para un archivo de un repositorio: sus enlaces relativos apuntan a GitHub, las imágenes quedan
    * como enlaces (no se descarga nada de terceros) y el HTML se omite.
@@ -46,7 +52,11 @@ export function MarkdownView({
   repoUrl?: string;
 }) {
   return (
-    <div className="space-y-3 break-words">
+    <div
+      className={`space-y-3 break-words ${
+        italicCode ? '[&_:not(pre)>code]:font-body [&_:not(pre)>code]:italic' : ''
+      }`}
+    >
       <Markdown
         remarkPlugins={[remarkGfm]}
         skipHtml={repoUrl !== undefined}
@@ -57,7 +67,7 @@ export function MarkdownView({
           return `${repoUrl}/blob/HEAD/${safe.replace(/^(\.?\/)+/, '')}`;
         }}
         components={{
-          ...(repoUrl && { img: ImageAsLink }),
+          ...(imagesAsLinks && { img: ImageAsLink }),
           a: (props) => {
             const { children, ...rest } = withoutNode(props);
             return (
@@ -68,7 +78,7 @@ export function MarkdownView({
           },
           code: (props) => {
             const { className = '', ...rest } = withoutNode(props);
-            return <code className={`font-mono text-sm ${className}`} {...rest} />;
+            return <code className={`font-mono ${className}`} {...rest} />;
           },
           // El preflight de Tailwind quita viñetas, numeración y bordes: se restituyen.
           ul: (props) => <ul {...withoutNode(props)} className="list-disc space-y-1 pl-6" />,

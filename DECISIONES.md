@@ -414,3 +414,20 @@ En producción, con el servicio corriendo, `npm run actualizar` fallaba siempre 
 - **`GET /api/mcp/manifest` se comprueba en `npm run smoke`,** con los servicios compilados: el gateway y el revisor no se importan entre sí.
 - **Sin dependencias nuevas.**
 - **Fuera de alcance.** La interfaz (ATAL-10) y las sugerencias aplicables (ATAL-85).
+
+## ATAL-10
+
+- **Sin pestaña Contexto (elegido por Lucas).** El contexto es del repositorio y se edita en su configuración (ATAL-19). Las pestañas de la herramienta lo aclaran en una línea con un enlace.
+- **El informe se ve dentro del repositorio (elegido por Lucas),** con la barra y la herramienta marcada. `/tools/pr_reviewer/reviews/:id` busca el repositorio y redirige; si ya no está, o la herramienta está deshabilitada o caída, lo muestra ahí mismo con un aviso.
+- **Contador con el tamaño real (elegido por Lucas).** `POST …/pulls/:number/input-size` arma el mismo texto que recibe Claude y devuelve solo cantidades; se miden los archivos marcados que falten. El detalle del PR suma `deliverable` (el Markdown no se entrega ni se puede marcar).
+- **El pedido es una sola pantalla:** el texto está a la vista y «Copiar» se deshabilita sin archivos, mientras mide o sobre el límite. Sin comando cuando hay foco o nombres con espacios o comas.
+- **Informe desplegable (pedido por Lucas).** El resumen se ve siempre; cada nivel empieza cerrado y tiene **Aceptar** y **Descartar** para todo el nivel. **Aceptar todo** y **Descartar todo** reemplazan a «aceptar los de confianza alta» y «descartar los nit» de la historia.
+- **Descartar en lugar de eliminar (pedido por Lucas; cambia la historia).** La revisión queda en el historial como «Descartada» y se puede restaurar. No se edita ni se publica, y sus hallazgos aceptados no entran al historial que recibe Claude. Una publicada no se descarta. La web ya no borra revisiones; `DELETE` sigue en el servicio.
+- **Columna `discarded_at` en lugar de un estado nuevo en la tabla.** Cambiar el `CHECK` exigía rehacer la tabla, y borrarla arrastraría los hallazgos. El estado `discarded` se deriva al leer.
+- **Colores de tokens,** no los rojo, ámbar, celeste y gris de la historia (ver «Colores de estado»).
+- **Textos en el informe.** El código en línea y el commit van en cursiva con la fuente del texto (pedido por Lucas), y el código en línea toma el tamaño de lo que lo rodea, también en el README.
+- **Markdown de Claude y de terceros** con las imágenes como enlaces, para que abrir un informe no cargue nada de fuera.
+- **La vista previa muestra además los comentarios en línea,** y no repite el aviso de posibles inconvenientes (pedido por Lucas): ya figuran en el cuerpo.
+- **Librerías en un archivo aparte (`vendor`).** La web ya compilaba con el aviso de Vite por superar 500 kB (505 en `main`) y el criterio pide compilar sin avisos; se separa en `vite.config.ts` sin subir el límite.
+- **La demo de la vista previa no se versiona (pedido por Lucas).** El recorrido sin red ni Claude se hizo con un GitHub falso temporal; en el repo queda cubierto por los tests.
+- **Sin dependencias nuevas.**

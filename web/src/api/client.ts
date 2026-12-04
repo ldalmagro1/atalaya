@@ -91,7 +91,7 @@ function isSessionExpired(response: Response, payload: unknown): boolean {
 const API_BASE = '/api';
 
 interface RequestOptions {
-  method: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   signal?: AbortSignal;
 }
@@ -175,6 +175,13 @@ export const apiPut = <T>(
   body: unknown,
   signal?: AbortSignal,
 ): Promise<T> => request(path, schema, { method: 'PUT', body, signal });
+
+export const apiPatch = <T>(
+  path: string,
+  schema: ZodType<T>,
+  body: unknown,
+  signal?: AbortSignal,
+): Promise<T> => request(path, schema, { method: 'PATCH', body, signal });
 
 /** El gateway borra con 204, así que no hay cuerpo que validar. */
 export const apiDelete = async (path: string, signal?: AbortSignal): Promise<void> => {

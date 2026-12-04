@@ -1,3 +1,4 @@
+import { prReviewer } from './pr-reviewer';
 import type { WebToolModule } from './types';
 
 /**
@@ -5,4 +6,4 @@ import type { WebToolModule } from './types';
  * `./<carpeta>/index.ts` y se suma con una línea. Es el único archivo de fuera de esas carpetas
  * que puede importar de ellas.
  */
-export const webTools: WebToolModule[] = [];
+export const webTools: WebToolModule[] = [prReviewer];

@@ -54,7 +54,9 @@ export const reviewRoutes: FastifyPluginAsync<ReviewRoutesOptions> = async (
     if (review.status !== 'draft') {
       throw new AppError(
         'REVIEW_NOT_DRAFT',
-        'La revisión ya se publicó: sus hallazgos no se pueden cambiar.',
+        review.status === 'discarded'
+          ? 'La revisión está descartada: restáurela para cambiar sus hallazgos.'
+          : 'La revisión ya se publicó: sus hallazgos no se pueden cambiar.',
         409,
       );
     }
@@ -84,6 +86,25 @@ export const reviewRoutes: FastifyPluginAsync<ReviewRoutesOptions> = async (
     const unknown = ids.find((findingId) => !known.has(findingId));
     if (unknown !== undefined) throw findingNotFound(unknown);
     store.setStatus(params.id, ids, status);
+    return find(params.id);
+  });
+
+  app.post('/reviews/:id/discard', async (request) => {
+    const params = ReviewParams.parse(request.params);
+    const review = findIdle(params.id);
+    if (review.status === 'published') {
+      throw new AppError('REVIEW_NOT_DRAFT', 'Una revisión publicada no se descarta.', 409);
+    }
+    store.setDiscarded(params.id, true);
+    return find(params.id);
+  });
+
+  app.post('/reviews/:id/restore', async (request) => {
+    const params = ReviewParams.parse(request.params);
+    if (findIdle(params.id).status === 'published') {
+      throw new AppError('REVIEW_NOT_DRAFT', 'Una revisión publicada no se restaura.', 409);
+    }
+    store.setDiscarded(params.id, false);
     return find(params.id);
   });
 

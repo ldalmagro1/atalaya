@@ -23,7 +23,7 @@ export function numberLines(content: string): string {
   return [...numbered, ...(truncated ? [TRUNCATION_MARK] : [])].join('\n');
 }
 
-function fileBlock(file: PullFile, content: string | null): Block {
+export function fileBlock(file: PullFile, content: string | null): Block {
   const attributes = ` path='${attribute(file.filename)}' status='${file.status}' additions='${file.additions}' deletions='${file.deletions}'`;
   const diff = file.patch ? annotatePatch(file.patch).text : '(sin diff)';
   const full = content === null ? '(sin contenido)' : numberLines(content);

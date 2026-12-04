@@ -1,16 +1,14 @@
 import { z } from 'zod';
 import { RepoName, RepoOwner, ReviewOutput } from '@atalaya/contracts';
 import { AppError, toolInputSchema, type McpToolRegistration, type PullFile } from '@atalaya/core';
-import { isIgnored, isMarkdown } from '../diff/filters.js';
-import { loadFileContents } from '../pulls/contents.js';
 import { openRepo, type RepoAccessOptions } from '../repo-access.js';
-import { relatedHistory } from '../reviews/history.js';
 import { prepareFindings } from '../reviews/postprocess.js';
+import { buildReviewInput } from '../reviews/review-input.js';
 import { selectFiles } from '../reviews/select-files.js';
 import type { ReviewStore } from '../reviews/store.js';
-import { formatPart, reviewDocument } from './document.js';
+import { formatPart } from './document.js';
 import { createPartCodes, fingerprint } from './part-codes.js';
-import { neutralize, splitIntoParts } from './parts.js';
+import { documentChars, neutralize, splitIntoParts } from './parts.js';
 
 /**
  * Máximo de cada parte. Claude Code guarda en un archivo los resultados de más de 50.000
@@ -124,32 +122,19 @@ export function reviewTools(options: ReviewToolsOptions): McpToolRegistration[] 
     ]);
     const { included, excludedMarkdown } = selectFiles(files, input.files);
     const names = included.map((file) => file.filename);
-    const contents = await loadFileContents({
+    const document = await buildReviewInput({
+      repo,
       provider,
       ref,
-      headSha: pull.headSha,
-      files: included,
-      maxChars: maxFileChars,
-    });
-    const history = relatedHistory(store.acceptedHistory(ref), {
-      // Un lockfile compartido no vincula dos PRs, salvo que se haya pedido revisarlo.
-      files: new Set([
-        ...names,
-        ...files.filter((file) => !isIgnored(file) && !isMarkdown(file)).map((f) => f.filename),
-      ]),
-      title: pull.title,
-      body: pull.body,
-    });
-    const document = reviewDocument({
-      context: repo.config.context,
+      store,
       pull,
-      history,
+      files,
+      included,
       focusNote: input.focusNote?.trim() || null,
-      files: included,
-      contents,
+      maxFileChars,
     });
 
-    const chars = splitIntoParts(document, Infinity)[0]?.length ?? 0;
+    const chars = documentChars(document);
     if (chars > maxInputChars) throw tooLarge(chars, maxInputChars, included);
 
     const parts = splitIntoParts(document, partChars - FRAME_CHARS);

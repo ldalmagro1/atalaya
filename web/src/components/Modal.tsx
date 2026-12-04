@@ -6,13 +6,15 @@ interface ModalProps {
   open: boolean;
   title: string;
   onClose: () => void;
+  /** Para contenido largo: más ancho. */
+  wide?: boolean;
   children: ReactNode;
 }
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])';
 
-export function Modal({ open, title, onClose, children }: ModalProps) {
+export function Modal({ open, title, onClose, wide = false, children }: ModalProps) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -58,7 +60,9 @@ export function Modal({ open, title, onClose, children }: ModalProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative w-full max-w-lg rounded-xl border border-background-200 bg-background-100 p-6 shadow-sm"
+        className={`relative max-h-full w-full overflow-y-auto rounded-xl border border-background-200 bg-background-100 p-6 shadow-sm ${
+          wide ? 'max-w-3xl' : 'max-w-lg'
+        }`}
       >
         <div className="mb-4 flex items-start justify-between gap-4">
           <h2 id={titleId}>{title}</h2>

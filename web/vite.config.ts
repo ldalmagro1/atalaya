@@ -3,6 +3,14 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
+  // Las librerías en su propio archivo: ninguno pasa del tamaño que avisa Vite.
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: { groups: [{ name: 'vendor', test: /node_modules.*\.[cm]?js$/ }] },
+      },
+    },
+  },
   // La web nunca habla directo con un servicio: todo `/api` va al gateway.
   server: {
     host: '127.0.0.1',

@@ -165,6 +165,48 @@ describe('publicación', () => {
   };
   const events = () => github.createReview.mock.calls.map(([params]) => params.event);
 
+  it('una revisión descartada sigue en la lista, pero no se edita ni se publica', async () => {
+    start();
+    const id = draft();
+    const previewHash = await hashFor(id);
+    const res = await request('POST', `/reviews/${id}/discard`);
+    expect(ReviewDetail.parse(res.json())).toMatchObject({ status: 'discarded', acceptedCount: 1 });
+    const list = await request('GET', '/reviews?repo=acme/api');
+    expect(list.json()).toMatchObject({ reviews: [{ id, status: 'discarded' }] });
+    // Sus hallazgos aceptados no llegan al historial de las revisiones siguientes.
+    expect(new ReviewStore(db).acceptedHistory({ owner: 'acme', name: 'api' })).toEqual([]);
+    const [one] = (await detail(id)).findings;
+    const change = { status: 'pending' };
+    expectError(
+      await request('PATCH', `/reviews/${id}/findings/${one!.id}`, change),
+      409,
+      'REVIEW_NOT_DRAFT',
+    );
+    expectError(await preview(id), 409, 'REVIEW_NOT_DRAFT');
+    expectError(await publish(id, previewHash), 409, 'REVIEW_NOT_DRAFT');
+    expect(github.createReview).not.toHaveBeenCalled();
+  });
+
+  it('restaurar una descartada la deja como borrador, con sus hallazgos', async () => {
+    start();
+    const id = draft();
+    await request('POST', `/reviews/${id}/discard`);
+    const res = await request('POST', `/reviews/${id}/restore`);
+    expect(ReviewDetail.parse(res.json())).toMatchObject({ status: 'draft', acceptedCount: 1 });
+    expect(new ReviewStore(db).acceptedHistory({ owner: 'acme', name: 'api' })).toHaveLength(1);
+    expect((await publish(id, await hashFor(id))).statusCode).toBe(200);
+  });
+
+  it('una publicada no se descarta ni se restaura; una inexistente da 404', async () => {
+    start();
+    const id = draft();
+    await publish(id, await hashFor(id));
+    expectError(await request('POST', `/reviews/${id}/discard`), 409, 'REVIEW_NOT_DRAFT');
+    expectError(await request('POST', `/reviews/${id}/restore`), 409, 'REVIEW_NOT_DRAFT');
+    expect((await detail(id)).status).toBe('published');
+    expectError(await request('POST', '/reviews/999/discard'), 404, 'REVIEW_NOT_FOUND');
+  });
+
   it('la vista previa muestra el plan con su hash y no escribe nada', async () => {
     start();
     const id = draft([finding(), finding({ file: null, line_start: null, line_end: null })]);

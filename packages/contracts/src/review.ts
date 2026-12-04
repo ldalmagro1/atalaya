@@ -47,7 +47,8 @@ export const ReviewOutput = z.object({
 });
 export type ReviewOutput = z.infer<typeof ReviewOutput>;
 
-export const ReviewStatus = z.enum(['draft', 'published']);
+/** Una revisión descartada sigue en el historial; solo un borrador se descarta. */
+export const ReviewStatus = z.enum(['draft', 'published', 'discarded']);
 export type ReviewStatus = z.infer<typeof ReviewStatus>;
 
 export const FindingStatus = z.enum(['pending', 'accepted', 'discarded']);
