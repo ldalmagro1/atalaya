@@ -124,15 +124,16 @@ En producción no corren Vite ni `tsx`: el gateway sirve la web compilada y la A
 
 Con `npm run dev`, la web queda en `http://127.0.0.1:5173` y habla solo con el gateway.
 
-| Ruta               | Qué muestra                                                                                                  |
-| ------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `/`                | Los repositorios guardados, el botón para agregar uno y los avisos de GitHub y de problemas                  |
-| `/repos/nuevo`     | El alta de un repositorio y, al registrarlo, la verificación de acceso a GitHub                              |
-| `/repos/:id`       | El repositorio y la herramienta elegida en la barra (`?tool=`), con los botones de GitHub abajo a la derecha |
-| `/configuracion`   | El acceso a `/claude` y a los chequeos `/configuracion/estado` (plataforma) y `/configuracion/version`       |
-| `/claude`          | Cómo registrar el servidor MCP en Claude Code y qué herramientas y prompts expone                            |
-| `/tools/:toolId/*` | Las páginas propias de cada herramienta                                                                      |
-| `/dev/componentes` | Muestra de componentes; solo en desarrollo, no existe en el build de producción                              |
+| Ruta                  | Qué muestra                                                                                                        |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `/`                   | Los repositorios guardados, el botón para agregar uno y los avisos de GitHub y de problemas                        |
+| `/repos/nuevo`        | El alta de un repositorio y, al registrarlo, la verificación de acceso a GitHub                                    |
+| `/repos/:id`          | El `README.md` del repositorio o la herramienta elegida en la barra (`?tool=`), con los botones abajo a la derecha |
+| `/repos/:id/settings` | La configuración del repositorio: GitHub, Jira, descripción, contexto, herramientas y eliminarlo                   |
+| `/configuracion`      | El acceso a `/claude` y a los chequeos `/configuracion/estado` (plataforma) y `/configuracion/version`             |
+| `/claude`             | Cómo registrar el servidor MCP en Claude Code y qué herramientas y prompts expone                                  |
+| `/tools/:toolId/*`    | Las páginas propias de cada herramienta                                                                            |
+| `/dev/componentes`    | Muestra de componentes; solo en desarrollo, no existe en el build de producción                                    |
 
 La barra superior tiene la configuración, el tema y, fuera del inicio, el desplegable de repositorios; con un repositorio elegido muestra además las herramientas, y solo se abren las habilitadas en él. Cómo suma sus pantallas una herramienta está en [`web/src/tools/README.md`](web/src/tools/README.md).
 
@@ -193,7 +194,9 @@ Cada repositorio tiene una sección por herramienta (`enabled` y `settings`) que
 | 404 `TOOL_NOT_FOUND`   | La herramienta no está registrada (`REPO_NOT_FOUND` si no existe el repositorio). |
 | 502 `TOOL_UNAVAILABLE` | El servicio no responde o contesta algo inesperado; no se guarda nada.            |
 
-`GET /api/repos/:id` incluye `toolsResolved`: la sección guardada de cada herramienta registrada o, si no hay, deshabilitada con sus `defaultSettings`. Si el servicio no responde, lleva `unavailable: true`. `PUT /api/repos/:id/config` sigue sirviendo para GitHub y Jira, pero rechaza con 400 `TOOLS_NOT_EDITABLE` cualquier cambio en `tools`.
+`GET /api/repos/:id` incluye `toolsResolved`: la sección guardada de cada herramienta registrada o, si no hay, habilitada con sus `defaultSettings` (`isToolEnabled` de `@atalaya/contracts`: solo la apaga `enabled: false`). Si el servicio no responde, lleva `unavailable: true`. `PUT /api/repos/:id/config` sirve para GitHub, Jira, `description` y `context`, pero rechaza con 400 `TOOLS_NOT_EDITABLE` cualquier cambio en `tools`.
+
+El repositorio guarda además dos textos en Markdown: `context` (hasta 50000 caracteres, nace con una plantilla), que las herramientas leen con `GET /internal/repos/:owner/:name` y solo se escribe desde la web, y `description` (hasta 5000), que su página muestra cuando no hay `README.md`. `GET /api/repos/:id/readme` entrega ese archivo de la rama por defecto, o `content: null`. `POST /api/repos/:id/jira/check` comprueba la clave de `{ "projectKey": "…" }` sin guardarla o, sin body, la ya vinculada.
 
 ## Lectura de GitHub
 
@@ -208,7 +211,7 @@ Cada herramienta es un servicio con su carpeta, su puerto y sus tablas (ADR-001 
 1. **Copiar la carpeta** `pr-reviewer/` a la raíz con el nombre de la herramienta (por ejemplo, `forecast/`) y cambiar en ella:
    - `package.json`: el `name` (`@atalaya/forecast`).
    - `src/app.ts`: el `id` (el mismo del registro del gateway, con guion bajo si hace falta), el `name`, la `description` y el `version` que pasa a `createServiceApp`.
-   - `src/settings.ts`: el schema zod de la configuración por repositorio y sus `defaultSettings`, que deben cumplirlo.
+   - Si tiene configuración propia por repositorio, crear `src/settings.ts` con su schema zod y sus `defaultSettings` (que deben cumplirlo) y pasar a `createServiceApp` `defaultSettings` y `validateSettings`. El contexto del repositorio no va ahí: es de la plataforma.
    - `src/index.ts`: el `service` y el prefijo de tablas (`forecast_`) que pasa a `runMigrations` (la llamada a `runCoreMigrations` se conserva).
    - `src/config.ts`: el nombre de la variable del puerto (`FORECAST_PORT`).
    - `README.md`, `db/migrations/` (vacía; las migraciones son `NNN_nombre.sql` y sus objetos llevan el prefijo) y los tests (`src/config.test.ts` y `src/app.test.ts`).

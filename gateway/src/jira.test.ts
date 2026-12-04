@@ -139,6 +139,45 @@ describe('Jira', () => {
       expect((await app.inject({ url: `/api/repos/${repo.id}` })).json()).toEqual(before.json());
     });
 
+    const checkKey = (id: number, payload: object) =>
+      app.inject({ method: 'POST', url: `/api/repos/${id}/jira/check`, payload });
+
+    it('con projectKey en el body comprueba esa clave sin vínculo y no la guarda', async () => {
+      const getProject = vi.fn().mockResolvedValue({ key: 'OTRO', name: 'Otro proyecto' });
+      await start({ jiraProvider: fakeJira(getProject) });
+      const repo = await createRepo();
+
+      const res = await checkKey(repo.id, { projectKey: 'OTRO' });
+      expect(res.statusCode).toBe(200);
+      expect(JiraCheckResult.parse(res.json())).toMatchObject({ projectKey: 'OTRO' });
+      expect(getProject).toHaveBeenCalledWith('OTRO');
+      const saved = Repo.parse((await app.inject({ url: `/api/repos/${repo.id}` })).json());
+      expect(saved.config.jira).toBeNull();
+    });
+
+    it('la clave del body tiene prioridad sobre la vinculada', async () => {
+      const getProject = vi.fn().mockResolvedValue({ key: 'OTRO', name: 'Otro proyecto' });
+      await start({ jiraProvider: fakeJira(getProject) });
+      const repo = await createRepo();
+      await putConfig(repo.id, { projectKey: 'DEMO' });
+      await checkKey(repo.id, { projectKey: 'OTRO' });
+      expect(getProject).toHaveBeenCalledWith('OTRO');
+    });
+
+    it.each([{ projectKey: 'minuscula' }, { projectKey: 'A' }, { projectkey: 'DEMO' }])(
+      'un body inválido (%o) es 400 y no llama a Jira',
+      async (payload) => {
+        const getProject = vi.fn();
+        await start({ jiraProvider: fakeJira(getProject) });
+        const repo = await createRepo();
+        await putConfig(repo.id, { projectKey: 'DEMO' });
+        const res = await checkKey(repo.id, payload);
+        expect(res.statusCode).toBe(400);
+        expect(res.json()).toMatchObject({ code: 'VALIDATION_ERROR' });
+        expect(getProject).not.toHaveBeenCalled();
+      },
+    );
+
     it.each([
       ['JIRA_AUTH', 502],
       ['JIRA_PROJECT_NOT_FOUND', 404],

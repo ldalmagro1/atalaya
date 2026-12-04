@@ -10,9 +10,9 @@ import type {
 import { api } from '../api/client';
 import { useAsync, type AsyncState } from './useAsync';
 
-/** El repositorio de la ruta `/repos/:id`, ya cargado, fallido o todavía en camino. */
+/** El repositorio de las rutas `/repos/:id/…`, ya cargado, fallido o todavía en camino. */
 export interface SelectedRepo {
-  /** `null` fuera de la página de un repo o si el id no es un entero positivo. */
+  /** `null` fuera de las páginas de un repo o si el id no es un entero positivo. */
   id: number | null;
   repo: RepoDetailView | null;
   error: Error | null;
@@ -29,14 +29,14 @@ export interface PlatformState {
 const PlatformContext = createContext<PlatformState | null>(null);
 
 /** Id de la ruta como entero positivo; `null` si no lo es. */
-function parseRepoId(value: string | undefined): number | null {
+export function parseRepoId(value: string | undefined): number | null {
   if (!value || !/^[1-9]\d*$/.test(value)) return null;
   const id = Number(value);
   return Number.isSafeInteger(id) ? id : null;
 }
 
 function useSelectedRepo(): SelectedRepo {
-  const id = parseRepoId(useMatch('/repos/:id')?.params.id);
+  const id = parseRepoId(useMatch('/repos/:id/*')?.params.id);
   // El resultado lleva su id: así nunca se muestra el de un repo anterior mientras llega el nuevo.
   const { data, reload } = useAsync(
     async (signal) => {

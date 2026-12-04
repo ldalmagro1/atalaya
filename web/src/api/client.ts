@@ -1,9 +1,12 @@
 import {
   GitHubStatus,
+  InvalidSettingsResponse,
+  JiraCheckResult,
   Repo,
   RepoCheckResult,
   RepoDetailView,
   RepoListResponse,
+  RepoReadme,
   SESSION_ERROR_CODES,
   accessAlertsResponseSchema,
   apiErrorSchema,
@@ -16,6 +19,8 @@ import {
   type ClaudeManifest,
   type CreateRepoBody,
   type HealthResponse,
+  type RepoConfig,
+  type SettingsError,
   type ToolsResponse,
   type VersionStatus,
 } from '@atalaya/contracts';
@@ -27,13 +32,16 @@ export class ApiRequestError extends Error {
   readonly status: number;
   /** Solo en límites de uso: cuándo se reinicia, en ISO 8601. */
   readonly resetAt?: string;
+  /** Solo en `INVALID_SETTINGS`: qué campos rechazó el servicio de la herramienta. */
+  readonly settingsErrors?: SettingsError[];
 
-  constructor(error: ApiError, status: number) {
+  constructor(error: ApiError, status: number, settingsErrors?: SettingsError[]) {
     super(error.message);
     this.name = 'ApiRequestError';
     this.code = error.code;
     this.status = status;
     this.resetAt = error.resetAt;
+    this.settingsErrors = settingsErrors;
   }
 }
 
@@ -127,11 +135,13 @@ async function send(path: string, { method, body, signal }: RequestOptions) {
 
   if (!response.ok) {
     const parsedError = apiErrorSchema.safeParse(payload);
+    const invalid = InvalidSettingsResponse.safeParse(payload);
     throw new ApiRequestError(
       parsedError.success
         ? parsedError.data
         : { code: 'HTTP_ERROR', message: `El gateway respondió ${response.status}.` },
       response.status,
+      invalid.success ? invalid.data.errors : undefined,
     );
   }
   return { payload, status: response.status };
@@ -188,9 +198,21 @@ export const api = {
     apiGet('/repos', RepoListResponse, signal),
   repo: (id: number, signal?: AbortSignal): Promise<RepoDetailView> =>
     apiGet(`/repos/${id}`, RepoDetailView, signal),
+  repoReadme: (id: number, signal?: AbortSignal): Promise<RepoReadme> =>
+    apiGet(`/repos/${id}/readme`, RepoReadme, signal),
   createRepo: (body: CreateRepoBody): Promise<Repo> => apiPost('/repos', Repo, body),
   githubStatus: (signal?: AbortSignal): Promise<GitHubStatus> =>
     apiGet('/github/status', GitHubStatus, signal),
   checkGitHub: (id: number): Promise<RepoCheckResult> =>
     apiPost(`/repos/${id}/github/check`, RepoCheckResult),
+  checkJira: (id: number, projectKey: string): Promise<JiraCheckResult> =>
+    apiPost(`/repos/${id}/jira/check`, JiraCheckResult, { projectKey }),
+  saveRepoConfig: (id: number, config: RepoConfig): Promise<Repo> =>
+    apiPut(`/repos/${id}/config`, Repo, config),
+  saveRepoTool: (
+    id: number,
+    toolId: string,
+    body: { enabled: boolean; settings: unknown },
+  ): Promise<Repo> => apiPut(`/repos/${id}/tools/${toolId}`, Repo, body),
+  deleteRepo: (id: number): Promise<void> => apiDelete(`/repos/${id}`),
 };

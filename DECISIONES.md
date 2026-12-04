@@ -355,3 +355,18 @@ En producción, con el servicio corriendo, `npm run actualizar` fallaba siempre 
 - **Prueba con una herramienta de lectura pendiente (elegido por Lucas).** Ningún servicio declara herramientas MCP hasta ATAL-8; el criterio de punta a punta queda sin cumplir hasta entonces.
 - **Avisos compactos en turquesa (pedido por Lucas).** `Notice` usa los tokens `secondary` también para advertencias y errores, con texto `text-base` y el botón a la derecha; al error lo distingue un borde más marcado. Reemplaza el gris y la tinta sólida en todos los avisos de la web.
 - **Un solo aviso cuando falta GitHub (pedido por Lucas).** El inicio mostraba dos que decían lo mismo; queda el de `GitHubStatusNotice`, con la consecuencia y cómo corregirlo, y `HealthBanner` solo avisa gateway o herramientas caídas. Reemplaza lo registrado antes sobre los dos avisos.
+
+## ATAL-19
+
+- **El contexto pasa del revisor al repositorio (pedido por Lucas al revisar la vista previa).** `config.context` es de la plataforma para que lo lea cualquier herramienta. La migración `003_repo_context.sql` mueve `tools.pr_reviewer.settings.contextMd` o, sin él, pone la plantilla; `pr-reviewer` queda sin settings propios. Es obligatorio en `RepoConfig` para que un `PUT` incompleto falle en lugar de borrarlo. Se comentaron ATAL-7, 8, 10, 11, 14 y 18.
+- **La IA no escribe ni propone cambios al contexto (elegido por Lucas).** Se edita solo desde la web, y no queda como historia aparte.
+- **Herramientas habilitadas por defecto (pedido por Lucas).** Sin sección guardada están habilitadas, también con el servicio caído; reemplaza lo registrado en ATAL-18. `isToolEnabled` de `contracts` es la regla que deben usar las herramientas. Habilitar no dispara ninguna acción.
+- **Verificar Jira antes de guardar (elegido por Lucas).** `jira/check` admite `{ projectKey }` y no guarda nada; sin body se comporta como en ATAL-17, que esto amplía. La pantalla solo habilita **Guardar** con la clave verificada; la regla es de la web, `PUT config` no cambia. Desvincular no necesita que Jira responda.
+- **Enlace abajo, con los de GitHub (elegido por Lucas),** como «Configuración del repositorio»; la historia lo ponía en el encabezado.
+- **Pantalla inicial del repo: su `README.md` (pedido por Lucas).** `RepoProvider.getReadme` lee ese nombre exacto en la rama por defecto, con la caché por ETag; un 404 o 403 es `null`, así que no se distingue «no está» de «sin permiso». Sin README se invita a crearlo en GitHub (un enlace: Atalaya no escribe nada) y se muestra `description`, opcional.
+- **El README es contenido no confiable.** Se omite su HTML, las imágenes no se descargan (quedan como enlace con su texto) y los enlaces relativos apuntan a GitHub.
+- **Una herramienta, un botón Guardar,** que envía interruptor y settings. El interruptor dice «Habilitado para…» o «No habilitado para…» con el nombre del repo (pedido por Lucas).
+- **Lista de herramientas.** Une `GET /api/tools` con `toolsResolved`, porque la primera omite las caídas; esas se muestran con su id.
+- **`SettingsComponent` suma la prop `errors`.** Ninguna herramienta registra uno todavía: se prueba con un módulo falso. Sin componente se muestra el JSON plegado, y nada si está vacío (pedido por Lucas).
+- **La pantalla pide su propia copia del repo** al abrirse, y cada guardado de `config` la relee antes de escribir.
+- **Sin dependencias nuevas.**

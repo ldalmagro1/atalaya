@@ -18,7 +18,17 @@ No hace falta tocar `App.tsx` ni `Layout`:
 | `routes`            | Se montan bajo `/tools/:toolId/`; lo que no coincida muestra la página 404.                                           |
 | `repoTabs`          | Pantallas en `/repos/:id` al elegir la herramienta; con más de una, pestañas (`?tab=`, así que su `id` no se repite). |
 | `navPath`           | Sin uso: la barra solo abre herramientas dentro de un repositorio.                                                    |
-| `SettingsComponent` | Formulario de sus settings (lo usa la configuración del repo, ATAL-19).                                               |
+| `SettingsComponent` | Formulario de sus settings en `/repos/:id/settings` (ver abajo).                                                      |
+
+## Configuración de una herramienta
+
+`SettingsComponent` recibe `SettingsProps` (`types.ts`): el repo, sus `settings`, `onChange` y los
+`errors` que devolvió el servicio al guardar (`path` con puntos), para mostrarlos junto a cada campo.
+La pantalla pone el interruptor y el botón **Guardar**. Con el servicio caído deshabilita el
+formulario (usa controles nativos para que eso valga) y los `settings` pueden llegar vacíos. Sin
+componente, los muestra como JSON de solo lectura.
+
+El contexto del repositorio no es un setting de ninguna herramienta: está en `repo.config.context`.
 
 ## Regla de aislamiento
 

@@ -62,7 +62,6 @@ describe('navegación: herramientas', () => {
     renderApp('/repos/1');
     const link = await (await findTools()).findByRole('link', { name: 'Revisor de PR' });
     expect(link.getAttribute('href')).toBe('/repos/1?tool=pr_reviewer');
-    expect(screen.getByText('Elige una herramienta en la barra superior.')).toBeTruthy();
     await userEvent.click(link);
     expect(screen.getByTestId('location').textContent).toBe('/repos/1?tool=pr_reviewer');
     expect(screen.getByText(/todavía no tiene pantallas/)).toBeTruthy();

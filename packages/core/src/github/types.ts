@@ -42,6 +42,8 @@ export interface InlineComment {
  */
 export interface RepoProvider {
   getRepo(ref: RepoRef): Promise<{ defaultBranch: string; htmlUrl: string }>;
+  /** `README.md` de la raíz en la rama por defecto; `null` si no hay uno legible. */
+  getReadme(ref: RepoRef): Promise<string | null>;
   /** Hasta 50 PRs abiertos, del actualizado más recientemente al más antiguo. */
   listOpenPulls(ref: RepoRef): Promise<PullSummary[]>;
   getPull(ref: RepoRef, number: number): Promise<PullDetail>;

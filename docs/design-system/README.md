@@ -26,7 +26,7 @@ No hay librería de iconos. La única marca gráfica es la de GitHub (`component
 
 ## Componentes
 
-`Button` (primary, secondary, danger, ghost, github), `Badge`, `Card` y `Notice` tienen guía en `components/`. Existen además `Modal`, `Tabs`, `Spinner`, `ErrorBox`, `MarkdownView`, `Layout`, `ToolNav` y `RepoMenu` en el código, aún sin documentar aquí.
+`Button` (primary, secondary, danger, ghost, github), `Badge`, `Card` y `Notice` tienen guía en `components/`. Existen además `Modal`, `Tabs`, `Switch`, `Spinner`, `ErrorBox`, `MarkdownView`, `Layout`, `ToolNav` y `RepoMenu` en el código, aún sin documentar aquí.
 
 ## Reglas de uso
 

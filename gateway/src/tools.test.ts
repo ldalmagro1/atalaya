@@ -213,6 +213,7 @@ describe('PUT /api/repos/:id/tools/:toolId', () => {
         JSON.stringify({
           version: 1,
           github: { defaultBranch: 'develop' },
+          context: '',
           jira: null,
           tools: {},
         }),
@@ -228,12 +229,21 @@ describe('PUT /api/repos/:id/tools/:toolId', () => {
 });
 
 describe('GET /api/repos/:id → toolsResolved', () => {
-  it('aplica los valores por defecto sin sección guardada, deshabilitada', async () => {
+  it('aplica los valores por defecto sin sección guardada, habilitada', async () => {
     const service = await startService('forecast');
     const { gateway, id } = await startGateway([service.entry]);
     const repo = await detail(gateway, id);
-    expect(repo.toolsResolved).toEqual({ forecast: { enabled: false, settings: DEFAULTS } });
+    expect(repo.toolsResolved).toEqual({ forecast: { enabled: true, settings: DEFAULTS } });
     expect(repo.config.tools).toEqual({});
+  });
+
+  it('una herramienta deshabilitada a propósito sigue deshabilitada', async () => {
+    const service = await startService('forecast');
+    const { gateway, id } = await startGateway([service.entry]);
+    await put(gateway, id, 'forecast', { enabled: false, settings: { umbral: 8 } });
+    expect((await detail(gateway, id)).toolsResolved).toEqual({
+      forecast: { enabled: false, settings: { umbral: 8 } },
+    });
   });
 
   it('usa la sección guardada sin mezclarla con los valores por defecto', async () => {
@@ -253,7 +263,7 @@ describe('GET /api/repos/:id → toolsResolved', () => {
     await down.app.close();
     expect((await detail(gateway, id)).toolsResolved).toEqual({
       forecast: { enabled: true, settings: { umbral: 8 }, unavailable: true },
-      linter: { enabled: false, settings: DEFAULTS },
+      linter: { enabled: true, settings: DEFAULTS },
     });
   });
 
@@ -262,7 +272,7 @@ describe('GET /api/repos/:id → toolsResolved', () => {
     const { gateway, id } = await startGateway([down.entry]);
     await down.app.close();
     expect((await detail(gateway, id)).toolsResolved).toEqual({
-      forecast: { enabled: false, settings: {}, unavailable: true },
+      forecast: { enabled: true, settings: {}, unavailable: true },
     });
   });
 });

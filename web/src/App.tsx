@@ -8,6 +8,7 @@ import { HomePage } from './pages/HomePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PlatformStatusPage } from './pages/PlatformStatusPage';
 import { RepoPage } from './pages/RepoPage';
+import { RepoSettingsPage } from './pages/RepoSettingsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { VersionStatusPage } from './pages/VersionStatusPage';
 import { webTools } from './tools/registry';
@@ -31,6 +32,7 @@ export function App() {
         <Route index element={<HomePage />} />
         <Route path="repos/nuevo" element={<AddRepoPage />} />
         <Route path="repos/:id" element={<RepoPage />} />
+        <Route path="repos/:id/settings" element={<RepoSettingsPage />} />
         <Route path="configuracion" element={<SettingsPage />} />
         <Route path="configuracion/estado" element={<PlatformStatusPage />} />
         <Route path="configuracion/version" element={<VersionStatusPage />} />

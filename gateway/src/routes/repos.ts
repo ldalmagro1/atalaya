@@ -8,6 +8,7 @@ import {
   RepoName,
   RepoOwner,
   type RepoDetail,
+  type RepoReadme,
 } from '@atalaya/contracts';
 import type { RepoStore } from '../repos/repo-store.js';
 import { resolveTools } from '../repos/resolve-tools.js';
@@ -50,6 +51,14 @@ export const repoRoutes: FastifyPluginAsync<RepoRoutesOptions> = async (app, opt
     if (!repo) throw repoNotFound(id);
     const toolsResolved = await resolveTools(upstream, tools, repo.config, manifestTimeoutMs);
     return { ...repo, toolsResolved };
+  });
+
+  app.get('/repos/:id/readme', async (request): Promise<RepoReadme> => {
+    const { id } = IdParams.parse(request.params);
+    if (!repoProvider) throw githubNotConfigured();
+    const repo = store.get(id);
+    if (!repo) throw repoNotFound(id);
+    return { content: await repoProvider.getReadme({ owner: repo.owner, name: repo.name }) };
   });
 
   app.put('/repos/:id/config', async (request) => {
