@@ -1,21 +1,39 @@
 import type { FastifyInstance } from 'fastify';
-import { createServiceApp, type CreateServiceAppOptions } from '@atalaya/core';
-import { pullRoutes, type PullRoutesOptions } from './routes/pulls.js';
+import { createServiceApp, type CreateServiceAppOptions, type Db } from '@atalaya/core';
+import { reviewPrompt } from './mcp/prompt.js';
+import { reviewTools, type ReviewToolsOptions } from './mcp/tools.js';
+import { ReviewStore } from './reviews/store.js';
+import { pullRoutes } from './routes/pulls.js';
+import { reviewRoutes } from './routes/reviews.js';
 import { TOOL_ID } from './tool.js';
 
 export type BuildAppOptions = Pick<CreateServiceAppOptions, 'internalToken' | 'logger'> &
-  PullRoutesOptions;
+  Pick<
+    ReviewToolsOptions,
+    'gateway' | 'repoProvider' | 'maxFileChars' | 'maxInputChars' | 'webBaseUrl' | 'partChars'
+  > & {
+    /** Base ya migrada (ver `migrate`). */
+    db: Db;
+  };
 
 /** Arma el servicio del revisor. */
 export function buildApp(options: BuildAppOptions): FastifyInstance {
-  const { gateway, repoProvider, ...service } = options;
+  const { internalToken, logger, db, ...review } = options;
+  const { gateway, repoProvider } = review;
+  const store = new ReviewStore(db);
   const app = createServiceApp({
     id: TOOL_ID,
     name: 'Revisor de PR',
     description: 'Lee pull requests de GitHub y ayuda a revisarlos con Claude.',
     version: '0.0.0',
-    ...service,
+    internalToken,
+    logger,
+    mcp: {
+      tools: reviewTools({ ...review, store, secret: internalToken }),
+      prompts: [reviewPrompt],
+    },
   });
   app.register(pullRoutes, { gateway, repoProvider });
+  app.register(reviewRoutes, { store });
   return app;
 }

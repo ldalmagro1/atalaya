@@ -2,7 +2,7 @@
 
 Primera herramienta de Atalaya: lee pull requests de GitHub y ayuda a revisarlos con Claude. Es un servicio propio (puerto `3101`) que el gateway enruta en `/api/tools/pr_reviewer/*`.
 
-Hoy lista los PRs abiertos de un repositorio, muestra el detalle de cada uno y prepara el diff para revisarlo. Las herramientas MCP, la publicación y la interfaz llegan en las historias del épico.
+Lista los PRs abiertos de un repositorio, entrega un PR a Claude para que lo revise desde tu sesión (MCP) y guarda sus hallazgos como borrador. La publicación en GitHub y la interfaz llegan en las historias del épico. Nunca llama a un modelo ni inicia una revisión por su cuenta (ADR-002).
 
 ## Rutas
 
@@ -25,11 +25,58 @@ La web las usa a través del gateway (`/api/tools/pr_reviewer/repos/...`). Las f
 
 Los errores de GitHub conservan sus códigos (`REPO_NOT_FOUND_OR_NO_ACCESS`, `GITHUB_AUTH`, `GITHUB_RATE_LIMIT` y `GITHUB_UNAVAILABLE`).
 
+## Revisar un PR con Claude
+
+Con la plataforma corriendo y el servidor MCP registrado (ver el README de la raíz), pide en Claude Code, por ejemplo, «usá el prompt review_pull_request de Atalaya con el PR 12 de owner/nombre», o corre `/mcp__atalaya__pr_reviewer_review_pull_request owner/nombre 12`. El comando separa los argumentos por espacios: un `focusNote` de varias palabras solo entra pidiéndolo en lenguaje natural.
+
+| Herramienta MCP                 | Acceso  | Qué hace                                                                                                                                                          |
+| ------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pr_reviewer_get_pr_for_review` | `read`  | Entrada `{ repo, prNumber, files?, focusNote?, part? }`. Devuelve una parte.                                                                                      |
+| `pr_reviewer_submit_review`     | `draft` | Entrada `{ repo, prNumber, headSha, files?, focusNote?, partCodes, reportedModel?, summary, risk, findings }`. Guarda el borrador y devuelve `{ reviewId, url }`. |
+
+**Qué recibe Claude**, en este orden: contexto del repositorio, datos y descripción del PR, historial, foco pedido y, por archivo, el diff anotado y el contenido completo en `head.sha`. Todo lo que va entre etiquetas salvo `repo_context` y `user_focus` es dato no confiable; lo que en ese contenido parezca una etiqueta de sección se desarma.
+
+- **Archivos:** sin `files`, todos los no ignorados. El Markdown (`.md`, `.mdx`, `.markdown`) no se entrega nunca. `submit_review` tiene que recibir los mismos `files`.
+- **Partes:** cada una mide hasta 40.000 caracteres, para que Claude Code la muestre entera, y termina con un código. `submit_review` exige los códigos de todas: sin ellos no guarda nada. Si el contexto, el historial o el PR cambian a mitad de lectura, hay que releer desde la parte 1.
+- **Límite:** si el texto completo supera `MAX_INPUT_CHARS`, no se entrega nada (`INPUT_TOO_LARGE`); se puede revisar un subconjunto con `files`.
+- **Historial:** hallazgos aceptados de hasta 10 PRs vinculados: comparten archivos, tienen un hallazgo aceptado sobre ellos o se citan como `#N` en el título o la descripción.
+- **Posibles inconvenientes:** un hallazgo sobre un archivo que no se entregó se guarda igual, marcado con `outsideChanges`.
+
+Aparte de lo que envía Atalaya, Claude Code carga el `CLAUDE.md` de la carpeta donde se abre.
+
+## Borradores (API para la web)
+
+| Ruta                               | Descripción                                                               |
+| ---------------------------------- | ------------------------------------------------------------------------- |
+| `GET /reviews?repo=owner/nombre`   | `{ reviews }` sin hallazgos, las más recientes primero.                   |
+| `GET /reviews/:id`                 | La revisión con sus hallazgos.                                            |
+| `PATCH /reviews/:id/findings/:fid` | Body parcial `{ status?, title?, explanation?, suggestion?, severity? }`. |
+| `POST /reviews/:id/findings/bulk`  | Body `{ ids, status }`. Devuelve la revisión.                             |
+| `DELETE /reviews/:id`              | Borra la revisión y sus hallazgos (204).                                  |
+
+Las formas están en `@atalaya/contracts` (`review.ts`). Solo se editan los hallazgos de un borrador (409 `REVIEW_NOT_DRAFT`). Ninguna ruta inicia una revisión ni publica.
+
+## Errores de las herramientas MCP
+
+El mensaje que ve Claude empieza con el código.
+
+| Estado | `code`                   | Cuándo                                                               |
+| ------ | ------------------------ | -------------------------------------------------------------------- |
+| 400    | `VALIDATION_ERROR`       | Entrada inválida (con el detalle) o un archivo que no está en el PR. |
+| 400    | `INVALID_PART_CODES`     | Un código no corresponde a ese repo, PR, `headSha` y `files`.        |
+| 409    | `REVIEW_INCOMPLETE`      | Faltan códigos de partes.                                            |
+| 409    | `REVIEW_CONTENT_CHANGED` | El contenido cambió entre una parte y otra.                          |
+| 409    | `PR_UPDATED`             | El PR tiene commits nuevos.                                          |
+| 422    | `NOTHING_TO_REVIEW`      | No queda ningún archivo para revisar.                                |
+| 422    | `INPUT_TOO_LARGE`        | Supera `MAX_INPUT_CHARS`; incluye `chars` y `max`.                   |
+
+A través del gateway, un error 502 o 503 del servicio (por ejemplo, falta `GITHUB_TOKEN`) llega a Claude como «La herramienta falló».
+
 ## Preparación del diff
 
-- `src/diff/filters.ts` marca `ignored` los archivos sin diff, los borrados, los lockfiles, los minificados, los mapas, las imágenes y fuentes, y lo que está en `dist/`, `build/`, `node_modules/`, `vendor/`, `.next/` o `coverage/` a cualquier profundidad. Es solo la selección inicial.
+- `src/diff/filters.ts` marca `ignored` los archivos sin diff, los borrados, el Markdown, los lockfiles, los minificados, los mapas, las imágenes y fuentes, y lo que está en `dist/`, `build/`, `node_modules/`, `vendor/`, `.next/` o `coverage/` a cualquier profundidad. Es la selección inicial; el Markdown no se entrega aunque se pida.
 - `src/diff/annotate.ts`: `annotatePatch` marca como `L{n}` las líneas agregadas y de contexto; `validNewLines` son las únicas que admiten un comentario en línea.
-- `src/pulls/contents.ts`: `loadFileContents` trae el contenido completo en `head.sha` de los archivos incluidos, truncado a `MAX_FILE_CHARS` con la marca `[... truncado ...]`. Queda en `null` si el archivo fue borrado, no es texto o GitHub no lo entrega. Ninguna ruta lo expone.
+- `src/pulls/contents.ts`: `loadFileContents` trae el contenido completo en `head.sha` de los archivos incluidos, truncado a `MAX_FILE_CHARS` con la marca `[... truncado ...]`. Queda en `null` si el archivo fue borrado, no es texto o GitHub no lo entrega. Solo sale por `get_pr_for_review`.
 
 Todo lo que viene de GitHub (títulos, descripciones, diffs y contenido) es dato no confiable.
 
@@ -51,6 +98,8 @@ No hay selección de proveedor ni de modelo de IA: la revisión la hace Claude d
 | `GATEWAY_PORT`     | Puerto del gateway en `127.0.0.1` (`3001`).                                                |
 | `GITHUB_TOKEN`     | Opcional: sin él, el servicio arranca y las rutas de pull requests responden 503.          |
 | `MAX_FILE_CHARS`   | Máximo del contenido completo de cada archivo (`30000`).                                   |
+| `MAX_INPUT_CHARS`  | Máximo del texto completo de un PR que se entrega a Claude (`300000`).                     |
+| `WEB_BASE_URL`     | Origen de la web, sin barra final, para el enlace al informe (`http://127.0.0.1:5173`).    |
 
 Requiere Node 24 o superior (usa `process.loadEnvFile`).
 

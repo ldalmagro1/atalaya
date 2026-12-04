@@ -74,7 +74,7 @@ notepad .env
 - `INTERNAL_TOKEN`: pega el valor que imprimió el segundo comando.
 - `GITHUB_TOKEN`: un fine-grained PAT con los permisos que indica `.env.example`.
 - `JIRA_BASE_URL`, `JIRA_EMAIL` y `JIRA_API_TOKEN`: las tres, o deja vacías las dos últimas.
-- Cuando exista `WEB_BASE_URL` (ATAL-8), apunta al origen del gateway: `http://127.0.0.1:3001`.
+- `WEB_BASE_URL`: el origen del gateway, `http://127.0.0.1:3001` (el valor de ejemplo es el de desarrollo). Con él se arma el enlace al informe de cada revisión.
 - `BACKUP_DIR`: déjala vacía para que las copias de la base vayan a `<clon>-respaldos` (por ejemplo, `C:\atalaya-prod-respaldos`). Si la cambias, usa una carpeta nueva o vacía, de un disco NTFS local y fuera de `C:\Users`.
 
 El `.env` no se sube a Git. No lo copies a un chat, un correo ni una carpeta sincronizada sin cifrar.
@@ -182,7 +182,7 @@ ACCESS_TEAM_DOMAIN=<equipo>.cloudflareaccess.com
 ACCESS_AUD=<etiqueta AUD>
 ```
 
-Cuando exista `WEB_BASE_URL` (ATAL-8), pon `https://atalaya.lucasdalmagro.com`. Reinicia con `npm run servicio:detener` y `npm run servicio:iniciar`. Con una sola de las dos variables, el gateway no arranca.
+Cambia además `WEB_BASE_URL` a `https://atalaya.lucasdalmagro.com`. Reinicia con `npm run servicio:detener` y `npm run servicio:iniciar`. Con una sola de las dos variables, el gateway no arranca.
 
 Comprobación: `npm run servicio:estado` informa `Salud: bien` y este pedido, que imita al túnel, responde `401`:
 

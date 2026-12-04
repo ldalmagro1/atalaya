@@ -1,27 +1,14 @@
-import { resolve } from 'node:path';
-import {
-  createGitHubClient,
-  GitHubRepoProvider,
-  listenLocal,
-  openDatabase,
-  runCoreMigrations,
-  runMigrations,
-} from '@atalaya/core';
+import { createGitHubClient, GitHubRepoProvider, listenLocal, openDatabase } from '@atalaya/core';
 import { buildApp } from './app.js';
 import { loadConfig, loadEnvFile } from './config.js';
+import { migrate } from './db.js';
 import { createGatewayClient } from './gateway-client.js';
 
 loadEnvFile();
 const config = loadConfig();
 
 const db = openDatabase({ path: config.dbPath });
-runCoreMigrations(db);
-runMigrations({
-  db,
-  service: 'prreviewer',
-  prefix: 'prreviewer_',
-  dir: resolve(import.meta.dirname, '..', 'db', 'migrations'),
-});
+migrate(db);
 
 const app = buildApp({
   internalToken: config.internalToken,
@@ -32,6 +19,10 @@ const app = buildApp({
   repoProvider: config.githubToken
     ? new GitHubRepoProvider(createGitHubClient({ token: config.githubToken }), db)
     : null,
+  db,
+  maxFileChars: config.maxFileChars,
+  maxInputChars: config.maxInputChars,
+  webBaseUrl: config.webBaseUrl,
 });
 
 app.addHook('onClose', async () => {

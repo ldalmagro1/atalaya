@@ -48,6 +48,36 @@ describe('loadConfig', () => {
     expect(config.maxFileChars).toBe(500);
   });
 
+  it('usa los valores por defecto de MAX_INPUT_CHARS y WEB_BASE_URL, también si está vacía', () => {
+    const config = loadConfig({
+      PR_REVIEWER_PORT: '3101',
+      INTERNAL_TOKEN: TOKEN,
+      WEB_BASE_URL: '',
+    });
+    expect(config.maxInputChars).toBe(300_000);
+    expect(config.webBaseUrl).toBe('http://127.0.0.1:5173');
+  });
+
+  it('lee MAX_INPUT_CHARS y WEB_BASE_URL', () => {
+    const config = loadConfig({
+      PR_REVIEWER_PORT: '3101',
+      INTERNAL_TOKEN: TOKEN,
+      MAX_INPUT_CHARS: '1000',
+      WEB_BASE_URL: 'https://atalaya.ejemplo.test',
+    });
+    expect(config.maxInputChars).toBe(1000);
+    expect(config.webBaseUrl).toBe('https://atalaya.ejemplo.test');
+  });
+
+  it.each(['ftp://x', 'atalaya.test', 'http://x/', 'http://x?a=1', 'http://x#a', 'http://a b'])(
+    'rechaza WEB_BASE_URL=%j',
+    (value) => {
+      expect(() =>
+        loadConfig({ PR_REVIEWER_PORT: '3101', INTERNAL_TOKEN: TOKEN, WEB_BASE_URL: value }),
+      ).toThrow(/WEB_BASE_URL/);
+    },
+  );
+
   it.each(['0', '-1', 'mucho', ''])('rechaza MAX_FILE_CHARS=%j', (value) => {
     expect(() =>
       loadConfig({ PR_REVIEWER_PORT: '3101', INTERNAL_TOKEN: TOKEN, MAX_FILE_CHARS: value }),
