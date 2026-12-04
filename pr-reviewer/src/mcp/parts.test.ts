@@ -29,7 +29,8 @@ describe('splitIntoParts', () => {
     const long = '😀'.repeat(500);
     const parts = splitIntoParts([block('diff', [long])], 101);
     for (const part of parts) expect(part.length).toBeLessThanOrEqual(101);
-    expect(parts.join('').replace(/<[^>]+>|\n/g, '')).toBe(long);
+    const text = parts.flatMap((part) => part.split('\n')).filter((line) => !line.startsWith('<'));
+    expect(text.join('')).toBe(long);
   });
 });
 
