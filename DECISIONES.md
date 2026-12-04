@@ -399,3 +399,18 @@ En producción, con el servicio corriendo, `npm run actualizar` fallaba siempre 
 - **Líneas del contenido completo.** Se numeran como `n | ` para no confundirlas con las marcas `Lnn` del diff, las únicas citables.
 - **API de borradores.** Borrar vale también para una publicada; editar, solo en borrador (409 `REVIEW_NOT_DRAFT`). El lote con un id ajeno no cambia nada (404).
 - **Sin dependencias nuevas.**
+
+## ATAL-9
+
+- **Posibles inconvenientes en un apartado propio (elegido por Lucas),** con archivo y líneas; nunca van en línea.
+- **Sin hallazgos aceptados no se publica (elegido por Lucas):** 422 `NOTHING_TO_PUBLISH`.
+- **Saneado más amplio que la historia (elegido por Lucas).** Además de `@`, se corta con un espacio de ancho cero el `<` que puede abrir HTML y se cierran los bloques de código abiertos; a los que tienen sangría de 1 a 3 espacios se les quita. El corte del `<` vale también dentro del código, donde no se ve: distinguirlo exigiría interpretar Markdown igual que GitHub. Como con `@`, quien copie ese código copia el carácter invisible. Los enlaces e imágenes en Markdown no se tocan.
+- **Etiquetas con los valores internos (elegido por Lucas):** `[major · security · confianza high]`.
+- **Rango en línea.** Todas sus líneas tienen que estar en el diff, no solo los extremos: así no cruza dos bloques, que GitHub rechaza.
+- **`head.sha` antes que el hash, y también en la vista previa.** La tabla de la historia compara primero el hash, pero un commit nuevo puede cambiar el plan y daría `PREVIEW_MISMATCH` en lugar de `PR_UPDATED`.
+- **Una publicación a la vez.** Mientras dura, publicar, editar o borrar esa revisión da 409 `PUBLISH_IN_PROGRESS`. Se guarda en memoria, sin migración.
+- **Errores al escribir.** Un 403 o 404 pasa a `GITHUB_WRITE_DENIED`, porque el PR ya se pudo leer. `GITHUB_UNAVAILABLE` pide mirar el PR antes de reintentar: si se perdió la respuesta, reintentar duplicaría el review.
+- **Tamaño.** Un texto de más de 65.536 caracteres se rechaza (`PUBLISH_TOO_LARGE`), sin recortarlo.
+- **`GET /api/mcp/manifest` se comprueba en `npm run smoke`,** con los servicios compilados: el gateway y el revisor no se importan entre sí.
+- **Sin dependencias nuevas.**
+- **Fuera de alcance.** La interfaz (ATAL-10) y las sugerencias aplicables (ATAL-85).

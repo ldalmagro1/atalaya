@@ -133,6 +133,32 @@ async function comprobar(seguir: () => void): Promise<void> {
     `GET /api/no-existe debía dar 404 JSON y dio ${inexistente.estado} ${inexistente.tipo}.`,
   );
   console.log('API: una ruta inexistente responde 404 JSON.');
+  await comprobarMcp();
+}
+
+/** Con los servicios compilados: Claude no recibe ninguna forma de publicar (ADR-002). */
+async function comprobarMcp(): Promise<void> {
+  const respuesta = await fetch(`${BASE_URL}/api/mcp/manifest`, {
+    headers: { 'x-atalaya-client': 'mcp' },
+    signal: AbortSignal.timeout(5000),
+  });
+  exigir(respuesta.status === 200, `GET /api/mcp/manifest dio ${respuesta.status}.`);
+  const manifiesto = (await respuesta.json()) as {
+    tools: { name: string; access: string }[];
+    prompts: { name: string }[];
+  };
+  const nombres = [...manifiesto.tools, ...manifiesto.prompts].map(({ name }) => name);
+  exigir(
+    manifiesto.tools.some((tool) => tool.name === 'pr_reviewer_submit_review'),
+    'El manifiesto MCP no incluye las herramientas del revisor.',
+  );
+  const publican = nombres.filter((nombre) => /publi/i.test(nombre));
+  exigir(publican.length === 0, `El manifiesto MCP ofrece publicar: ${publican.join(', ')}.`);
+  exigir(
+    manifiesto.tools.every((tool) => tool.access === 'read' || tool.access === 'draft'),
+    'El manifiesto MCP tiene una herramienta que no es de lectura ni de borrador.',
+  );
+  console.log('MCP: el manifiesto no ofrece publicar.');
 }
 
 /** Detiene el lanzador y sus servicios, y falla si algo sigue vivo. */

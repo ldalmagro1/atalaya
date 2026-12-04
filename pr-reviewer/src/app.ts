@@ -2,7 +2,9 @@ import type { FastifyInstance } from 'fastify';
 import { createServiceApp, type CreateServiceAppOptions, type Db } from '@atalaya/core';
 import { reviewPrompt } from './mcp/prompt.js';
 import { reviewTools, type ReviewToolsOptions } from './mcp/tools.js';
+import { createPublisher } from './reviews/publish.js';
 import { ReviewStore } from './reviews/store.js';
+import { publishRoutes } from './routes/publish.js';
 import { pullRoutes } from './routes/pulls.js';
 import { reviewRoutes } from './routes/reviews.js';
 import { TOOL_ID } from './tool.js';
@@ -21,6 +23,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   const { internalToken, logger, db, ...review } = options;
   const { gateway, repoProvider } = review;
   const store = new ReviewStore(db);
+  const publisher = createPublisher({ gateway, repoProvider, store });
   const app = createServiceApp({
     id: TOOL_ID,
     name: 'Revisor de PR',
@@ -34,6 +37,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     },
   });
   app.register(pullRoutes, { gateway, repoProvider });
-  app.register(reviewRoutes, { store });
+  app.register(reviewRoutes, { store, isPublishing: publisher.isPublishing });
+  app.register(publishRoutes, { publisher });
   return app;
 }

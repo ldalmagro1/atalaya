@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -444,14 +444,20 @@ describe('herramientas MCP del revisor', () => {
       expect(prompt?.text).toContain('repo: {{repo}}');
     });
 
-    it('ningún código del revisor llama a la publicación de GitHub', () => {
+    it('solo el módulo de publicación escribe en GitHub: ni las herramientas MCP ni otra cosa', () => {
       const src = resolve(import.meta.dirname, '..');
       const sources = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter(
         (name) => name.endsWith('.ts') && !name.endsWith('.test.ts'),
       );
       expect(sources.length).toBeGreaterThan(5);
-      for (const name of sources) {
-        expect(readFileSync(join(src, name), 'utf8'), name).not.toContain('createCommentReview');
+      const writers = sources.filter((name) =>
+        readFileSync(join(src, name), 'utf8').includes('createCommentReview'),
+      );
+      expect(writers.map((name) => name.replaceAll(sep, '/'))).toEqual(['reviews/publish.ts']);
+      for (const name of sources.filter((source) => source.startsWith('mcp'))) {
+        expect(readFileSync(join(src, name), 'utf8'), name).not.toMatch(
+          /publish\.js|createPublisher/,
+        );
       }
     });
   });

@@ -129,3 +129,57 @@ export const BulkFindingsBody = z.strictObject({
   status: FindingStatus,
 });
 export type BulkFindingsBody = z.infer<typeof BulkFindingsBody>;
+
+/** Un comentario en línea del review, sobre el archivo nuevo (lado `RIGHT`). */
+export const PublishInlineComment = z.object({
+  path: z.string(),
+  line: z.number().int().positive(),
+  side: z.literal('RIGHT'),
+  /** Solo en un rango de varias líneas. */
+  start_line: z.number().int().positive().optional(),
+  start_side: z.literal('RIGHT').optional(),
+  body: z.string(),
+});
+export type PublishInlineComment = z.infer<typeof PublishInlineComment>;
+
+const count = z.number().int().nonnegative();
+
+/** Lo que se va a publicar con los hallazgos aceptados. */
+export const PublishPlan = z.object({
+  /** Markdown del review. */
+  body: z.string(),
+  inline: z.array(PublishInlineComment),
+  /** Los hallazgos que van en el cuerpo, incluidos los posibles inconvenientes. */
+  general: z.array(Finding),
+  counts: z.object({
+    accepted: count,
+    inline: count,
+    general: count,
+    /** De los generales, los posibles inconvenientes. */
+    outsideChanges: count,
+    /** De los generales, los que señalan líneas que no están en el diff. */
+    invalidLines: count,
+  }),
+});
+export type PublishPlan = z.infer<typeof PublishPlan>;
+
+/** Respuesta de `POST /reviews/:id/publish/preview`. */
+export const PublishPreviewResponse = PublishPlan.extend({
+  /** SHA-256 del plan: hay que enviarlo al confirmar. */
+  previewHash: z.string(),
+});
+export type PublishPreviewResponse = z.infer<typeof PublishPreviewResponse>;
+
+/** Body de `POST /reviews/:id/publish`. */
+export const PublishBody = z.strictObject({
+  previewHash: z.string().regex(/^[0-9a-f]{64}$/, 'debe ser el previewHash de la vista previa'),
+});
+export type PublishBody = z.infer<typeof PublishBody>;
+
+/** Respuesta de `POST /reviews/:id/publish`. */
+export const PublishResponse = z.object({
+  htmlUrl: z.string(),
+  /** GitHub rechazó los comentarios en línea y todo se publicó en el cuerpo. */
+  downgradedToGeneral: z.boolean(),
+});
+export type PublishResponse = z.infer<typeof PublishResponse>;
