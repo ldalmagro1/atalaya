@@ -4,6 +4,7 @@ import { reviewPrompt } from './mcp/prompt.js';
 import { reviewTools, type ReviewToolsOptions } from './mcp/tools.js';
 import { createPublisher } from './reviews/publish.js';
 import { ReviewStore } from './reviews/store.js';
+import { inputSizeRoutes } from './routes/input-size.js';
 import { publishRoutes } from './routes/publish.js';
 import { pullRoutes } from './routes/pulls.js';
 import { reviewRoutes } from './routes/reviews.js';
@@ -37,6 +38,13 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     },
   });
   app.register(pullRoutes, { gateway, repoProvider });
+  app.register(inputSizeRoutes, {
+    gateway,
+    repoProvider,
+    store,
+    maxFileChars: review.maxFileChars,
+    maxInputChars: review.maxInputChars,
+  });
   app.register(reviewRoutes, { store, isPublishing: publisher.isPublishing });
   app.register(publishRoutes, { publisher });
   return app;

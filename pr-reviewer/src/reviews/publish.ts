@@ -73,7 +73,8 @@ export function createPublisher(options: PublisherOptions): Publisher {
     const review = store.get(reviewId);
     if (!review) throw new AppError('REVIEW_NOT_FOUND', `No existe la revisión ${reviewId}.`, 404);
     if (review.status !== 'draft') {
-      throw new AppError('REVIEW_NOT_DRAFT', 'La revisión ya se publicó.', 409);
+      const reason = review.status === 'discarded' ? 'está descartada' : 'ya se publicó';
+      throw new AppError('REVIEW_NOT_DRAFT', `La revisión ${reason}.`, 409);
     }
     if (review.acceptedCount === 0) {
       throw new AppError(

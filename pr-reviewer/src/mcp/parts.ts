@@ -102,3 +102,8 @@ export function splitIntoParts(blocks: Block[], maxChars: number): string[] {
   if (own > 0) parts.push(lines.join('\n'));
   return parts;
 }
+
+/** Largo del texto entero: lo que se compara con `MAX_INPUT_CHARS`. */
+export function documentChars(blocks: Block[]): number {
+  return splitIntoParts(blocks, Infinity)[0]?.length ?? 0;
+}

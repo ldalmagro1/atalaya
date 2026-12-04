@@ -31,7 +31,7 @@ const REVIEW_COLUMNS = `
   r.id, r.repo_owner AS repoOwner, r.repo_name AS repoName, r.pr_number AS prNumber,
   r.pr_title AS prTitle, r.pr_url AS prUrl, r.head_sha AS headSha, r.base_sha AS baseSha,
   r.reported_model AS reportedModel, r.focus_note AS focusNote, r.files_json AS filesJson,
-  r.status, r.summary, r.risk, r.published_at AS publishedAt, r.published_url AS publishedUrl,
+  CASE WHEN r.discarded_at IS NULL THEN r.status ELSE 'discarded' END AS status, r.summary, r.risk, r.published_at AS publishedAt, r.published_url AS publishedUrl,
   r.created_at AS createdAt,
   (SELECT COUNT(*) FROM prreviewer_findings f WHERE f.review_id = r.id) AS findingCount,
   (SELECT COUNT(*) FROM prreviewer_findings f
@@ -181,23 +181,34 @@ export class ReviewStore {
       .prepare(
         `UPDATE prreviewer_reviews
          SET status = 'published', published_at = datetime('now'), published_url = ?
-         WHERE id = ? AND status = 'draft'`,
+         WHERE id = ? AND status = 'draft' AND discarded_at IS NULL`,
       )
       .run(url, id);
+  }
+
+  /** Solo un borrador se descarta; restaurarlo lo deja como estaba. */
+  setDiscarded(id: number, discarded: boolean): void {
+    this.#db
+      .prepare(
+        `UPDATE prreviewer_reviews
+         SET discarded_at = CASE WHEN ? THEN datetime('now') END
+         WHERE id = ? AND status = 'draft'`,
+      )
+      .run(discarded ? 1 : 0, id);
   }
 
   delete(id: number): boolean {
     return this.#db.prepare('DELETE FROM prreviewer_reviews WHERE id = ?').run(id).changes > 0;
   }
 
-  /** Revisiones del repo con algún hallazgo aceptado, las más recientes primero. */
+  /** Revisiones sin descartar con algún hallazgo aceptado, las más recientes primero. */
   acceptedHistory(repo: RepoRef): PastReview[] {
     const accepted = this.#db.prepare(
       `SELECT title, file FROM prreviewer_findings
        WHERE review_id = ? AND status = 'accepted' ORDER BY idx`,
     );
     return this.list(repo)
-      .filter((review) => review.acceptedCount > 0)
+      .filter((review) => review.status !== 'discarded' && review.acceptedCount > 0)
       .map((review) => ({
         prNumber: review.prNumber,
         createdAt: review.createdAt,

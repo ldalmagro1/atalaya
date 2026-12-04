@@ -137,6 +137,10 @@ Con `npm run dev`, la web queda en `http://127.0.0.1:5173` y habla solo con el g
 
 La barra superior tiene la configuración, el tema y, fuera del inicio, el desplegable de repositorios; con un repositorio elegido muestra además las herramientas, y solo se abren las habilitadas en él. Cómo suma sus pantallas una herramienta está en [`web/src/tools/README.md`](web/src/tools/README.md).
 
+### Revisor de PR
+
+En un repositorio, el revisor tiene las pestañas **Pull requests** (arma el texto para pedirle la revisión a Claude) e **Historial** (los borradores y su informe, donde se aceptan hallazgos y se publica con vista previa). La web no inicia revisiones.
+
 ## Servidor MCP (Claude Code)
 
 Atalaya expone sus herramientas a Claude mediante un único servidor MCP (ADR-002). Es un proceso liviano por stdio que lee el manifiesto del gateway (`GET /api/mcp/manifest`) y reenvía cada llamada (`POST /api/mcp/tools/:name`) con el encabezado `X-Atalaya-Client: mcp`. **El gateway tiene que estar corriendo** (`npm run dev`); si no, el servidor MCP responde con un error que lo explica.

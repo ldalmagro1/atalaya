@@ -1,0 +1,51 @@
+import type { PullDetail, PullFile, RepoProvider, RepoRef } from '@atalaya/core';
+import type { Repo } from '@atalaya/contracts';
+import { isIgnored, isMarkdown } from '../diff/filters.js';
+import { reviewDocument } from '../mcp/document.js';
+import type { Block } from '../mcp/parts.js';
+import { loadFileContents } from '../pulls/contents.js';
+import { relatedHistory } from './history.js';
+import type { ReviewStore } from './store.js';
+
+export interface ReviewInputOptions {
+  repo: Repo;
+  provider: RepoProvider;
+  ref: RepoRef;
+  store: ReviewStore;
+  pull: PullDetail;
+  /** Todos los archivos del PR. */
+  files: PullFile[];
+  /** Los que se entregan. */
+  included: PullFile[];
+  focusNote: string | null;
+  maxFileChars: number;
+}
+
+/** El texto que recibe Claude para unos archivos: lo usan la herramienta MCP y la medición. */
+export async function buildReviewInput(options: ReviewInputOptions): Promise<Block[]> {
+  const { repo, provider, ref, store, pull, files, included, focusNote } = options;
+  const contents = await loadFileContents({
+    provider,
+    ref,
+    headSha: pull.headSha,
+    files: included,
+    maxChars: options.maxFileChars,
+  });
+  const history = relatedHistory(store.acceptedHistory(ref), {
+    // Un lockfile compartido no vincula dos PRs, salvo que se haya pedido revisarlo.
+    files: new Set([
+      ...included.map((file) => file.filename),
+      ...files.filter((file) => !isIgnored(file) && !isMarkdown(file)).map((f) => f.filename),
+    ]),
+    title: pull.title,
+    body: pull.body,
+  });
+  return reviewDocument({
+    context: repo.config.context,
+    pull,
+    history,
+    focusNote,
+    files: included,
+    contents,
+  });
+}

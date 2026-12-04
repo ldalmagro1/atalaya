@@ -30,8 +30,10 @@ export const PullFileEntry = z.object({
   deletions: z.number().int().nonnegative(),
   /** Largo del diff en caracteres; 0 si GitHub no lo envía. */
   patchChars: z.number().int().nonnegative(),
-  /** Desmarcado por defecto al elegir qué revisar. El Markdown no se entrega aunque se marque. */
+  /** Desmarcado por defecto al elegir qué revisar. */
   ignored: z.boolean(),
+  /** `false` si no se entrega aunque se marque (el Markdown). */
+  deliverable: z.boolean(),
 });
 export type PullFileEntry = z.infer<typeof PullFileEntry>;
 
@@ -49,3 +51,25 @@ export const PullDetailResponse = PullSummary.extend({
   files: z.array(PullFileEntry),
 });
 export type PullDetailResponse = z.infer<typeof PullDetailResponse>;
+
+/** Body de `POST /api/tools/pr_reviewer/repos/:owner/:name/pulls/:number/input-size`. */
+export const PullInputSizeBody = z.strictObject({
+  /** Archivos a medir; sin esto, los no ignorados. Los que no se entregan se omiten. */
+  files: z.array(z.string().min(1)).max(300).optional(),
+});
+export type PullInputSizeBody = z.infer<typeof PullInputSizeBody>;
+
+const chars = z.number().int().nonnegative();
+
+/**
+ * Cuánto mide el texto que recibiría Claude: `baseChars` más los `chars` de cada archivo elegido
+ * (sin el foco pedido), contra `maxChars`.
+ */
+export const PullInputSizeResponse = z.object({
+  headSha: z.string(),
+  maxChars: z.number().int().positive(),
+  /** Contexto, datos y descripción del PR e historial. */
+  baseChars: chars,
+  files: z.array(z.object({ filename: z.string(), chars })),
+});
+export type PullInputSizeResponse = z.infer<typeof PullInputSizeResponse>;
