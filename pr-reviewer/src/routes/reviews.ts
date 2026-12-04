@@ -10,6 +10,7 @@ import {
   type ReviewListResponse,
 } from '@atalaya/contracts';
 import { AppError } from '@atalaya/core';
+import { publishInProgress } from '../reviews/publish.js';
 import type { ReviewStore } from '../reviews/store.js';
 
 const id = z.coerce.number().int().positive();
@@ -25,16 +26,31 @@ const ListQuery = z.object({
 const findingNotFound = (findingId: number) =>
   new AppError('FINDING_NOT_FOUND', `La revisión no tiene el hallazgo ${findingId}.`, 404);
 
+export interface ReviewRoutesOptions {
+  store: ReviewStore;
+  /** Mientras una revisión se publica no se puede cambiar ni borrar. */
+  isPublishing: (reviewId: number) => boolean;
+}
+
 /** Los borradores para la web (vía el proxy del gateway). Ninguna ruta inicia una revisión. */
-export const reviewRoutes: FastifyPluginAsync<{ store: ReviewStore }> = async (app, { store }) => {
+export const reviewRoutes: FastifyPluginAsync<ReviewRoutesOptions> = async (
+  app,
+  { store, isPublishing },
+) => {
   const find = (reviewId: number): ReviewDetail => {
     const review = store.get(reviewId);
     if (!review) throw new AppError('REVIEW_NOT_FOUND', `No existe la revisión ${reviewId}.`, 404);
     return review;
   };
 
-  const findDraft = (reviewId: number): ReviewDetail => {
+  const findIdle = (reviewId: number): ReviewDetail => {
     const review = find(reviewId);
+    if (isPublishing(reviewId)) throw publishInProgress();
+    return review;
+  };
+
+  const findDraft = (reviewId: number): ReviewDetail => {
+    const review = findIdle(reviewId);
     if (review.status !== 'draft') {
       throw new AppError(
         'REVIEW_NOT_DRAFT',
@@ -73,7 +89,7 @@ export const reviewRoutes: FastifyPluginAsync<{ store: ReviewStore }> = async (a
 
   app.delete('/reviews/:id', async (request, reply) => {
     const params = ReviewParams.parse(request.params);
-    find(params.id);
+    findIdle(params.id);
     store.delete(params.id);
     return reply.code(204).send();
   });

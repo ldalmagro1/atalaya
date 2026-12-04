@@ -175,6 +175,17 @@ export class ReviewStore {
     })();
   }
 
+  /** Solo un borrador pasa a publicado. */
+  markPublished(id: number, url: string): void {
+    this.#db
+      .prepare(
+        `UPDATE prreviewer_reviews
+         SET status = 'published', published_at = datetime('now'), published_url = ?
+         WHERE id = ? AND status = 'draft'`,
+      )
+      .run(url, id);
+  }
+
   delete(id: number): boolean {
     return this.#db.prepare('DELETE FROM prreviewer_reviews WHERE id = ?').run(id).changes > 0;
   }

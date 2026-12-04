@@ -1,7 +1,9 @@
 # Visión y no-objetivos
 
-Nov 21, 2026 · @Lucas · v0.3
+Dec 4, 2026 · @Lucas · v0.4
 
+> **Cambios de la v0.4:** se cargan en el backlog las épicas de las cinco herramientas restantes, la épica _Base de Jira_ y nuevas historias del revisor de pull requests (sección «Después del MVP»). El alcance del MVP no cambia.
+>
 > **Cambios de la v0.3:** el MVP pasa a ser gateway + núcleo + agente revisor de pull requests (antes: linter y forecast); la arquitectura es un servicio por herramienta con un gateway (ADR-001); las revisiones con IA se hacen vía MCP (ADR-002). El linter, el forecast y la línea de comandos pasan a la segunda etapa.
 
 *Para qué:* acordar qué problema resuelve la plataforma y qué queda afuera. *Para quién:* Lucas y cualquier persona que se sume al proyecto.
@@ -33,7 +35,27 @@ Para el usuario cambia pasar de la intuición a la evidencia (una probabilidad d
 - Agente revisor de pull requests como primera herramienta: la revisión la hace Claude desde la sesión del usuario a través del servidor MCP del gateway (ADR-002); los hallazgos quedan como borrador y se publican en GitHub solo desde la web, con vista previa y confirmación.
 - Interfaz web local con tema claro y oscuro.
 
-El resto de las herramientas (linter de user stories, forecast de sprint, matriz de trazabilidad, visualizador de dependencias y mapa del sprint) y el adaptador de Jira se construyen después, cada una como un servicio nuevo sobre la misma base. La línea de comandos unificada y los adaptadores de LLM por API quedan registrados en el documento de alcances para una segunda etapa.
+El resto de las herramientas (linter de user stories, forecast de sprint, matriz de trazabilidad, visualizador de dependencias y mapa del sprint) y el adaptador de Jira se construyen después, cada una como un servicio nuevo sobre la misma base (ver «Después del MVP»). La línea de comandos unificada y los adaptadores de LLM por API quedan registrados en el documento de alcances para una segunda etapa.
+
+## Después del MVP
+
+Las historias ya están en el backlog de Jira, una épica por herramienta:
+
+| Épica | Qué cubre | Depende de |
+|---|---|---|
+| ATAL-39 · Base de Jira | Modelo neutral de tareas, configuración de Jira por repositorio, lectura de issues y sprints, caché y servicio común de escritura en el backlog | Infraestructura (terminada en lo necesario) |
+| ATAL-40 · Herramienta 2: Linter de historias | Servicio `story-lint` | Base de Jira |
+| ATAL-41 · Herramienta 3: Forecast de sprint | Servicio `sprint-forecast` | Base de Jira |
+| ATAL-42 · Herramienta 4: Matriz de trazabilidad | Servicio `trace-matrix` | Base de Jira y `RepoProvider` |
+| ATAL-43 · Herramienta 5: Visualizador de dependencias | Servicio `dep-graph` | Nada pendiente |
+| ATAL-44 · Herramienta 6: Mapa del sprint | Servicio `sprint-map` | Base de Jira; una historia también depende del linter y del forecast |
+| ATAL-12 · Herramienta 1: Revisor de PRs | Historias nuevas ATAL-82 a ATAL-90: marcas de feedback, re-revisión, contexto generado, sugerencias aplicables, auditoría, PR grandes, issue vinculado, issue de seguimiento e impacto por dependencias | ATAL-88 y ATAL-89 dependen de la Base de Jira; ATAL-90, del visualizador |
+
+**Orden de trabajo.** Primero se cierran las historias del sprint actual del revisor (ATAL-9 a ATAL-11), después la Base de Jira y luego las historias nuevas del revisor. Entre las épicas de herramientas **no hay un orden fijo**: se tratan como independientes y se construyen en paralelo según las necesidades del momento. Solo se respeta el orden que imponen los vínculos de bloqueo entre historias. La prioridad de cada historia indica su importancia dentro de su épica, no frente a las otras.
+
+**Dependencias entre herramientas.** El mapa del sprint usa el puntaje del linter y la probabilidad del forecast (ATAL-79), y el revisor usa la comparación del visualizador de dependencias (ATAL-90). Siempre por HTTP a través del gateway, sin importar código de otro servicio (ADR-001).
+
+**Verificador de aceptación de punta a punta.** No tiene épica: su discovery es la historia ATAL-91 (SE-009).
 
 ## No-objetivos
 

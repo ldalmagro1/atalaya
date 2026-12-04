@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BulkFindingsBody, ReviewOutput, UpdateFindingBody } from './review.js';
+import { BulkFindingsBody, PublishBody, ReviewOutput, UpdateFindingBody } from './review.js';
 
 describe('ReviewOutput', () => {
   const output = { summary: 'Resumen de ejemplo.', risk: 'low', findings: [] };
@@ -34,5 +34,14 @@ describe('cuerpos de la API de borradores', () => {
   it('BulkFindingsBody exige al menos un id', () => {
     expect(BulkFindingsBody.safeParse({ ids: [], status: 'accepted' }).success).toBe(false);
     expect(BulkFindingsBody.safeParse({ ids: [1], status: 'accepted' }).success).toBe(true);
+  });
+});
+
+describe('PublishBody', () => {
+  it('exige un previewHash de SHA-256 y no admite otros campos, como un event', () => {
+    const previewHash = 'a'.repeat(64);
+    expect(PublishBody.safeParse({ previewHash }).success).toBe(true);
+    expect(PublishBody.safeParse({ previewHash: 'abc' }).success).toBe(false);
+    expect(PublishBody.safeParse({ previewHash, event: 'OTRO' }).success).toBe(false);
   });
 });

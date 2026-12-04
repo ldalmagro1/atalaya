@@ -1,6 +1,8 @@
 # Alcances y requerimientos para una segunda etapa
 
-Nov 6, 2026 · @Lucas · v0.1
+Dec 4, 2026 · @Lucas · v0.2
+
+> **Cambios de la v0.2:** SE-008 pasa a «Incorporada» (épicas del linter y del forecast, y la épica _Base de Jira_ con el adaptador de Jira); SE-002 apunta a la épica del visualizador de dependencias; SE-009 suma la historia de discovery ATAL-91.
 
 *Para qué:* registrar las funciones que quedan fuera del alcance actual y podrían sumarse en una nueva versión, sin perderlas y sin que se cuelen en un sprint. *Para quién:* Lucas y quien evalúe el proyecto; es la base de la documentación de la segunda etapa.
 
@@ -73,7 +75,7 @@ P1 se encara primero en la segunda etapa, P2 después y P3 solo si sobra capacid
 | SE-005 | Sumar adaptadores de LLM por API (Gemini y Anthropic) | agente revisor | Sin evaluar | Sin evaluar | Sin evaluar | Propuesta |
 | SE-006 | Desplegar la plataforma fuera de la máquina local | transversal | Sin evaluar | Sin evaluar | Sin evaluar | Propuesta |
 | SE-007 | Línea de comandos unificada como cliente del gateway | CLI | Sin evaluar | Sin evaluar | Sin evaluar | Propuesta |
-| SE-008 | Construir el linter de historias y el forecast de sprint | linter | Sin evaluar | Sin evaluar | Sin evaluar | Propuesta |
+| SE-008 | Construir el linter de historias y el forecast de sprint | linter | Sin evaluar | Sin evaluar | Sin evaluar | Incorporada |
 | SE-009 | Construir el verificador de aceptación de punta a punta | verificador E2E | Sin evaluar | Sin evaluar | Sin evaluar | Propuesta |
 
 ## Entradas
@@ -103,8 +105,8 @@ P1 se encara primero en la segunda etapa, P2 después y P3 solo si sobra capacid
 - Valor: Sin evaluar
 - Esfuerzo: Sin evaluar
 - Prioridad: Sin evaluar
-- Dependencias: visualizador de dependencias construido.
-- Historial: 2026-11-06 · alta
+- Dependencias: visualizador de dependencias construido (épica ATAL-43, Herramienta 5: Visualizador de dependencias; la interfaz `LanguageAnalyzer` sale de ATAL-68 y ATAL-69).
+- Historial: 2026-11-06 · alta; 2026-12-04 · se carga la épica ATAL-43 en el backlog (la entrada sigue como propuesta: los lenguajes nuevos no están incluidos)
 
 ### SE-003 · Administración avanzada de organizaciones
 
@@ -178,7 +180,7 @@ P1 se encara primero en la segunda etapa, P2 después y P3 solo si sobra capacid
 
 ### SE-008 · Construir el linter de historias y el forecast de sprint
 
-- Estado: Propuesta
+- Estado: Incorporada
 - Fecha de alta: 2026-11-21
 - Origen: Visión v0.2 (eran el MVP); se pospusieron en la v0.3 para empezar por el agente revisor
 - Herramienta o área: linter
@@ -188,7 +190,7 @@ P1 se encara primero en la segunda etapa, P2 después y P3 solo si sobra capacid
 - Esfuerzo: Sin evaluar
 - Prioridad: Sin evaluar
 - Dependencias: ADR-001, plantilla de servicio y adaptador de Jira (ATAL-17 como punto de partida).
-- Historial: 2026-11-21 · alta
+- Historial: 2026-11-21 · alta; 2026-12-04 · incorporada al backlog: épicas ATAL-40 (Herramienta 2: Linter de historias) y ATAL-41 (Herramienta 3: Forecast de sprint), con el adaptador de Jira en la épica ATAL-39 (Base de Jira). Motivo: se cargan las historias de todas las herramientas pendientes para construirlas después del MVP, en paralelo y sin un orden fijo entre épicas.
 
 ### SE-009 · Construir el verificador de aceptación de punta a punta
 
@@ -202,4 +204,4 @@ P1 se encara primero en la segunda etapa, P2 después y P3 solo si sobra capacid
 - Esfuerzo: Sin evaluar
 - Prioridad: Sin evaluar
 - Dependencias: primer flujo real de la web (revisor de pull requests), ADR-001 y ADR-002; se refina cuando se trabaje esta herramienta.
-- Historial: 2026-11-22 · alta
+- Historial: 2026-11-22 · alta; 2026-12-04 · se carga la historia de discovery ATAL-91 (bloqueada por ATAL-10). La entrada sigue como propuesta hasta que el discovery recomiende construirla o descartarla.
