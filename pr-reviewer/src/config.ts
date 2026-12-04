@@ -5,10 +5,17 @@ import { z } from 'zod';
 /** Raíz del repositorio: `pr-reviewer/src` → `..` → `..`. */
 export const REPO_ROOT = resolve(import.meta.dirname, '..', '..');
 
+const port = z.coerce.number().int().min(1).max(65535);
+
 const schema = z.object({
-  PR_REVIEWER_PORT: z.coerce.number().int().min(1).max(65535),
+  PR_REVIEWER_PORT: port,
   INTERNAL_TOKEN: z.string().min(32, 'debe tener al menos 32 caracteres'),
   DB_PATH: z.string().min(1).default('./data/atalaya.db'),
+  /** Solo para llegar al gateway, que escucha en `127.0.0.1`. */
+  GATEWAY_PORT: port.default(3001),
+  /** Opcional: sin token, el servicio arranca y las rutas de GitHub lo informan. */
+  GITHUB_TOKEN: z.string().trim().optional(),
+  MAX_FILE_CHARS: z.coerce.number().int().positive().default(30_000),
 });
 
 export interface PrReviewerConfig {
@@ -16,6 +23,11 @@ export interface PrReviewerConfig {
   internalToken: string;
   /** Ruta absoluta; una ruta relativa en `.env` se resuelve desde la raíz del repo. */
   dbPath: string;
+  gatewayUrl: string;
+  /** Token de GitHub (fine-grained PAT) o `null` si no está configurado. Nunca se registra. */
+  githubToken: string | null;
+  /** Máximo del contenido completo de cada archivo que se entrega para revisar. */
+  maxFileChars: number;
 }
 
 /**
@@ -31,11 +43,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): PrReviewerConf
       .join('; ');
     throw new Error(`Configuración inválida de pr-reviewer (${problems})`);
   }
-  const { PR_REVIEWER_PORT, INTERNAL_TOKEN, DB_PATH } = result.data;
+  const { PR_REVIEWER_PORT, INTERNAL_TOKEN, DB_PATH, GATEWAY_PORT, GITHUB_TOKEN, MAX_FILE_CHARS } =
+    result.data;
   return {
     port: PR_REVIEWER_PORT,
     internalToken: INTERNAL_TOKEN,
     dbPath: resolve(REPO_ROOT, DB_PATH),
+    gatewayUrl: `http://127.0.0.1:${GATEWAY_PORT}`,
+    githubToken: GITHUB_TOKEN || null,
+    maxFileChars: MAX_FILE_CHARS,
   };
 }
 
