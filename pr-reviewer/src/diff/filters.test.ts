@@ -74,12 +74,19 @@ describe('isIgnored', () => {
     expect(isIgnored(file(name))).toBe(true);
   });
 
+  it.each(['README.md', 'CLAUDE.md', 'docs/DECISIONES.MD', 'web/guia.mdx', 'notas.markdown'])(
+    'ignora el Markdown %s',
+    (name) => {
+      expect(isIgnored(file(name))).toBe(true);
+    },
+  );
+
   it.each([
     'src/build.ts',
     'src/distancia/a.ts',
     'src/map.ts',
     'src/admin.js',
-    'docs/package-lock.json.md',
+    'docs/package-lock.json.txt',
     'dist',
   ])('no confunde %s con una regla', (name) => {
     expect(isIgnored(file(name))).toBe(false);

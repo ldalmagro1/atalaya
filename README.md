@@ -4,7 +4,7 @@
 
 Atalaya se conecta a tu backlog y a tu repositorio, trae los datos tal cual están y agrega lo que Jira, Linear o GitHub no te dan: avisos sobre historias mal escritas, una probabilidad de cierre para el sprint, huecos de trazabilidad y revisiones de pull requests con contexto del proyecto. No es un gestor de tareas propio: lee y analiza lo que ya vive en tus herramientas.
 
-> **Estado: en desarrollo temprano.** Funcionan la base de la plataforma (gateway, servidor MCP y la web para agregar repositorios y verificar el acceso a GitHub); el revisor de pull requests todavía no revisa. El repositorio contiene además la documentación del proyecto y las decisiones de arquitectura.
+> **Estado: en desarrollo temprano.** Funcionan la base de la plataforma (gateway, servidor MCP y la web para agregar repositorios y verificar el acceso a GitHub) y la revisión de pull requests desde Claude Code, que queda como borrador; faltan sus pantallas y la publicación en GitHub. El repositorio contiene además la documentación del proyecto y las decisiones de arquitectura.
 
 ## Por qué existe
 

@@ -7,6 +7,15 @@ export const REPO_ROOT = resolve(import.meta.dirname, '..', '..');
 
 const port = z.coerce.number().int().min(1).max(65535);
 
+/** URL `http` o `https` sin barra final, a la que se le agrega la ruta de un informe. */
+const webUrl = z
+  .string()
+  .trim()
+  .refine((value) => /^https?:\/\/[^\s?#]+$/i.test(value) && URL.canParse(value), {
+    message: 'debe ser una URL http o https, sin consulta ni fragmento',
+  })
+  .refine((value) => !value.endsWith('/'), { message: 'no debe terminar en «/»' });
+
 const schema = z.object({
   PR_REVIEWER_PORT: port,
   INTERNAL_TOKEN: z.string().min(32, 'debe tener al menos 32 caracteres'),
@@ -16,6 +25,12 @@ const schema = z.object({
   /** Opcional: sin token, el servicio arranca y las rutas de GitHub lo informan. */
   GITHUB_TOKEN: z.string().trim().optional(),
   MAX_FILE_CHARS: z.coerce.number().int().positive().default(30_000),
+  MAX_INPUT_CHARS: z.coerce.number().int().positive().default(300_000),
+  /** Origen que sirve la web. Vacía, se usa el de desarrollo. */
+  WEB_BASE_URL: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    webUrl.default('http://127.0.0.1:5173'),
+  ),
 });
 
 export interface PrReviewerConfig {
@@ -28,6 +43,10 @@ export interface PrReviewerConfig {
   githubToken: string | null;
   /** Máximo del contenido completo de cada archivo que se entrega para revisar. */
   maxFileChars: number;
+  /** Máximo del texto completo de un PR; si lo supera no se entrega nada. */
+  maxInputChars: number;
+  /** Base de la URL del informe de una revisión, sin barra final. */
+  webBaseUrl: string;
 }
 
 /**
@@ -43,8 +62,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): PrReviewerConf
       .join('; ');
     throw new Error(`Configuración inválida de pr-reviewer (${problems})`);
   }
-  const { PR_REVIEWER_PORT, INTERNAL_TOKEN, DB_PATH, GATEWAY_PORT, GITHUB_TOKEN, MAX_FILE_CHARS } =
-    result.data;
+  const {
+    PR_REVIEWER_PORT,
+    INTERNAL_TOKEN,
+    DB_PATH,
+    GATEWAY_PORT,
+    GITHUB_TOKEN,
+    MAX_FILE_CHARS,
+    MAX_INPUT_CHARS,
+    WEB_BASE_URL,
+  } = result.data;
   return {
     port: PR_REVIEWER_PORT,
     internalToken: INTERNAL_TOKEN,
@@ -52,6 +79,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): PrReviewerConf
     gatewayUrl: `http://127.0.0.1:${GATEWAY_PORT}`,
     githubToken: GITHUB_TOKEN || null,
     maxFileChars: MAX_FILE_CHARS,
+    maxInputChars: MAX_INPUT_CHARS,
+    webBaseUrl: WEB_BASE_URL,
   };
 }
 

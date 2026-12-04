@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ToolManifest } from '@atalaya/contracts';
 import { buildApp } from './app.js';
+import { testDb } from './test-db.js';
 
 const TOKEN = 'token-de-prueba-super-secreto-1234567890';
 const HEADER = { 'x-atalaya-internal-token': TOKEN };
@@ -15,6 +16,10 @@ describe('servicio pr_reviewer', () => {
       logger: { level: 'silent' },
       gateway: { getRepo: () => Promise.reject(new Error('no se usa en estos tests')) },
       repoProvider: null,
+      db: testDb(),
+      maxFileChars: 30_000,
+      maxInputChars: 300_000,
+      webBaseUrl: 'http://127.0.0.1:5173',
     });
   });
   afterEach(async () => {

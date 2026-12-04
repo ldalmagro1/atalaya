@@ -5,6 +5,9 @@ import { ZodError } from 'zod';
 export interface ErrorDetails {
   /** Cuándo se reinicia un límite de uso, en ISO 8601. */
   resetAt?: string;
+  /** Tamaño de una entrada que supera el límite, y el límite. */
+  chars?: number;
+  max?: number;
 }
 
 /** Error de aplicación con código estable, mensaje y estado HTTP. */
@@ -12,6 +15,8 @@ export class AppError extends Error {
   readonly code: string;
   readonly status: number;
   readonly resetAt?: string;
+  readonly chars?: number;
+  readonly max?: number;
 
   constructor(code: string, message: string, status: number, details: ErrorDetails = {}) {
     super(message);
@@ -19,6 +24,8 @@ export class AppError extends Error {
     this.code = code;
     this.status = status;
     this.resetAt = details.resetAt;
+    this.chars = details.chars;
+    this.max = details.max;
   }
 }
 
@@ -29,7 +36,7 @@ export interface ErrorBody extends ErrorDetails {
 
 /**
  * Registra el manejador uniforme de errores: toda respuesta de error tiene forma
- * `{ code, message }`, más `resetAt` si el error lo trae. Los errores no previstos no filtran
+ * `{ code, message }`, más `resetAt`, `chars` y `max` si el error los trae. Los errores no previstos no filtran
  * detalles internos.
  */
 export function registerErrorHandling(app: FastifyInstance): void {
@@ -42,6 +49,8 @@ export function registerErrorHandling(app: FastifyInstance): void {
     if (error instanceof AppError) {
       const body: ErrorBody = { code: error.code, message: error.message };
       if (error.resetAt) body.resetAt = error.resetAt;
+      if (error.chars !== undefined) body.chars = error.chars;
+      if (error.max !== undefined) body.max = error.max;
       return reply.code(error.status).send(body);
     }
     if (error instanceof ZodError) {

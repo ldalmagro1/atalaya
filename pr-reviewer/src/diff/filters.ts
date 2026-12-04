@@ -13,6 +13,7 @@ const GENERATED_DIRS = new Set(['dist', 'build', 'node_modules', 'vendor', '.nex
 
 const MINIFIED = /\.min\.(js|css)$/i;
 const SOURCE_MAP = /\.map$/i;
+const MARKDOWN = /\.(md|mdx|markdown)$/i;
 const IMAGE_OR_FONT = /\.(png|jpe?g|gif|webp|avif|bmp|ico|tiff?|heic|svg|woff2?|ttf|otf|eot)$/i;
 
 export type FilterableFile = Pick<PullFile, 'filename' | 'status' | 'patch'>;
@@ -41,6 +42,10 @@ const isInGeneratedDir: Rule = (file) =>
 
 const isImageOrFont: Rule = (file) => IMAGE_OR_FONT.test(file.filename);
 
+/** Markdown: la documentación del PR no debe influir en la revisión. */
+export const isMarkdown = (file: Pick<FilterableFile, 'filename'>): boolean =>
+  MARKDOWN.test(file.filename);
+
 const RULES: Rule[] = [
   hasNoPatch,
   isRemoved,
@@ -49,7 +54,8 @@ const RULES: Rule[] = [
   isSourceMap,
   isInGeneratedDir,
   isImageOrFont,
+  isMarkdown,
 ];
 
-/** `true` si el archivo queda desmarcado por defecto; el usuario puede marcarlo igual. */
+/** `true` si el archivo queda desmarcado por defecto. Salvo el Markdown, se puede marcar igual. */
 export const isIgnored: Rule = (file) => RULES.some((rule) => rule(file));

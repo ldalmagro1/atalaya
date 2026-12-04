@@ -382,3 +382,20 @@ En producción, con el servicio corriendo, `npm run actualizar` fallaba siempre 
 - **Contenido completo como función interna (elegido por Lucas).** `loadFileContents` no tiene ruta; la usará ATAL-8. Lee de a cinco archivos, la marca de truncado se agrega después de los `MAX_FILE_CHARS` caracteres y no se parte un par sustituto. Un error de GitHub se propaga: no se entrega un resultado parcial.
 - **Binarios sin contenido (elegido por Lucas).** Un archivo marcado a mano cuyo texto tenga un byte nulo queda en `null`; también un texto en UTF-16.
 - **Fuera de alcance.** Las herramientas MCP y `MAX_INPUT_CHARS` (ATAL-8), la publicación (ATAL-9), la interfaz y limpiar la caché al borrar un repo.
+
+## ATAL-8
+
+- **Respuesta en partes en lugar de un único texto (elegido por Lucas).** Claude Code guarda en un archivo los resultados de más de 50.000 caracteres (o 25.000 tokens), y Claude podría leer solo una parte. `get_pr_for_review` acepta `part` y reparte el texto en partes de hasta 40.000 caracteres, cortando entre líneas y cerrando y reabriendo las secciones. No se declara `anthropic/maxResultSizeChars` ni se toca el gateway. `MAX_INPUT_CHARS` sigue limitando el total.
+- **Códigos de lectura.** Cada parte termina con un código firmado (HMAC derivado de `INTERNAL_TOKEN`) sobre repo, PR, `headSha`, archivos, número de parte, total y huella del texto. `submit_review` exige `partCodes` completos. No guarda estado: si el texto cambia entre partes (contexto, historial, foco o PR), responde `REVIEW_CONTENT_CHANGED`. Prueba que la parte llegó a Claude, no que la haya analizado.
+- **`submit_review` recibe `files` (elegido por Lucas).** La entrada de la historia no lo tenía; sin él son todos los no ignorados. Los códigos obligan a repetir la misma lista.
+- **Lo no entregado no se descarta (elegido por Lucas; cambia el primer criterio).** Un hallazgo sobre un archivo que no se entregó conserva archivo y líneas y queda con `outside_changes` («Posible inconveniente»), también si el archivo no existe. Se agregó una frase al texto fijo del prompt para admitirlo.
+- **El Markdown no se entrega (pedido por Lucas).** `.md`, `.mdx` y `.markdown`, sea nuevo, modificado o pedido en `files`, para que la documentación del PR (decisiones, `CLAUDE.md`) no influya. Cuentan como ignorados y no vinculan PRs. Consecuencia: la documentación no se revisa. Claude Code sigue cargando el `CLAUDE.md` de la carpeta donde se abre (aceptado por Lucas).
+- **Historial por vínculo (pedido por Lucas).** En lugar de las últimas 5 revisiones: hasta 10 PRs con hallazgos aceptados que compartan archivos (sin contar ignorados no pedidos), tengan un hallazgo sobre ellos o se citen como `#N`. Se juntan las revisiones de un mismo PR.
+- **Memoria del proyecto.** Son el contexto del repositorio y ese historial; no se crea otra historia (elegido por Lucas).
+- **Índices con prefijo.** Los nombres de la historia (`idx_prreviewer_…`) no pasan el validador de migraciones: son `prreviewer_idx_…`.
+- **Argumentos del prompt.** El texto fijo no los incluye: se agregan debajo, con los marcadores `{{argumento}}`.
+- **Etiquetas en contenido de terceros.** Lo que parezca una etiqueta de sección cambia `<` por `‹`, para que no cierre la suya ni se haga pasar por `repo_context` o `user_focus`.
+- **Errores visibles para Claude.** El gateway solo le muestra el mensaje: el código va al principio. `INPUT_TOO_LARGE` suma `chars` y `max` al error (`ErrorDetails` y `apiErrorSchema`) y lista los archivos con el tamaño de su diff. Los 502 y 503 del servicio siguen llegando como fallo genérico (ATAL-29); queda como mejora.
+- **Líneas del contenido completo.** Se numeran como `n | ` para no confundirlas con las marcas `Lnn` del diff, las únicas citables.
+- **API de borradores.** Borrar vale también para una publicada; editar, solo en borrador (409 `REVIEW_NOT_DRAFT`). El lote con un id ajeno no cambia nada (404).
+- **Sin dependencias nuevas.**

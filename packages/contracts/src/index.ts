@@ -14,6 +14,9 @@ export const apiErrorSchema = z.object({
   message: z.string(),
   /** Solo en límites de uso: cuándo se reinicia, en ISO 8601. */
   resetAt: z.string().optional(),
+  /** Solo en `INPUT_TOO_LARGE`: caracteres pedidos y máximo admitido. */
+  chars: z.number().optional(),
+  max: z.number().optional(),
 });
 export type ApiError = z.infer<typeof apiErrorSchema>;
 
@@ -36,6 +39,7 @@ export * from './access.js';
 export * from './claude.js';
 export * from './pulls.js';
 export * from './repoConfig.js';
+export * from './review.js';
 export * from './system.js';
 export * from './tools.js';
 export * from './mcp.js';

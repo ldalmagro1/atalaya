@@ -30,7 +30,7 @@ export const PullFileEntry = z.object({
   deletions: z.number().int().nonnegative(),
   /** Largo del diff en caracteres; 0 si GitHub no lo envía. */
   patchChars: z.number().int().nonnegative(),
-  /** Desmarcado por defecto al elegir qué revisar; se puede marcar igual. */
+  /** Desmarcado por defecto al elegir qué revisar. El Markdown no se entrega aunque se marque. */
   ignored: z.boolean(),
 });
 export type PullFileEntry = z.infer<typeof PullFileEntry>;

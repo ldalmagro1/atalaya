@@ -10,6 +10,7 @@ import {
 import { AppError, type PullDetail, type PullFile, type RepoProvider } from '@atalaya/core';
 import { buildApp } from '../app.js';
 import { createGatewayClient, type FetchFn } from '../gateway-client.js';
+import { testDb } from '../test-db.js';
 
 const TOKEN = 'token-de-prueba-super-secreto-1234567890';
 const GATEWAY = 'http://127.0.0.1:3001';
@@ -92,6 +93,10 @@ describe('rutas de pull requests', () => {
       logger: { level: 'silent' },
       gateway: createGatewayClient({ baseUrl: GATEWAY, internalToken: TOKEN, fetchFn }),
       repoProvider: provider,
+      db: testDb(),
+      maxFileChars: 30_000,
+      maxInputChars: 300_000,
+      webBaseUrl: 'http://127.0.0.1:5173',
     });
     return { fetchFn, provider };
   };
