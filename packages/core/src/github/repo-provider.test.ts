@@ -421,11 +421,41 @@ describe('createCommentReview', () => {
   });
 });
 
+describe('getReadme', () => {
+  const file = {
+    type: 'file',
+    encoding: 'base64',
+    content: Buffer.from('# Hola ñ').toString('base64'),
+  };
+
+  it('pide README.md sin ref y lo decodifica', async () => {
+    const getContent = vi.fn().mockResolvedValue({ data: file });
+    const provider = new GitHubRepoProvider(fakeApi({ repos: { getContent } }), db);
+    expect(await provider.getReadme(REF)).toBe('# Hola ñ');
+    expect(getContent).toHaveBeenCalledWith(
+      expect.objectContaining({ path: 'README.md', headers: {} }),
+    );
+  });
+
+  it('sin archivo o sin permiso devuelve null', async () => {
+    const getContent = vi.fn().mockRejectedValue({ status: 404 });
+    const provider = new GitHubRepoProvider(fakeApi({ repos: { getContent } }), db);
+    expect(await provider.getReadme(REF)).toBeNull();
+  });
+
+  it('otro error de GitHub se informa', async () => {
+    const getContent = vi.fn().mockRejectedValue({ status: 500 });
+    const provider = new GitHubRepoProvider(fakeApi({ repos: { getContent } }), db);
+    await expect(provider.getReadme(REF)).rejects.toMatchObject({ code: 'GITHUB_UNAVAILABLE' });
+  });
+});
+
 describe('no hay forma de aprobar, pedir cambios ni fusionar', () => {
   it('la interfaz y la clase exponen solo estos métodos', () => {
     // Si la interfaz suma o quita un método, este objeto deja de compilar.
     const contract: Record<keyof RepoProvider, true> = {
       getRepo: true,
+      getReadme: true,
       listOpenPulls: true,
       getPull: true,
       listPullFiles: true,

@@ -43,7 +43,11 @@ describe('repos', () => {
       expect(tables).toContain('gateway_repos');
       expect(
         db.prepare("SELECT name FROM core_migrations WHERE service = 'gateway'").all(),
-      ).toEqual([{ name: '001_repos.sql' }, { name: '002_access_alerts.sql' }]);
+      ).toEqual([
+        { name: '001_repos.sql' },
+        { name: '002_access_alerts.sql' },
+        { name: '003_repo_context.sql' },
+      ]);
     });
   });
 

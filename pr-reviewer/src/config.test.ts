@@ -1,6 +1,9 @@
+import { existsSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { loadConfig } from './config.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { loadConfig, loadEnvFile } from './config.js';
+
+vi.mock('node:fs', () => ({ existsSync: vi.fn() }));
 
 const TOKEN = 'a'.repeat(32);
 
@@ -34,5 +37,21 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ PR_REVIEWER_PORT: '99999', INTERNAL_TOKEN: TOKEN })).toThrow(
       /PR_REVIEWER_PORT/,
     );
+  });
+});
+
+describe('loadEnvFile', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    [true, 1],
+    [false, 0],
+  ])('con .env presente: %s, lo carga %i veces', (exists, times) => {
+    vi.mocked(existsSync).mockReturnValue(exists);
+    const load = vi.spyOn(process, 'loadEnvFile').mockImplementation(() => {});
+    loadEnvFile();
+    expect(load).toHaveBeenCalledTimes(times);
   });
 });

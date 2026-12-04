@@ -1,4 +1,5 @@
-import Markdown from 'react-markdown';
+import { createContext, useContext } from 'react';
+import Markdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
 /** react-markdown pasa `node` a cada componente; no debe llegar al DOM como atributo. */
@@ -8,24 +9,63 @@ function withoutNode<T extends { node?: unknown }>(props: T): Omit<T, 'node'> {
   return rest;
 }
 
+const linkClass =
+  'text-accent-600 hover:text-accent-700 focus-visible:ring-2 focus-visible:ring-accent-500';
+
+const InsideLink = createContext(false);
+
+/** Una imagen de un repositorio, sin descargarla: enlace con su texto, o solo texto si ya lo está. */
+function ImageAsLink({ src, alt }: { src?: unknown; alt?: string }) {
+  const label = `[${alt || 'imagen'}]`;
+  if (useContext(InsideLink)) return <span>{label}</span>;
+  return (
+    <a
+      href={typeof src === 'string' && src !== '' ? src : undefined}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={linkClass}
+    >
+      {label}
+    </a>
+  );
+}
+
 /**
  * Renderiza Markdown como contenido no confiable: sin complementos que interpreten HTML, el HTML
  * crudo se muestra como texto y nunca se interpreta. Los enlaces se abren sin `opener` ni `referrer`.
  */
-export function MarkdownView({ children }: { children: string }) {
+export function MarkdownView({
+  children,
+  repoUrl,
+}: {
+  children: string;
+  /**
+   * Para un archivo de un repositorio: sus enlaces relativos apuntan a GitHub, las imágenes quedan
+   * como enlaces (no se descarga nada de terceros) y el HTML se omite.
+   */
+  repoUrl?: string;
+}) {
   return (
     <div className="space-y-3 break-words">
       <Markdown
         remarkPlugins={[remarkGfm]}
+        skipHtml={repoUrl !== undefined}
+        urlTransform={(url) => {
+          const safe = defaultUrlTransform(url);
+          if (!repoUrl || safe === '' || /^([a-z][a-z0-9+.-]*:|\/\/)/i.test(safe)) return safe;
+          if (safe.startsWith('#')) return `${repoUrl}${safe}`;
+          return `${repoUrl}/blob/HEAD/${safe.replace(/^(\.?\/)+/, '')}`;
+        }}
         components={{
-          a: (props) => (
-            <a
-              {...withoutNode(props)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-accent-600 hover:text-accent-700 focus-visible:ring-2 focus-visible:ring-accent-500"
-            />
-          ),
+          ...(repoUrl && { img: ImageAsLink }),
+          a: (props) => {
+            const { children, ...rest } = withoutNode(props);
+            return (
+              <a {...rest} target="_blank" rel="noopener noreferrer" className={linkClass}>
+                <InsideLink.Provider value>{children}</InsideLink.Provider>
+              </a>
+            );
+          },
           code: (props) => {
             const { className = '', ...rest } = withoutNode(props);
             return <code className={`font-mono text-sm ${className}`} {...rest} />;

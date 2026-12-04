@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { CreateRepoBody, RepoConfig, ToolConfig, ToolId, defaultRepoConfig } from './repoConfig.js';
+import {
+  CreateRepoBody,
+  MAX_REPO_CONTEXT_CHARS,
+  REPO_CONTEXT_TEMPLATE,
+  RepoConfig,
+  ToolConfig,
+  ToolId,
+  defaultRepoConfig,
+  isToolEnabled,
+} from './repoConfig.js';
 
 describe('RepoConfig', () => {
   it('acepta la configuración por defecto, con tools vacío', () => {
@@ -7,10 +16,23 @@ describe('RepoConfig', () => {
     expect(config).toEqual({
       version: 1,
       github: { defaultBranch: null },
+      context: REPO_CONTEXT_TEMPLATE,
       jira: null,
       tools: {},
     });
     expect(RepoConfig.safeParse(config).success).toBe(true);
+  });
+
+  it('limita el largo del contexto', () => {
+    const of = (length: number) => ({ ...defaultRepoConfig(), context: 'a'.repeat(length) });
+    expect(RepoConfig.safeParse(of(MAX_REPO_CONTEXT_CHARS)).success).toBe(true);
+    expect(RepoConfig.safeParse(of(MAX_REPO_CONTEXT_CHARS + 1)).success).toBe(false);
+  });
+
+  it('una herramienta sin sección está habilitada; solo la apaga enabled: false', () => {
+    const tools = { apagada: { enabled: false, settings: {} } };
+    expect(isToolEnabled({ tools }, 'apagada')).toBe(false);
+    expect(isToolEnabled({ tools }, 'sin_seccion')).toBe(true);
   });
 
   it('acepta una clave nueva en tools sin cambiar el schema', () => {

@@ -295,7 +295,13 @@ async function probarRespaldos(
 
   const insertar = 'INSERT INTO gateway_repos (owner, name, config_json) VALUES (?, ?, ?)';
   // La configuración de un repo recién dado de alta (`defaultRepoConfig` de contracts).
-  const config = { version: 1, github: { defaultBranch: null }, jira: null, tools: {} };
+  const config = {
+    version: 1,
+    github: { defaultBranch: null },
+    context: '',
+    jira: null,
+    tools: {},
+  };
   cambiarBase(ajustes.base, insertar, REPO.owner, REPO.name, JSON.stringify(config));
   const copia = await crearCopia(ajustes.base, ajustes.copias);
   exigir(copia, 'No había base que copiar.');

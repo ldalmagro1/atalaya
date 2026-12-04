@@ -6,11 +6,7 @@ Hoy trae la base del servicio, creada con `createServiceApp` de `@atalaya/core`:
 
 ## Configuración por repositorio
 
-El schema vive en `src/settings.ts`:
-
-| Campo       | Qué es                                                                                     |
-| ----------- | ------------------------------------------------------------------------------------------ |
-| `contextMd` | Contexto del repositorio en Markdown (hasta 50000 caracteres). Por defecto, una plantilla. |
+El revisor no tiene settings propios: solo se habilita o deshabilita. El contexto del repositorio es de la plataforma (`config.context`) y el servicio lo leerá del gateway con `GET /internal/repos/:owner/:name`.
 
 No hay selección de proveedor ni de modelo de IA: la revisión la hace Claude desde la sesión del usuario (ADR-002).
 

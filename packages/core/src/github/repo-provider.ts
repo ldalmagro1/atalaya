@@ -176,6 +176,23 @@ export class GitHubRepoProvider implements RepoProvider {
     );
   }
 
+  async getReadme(ref: RepoRef): Promise<string | null> {
+    const repo = Ref.parse(ref);
+    try {
+      const { content } = await this.#conditional(
+        `${repoPrefix(repo)}readme`,
+        ContentPayload,
+        z.unknown().transform((data) => ({ content: decodeContent(data) })),
+        (headers) => this.#api.repos.getContent({ ...params(repo), path: 'README.md', headers }),
+      );
+      return content;
+    } catch (error) {
+      // GitHub responde igual si el archivo no está y si el token no puede leerlo.
+      if (error instanceof AppError && error.code === 'REPO_NOT_FOUND_OR_NO_ACCESS') return null;
+      throw error;
+    }
+  }
+
   async listOpenPulls(ref: RepoRef): Promise<PullSummary[]> {
     const repo = Ref.parse(ref);
     return this.#conditional(
