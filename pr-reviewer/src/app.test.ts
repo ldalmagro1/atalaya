@@ -10,7 +10,12 @@ describe('servicio pr_reviewer', () => {
   let app: FastifyInstance;
 
   beforeEach(() => {
-    app = buildApp({ internalToken: TOKEN, logger: { level: 'silent' } });
+    app = buildApp({
+      internalToken: TOKEN,
+      logger: { level: 'silent' },
+      gateway: { getRepo: () => Promise.reject(new Error('no se usa en estos tests')) },
+      repoProvider: null,
+    });
   });
   afterEach(async () => {
     await app.close();

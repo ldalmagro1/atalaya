@@ -34,6 +34,7 @@ export type ToolsResponse = z.infer<typeof toolsResponseSchema>;
 
 export * from './access.js';
 export * from './claude.js';
+export * from './pulls.js';
 export * from './repoConfig.js';
 export * from './system.js';
 export * from './tools.js';

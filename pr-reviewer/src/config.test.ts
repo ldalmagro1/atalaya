@@ -24,6 +24,36 @@ describe('loadConfig', () => {
     expect(config.dbPath.replace(/\\/g, '/')).toMatch(/\/data\/atalaya\.db$/);
   });
 
+  it('usa los valores por defecto del gateway y de los límites, y queda sin token', () => {
+    const config = loadConfig({
+      PR_REVIEWER_PORT: '3101',
+      INTERNAL_TOKEN: TOKEN,
+      GITHUB_TOKEN: '  ',
+    });
+    expect(config.gatewayUrl).toBe('http://127.0.0.1:3001');
+    expect(config.githubToken).toBeNull();
+    expect(config.maxFileChars).toBe(30_000);
+  });
+
+  it('lee el puerto del gateway, el token de GitHub y MAX_FILE_CHARS', () => {
+    const config = loadConfig({
+      PR_REVIEWER_PORT: '3101',
+      INTERNAL_TOKEN: TOKEN,
+      GATEWAY_PORT: '4001',
+      GITHUB_TOKEN: ' token-de-ejemplo ',
+      MAX_FILE_CHARS: '500',
+    });
+    expect(config.gatewayUrl).toBe('http://127.0.0.1:4001');
+    expect(config.githubToken).toBe('token-de-ejemplo');
+    expect(config.maxFileChars).toBe(500);
+  });
+
+  it.each(['0', '-1', 'mucho', ''])('rechaza MAX_FILE_CHARS=%j', (value) => {
+    expect(() =>
+      loadConfig({ PR_REVIEWER_PORT: '3101', INTERNAL_TOKEN: TOKEN, MAX_FILE_CHARS: value }),
+    ).toThrow(/MAX_FILE_CHARS/);
+  });
+
   it('falla si faltan variables o son inválidas, sin mostrar sus valores', () => {
     expect(() => loadConfig({})).toThrow(/PR_REVIEWER_PORT/);
     expect(() => loadConfig({ PR_REVIEWER_PORT: '3101', INTERNAL_TOKEN: 'corto-secreto' })).toThrow(

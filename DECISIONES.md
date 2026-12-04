@@ -370,3 +370,15 @@ En producción, con el servicio corriendo, `npm run actualizar` fallaba siempre 
 - **`SettingsComponent` suma la prop `errors`.** Ninguna herramienta registra uno todavía: se prueba con un módulo falso. Sin componente se muestra el JSON plegado, y nada si está vacío (pedido por Lucas).
 - **La pantalla pide su propia copia del repo** al abrirse, y cada guardado de `config` la relee antes de escribir.
 - **Sin dependencias nuevas.**
+
+## ATAL-7
+
+- **Cómo llega `pr-reviewer` al gateway.** `http://127.0.0.1:<GATEWAY_PORT>`, sin variable nueva; el gateway solo escucha ahí. La llamada lleva el token interno, no sigue redirecciones y tiene un tiempo máximo de 5 s.
+- **Orden y errores.** Entrada (400 `VALIDATION_ERROR`), gateway (404 `REPO_NOT_REGISTERED`), herramienta (403 `TOOL_DISABLED`, solo con `enabled: false`), token (503 `GITHUB_NOT_CONFIGURED`) y recién entonces GitHub. Cualquier otro fallo del gateway, incluido un 404 sin ese código, es 502 `GATEWAY_UNAVAILABLE`.
+- **`GITHUB_TOKEN` opcional en `pr-reviewer`.** Como en el gateway (ATAL-15): sin él el servicio arranca y lo informa. Es el segundo proceso que lee el token (trade-off de ADR-001).
+- **Formas de respuesta.** La lista es `{ pulls }` y el detalle es el PR con `files` junto a sus campos; los schemas están en `contracts/pulls.ts`. El diff no sale en estas rutas, solo su largo (`patchChars`, 0 sin diff). A GitHub se le pide el `owner/name` que devuelve el gateway.
+- **Carpetas ignoradas a cualquier profundidad (elegido por Lucas).** Así vale en monorepos. Los lockfiles se reconocen por nombre en cualquier carpeta y las extensiones sin distinguir mayúsculas; `svg` cuenta como imagen.
+- **Diff anotado.** Los encabezados `@@` y `\ No newline at end of file` se conservan sin número y se quita el salto de línea final.
+- **Contenido completo como función interna (elegido por Lucas).** `loadFileContents` no tiene ruta; la usará ATAL-8. Lee de a cinco archivos, la marca de truncado se agrega después de los `MAX_FILE_CHARS` caracteres y no se parte un par sustituto. Un error de GitHub se propaga: no se entrega un resultado parcial.
+- **Binarios sin contenido (elegido por Lucas).** Un archivo marcado a mano cuyo texto tenga un byte nulo queda en `null`; también un texto en UTF-16.
+- **Fuera de alcance.** Las herramientas MCP y `MAX_INPUT_CHARS` (ATAL-8), la publicación (ATAL-9), la interfaz y limpiar la caché al borrar un repo.
