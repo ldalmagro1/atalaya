@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { PullDetailResponse, PullFileEntry, PullSummary, Repo } from '@atalaya/contracts';
 import { Badge } from '../../components/Badge';
+import { Checkbox } from '../../components/Checkbox';
 import { Modal } from '../../components/Modal';
 import { Notice } from '../../components/Notice';
 import { Spinner } from '../../components/Spinner';
@@ -16,7 +17,7 @@ import { useInputSize } from './useInputSize';
 
 const MAX_FOCUS_CHARS = 500;
 
-const byDefault = (file: PullFileEntry) => !file.ignored && file.deliverable;
+const byDefault = (file: PullFileEntry) => !file.ignored;
 
 /** El modal de pedido de revisión: arma el texto para Claude. No inicia nada. */
 export function RequestModal({
@@ -92,19 +93,12 @@ function RequestForm({ repo, pull }: { repo: Repo; pull: PullDetailResponse }) {
           {pull.files.map((file) => (
             <li key={file.filename}>
               <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 shrink-0 accent-accent-500"
+                <Checkbox
                   checked={checked.has(file.filename)}
-                  disabled={!file.deliverable}
                   onChange={() => toggle(file.filename)}
                 />
                 <span className="min-w-0 flex-1 break-all font-mono">{file.filename}</span>
-                {!file.deliverable ? (
-                  <Badge>no se entrega</Badge>
-                ) : (
-                  file.ignored && <Badge>ignorado</Badge>
-                )}
+                {file.ignored && <Badge>ignorado</Badge>}
                 <span className="shrink-0 font-mono text-sm text-text-600">
                   +{file.additions}/-{file.deletions}
                 </span>

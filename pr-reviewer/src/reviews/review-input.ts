@@ -32,11 +32,13 @@ export async function buildReviewInput(options: ReviewInputOptions): Promise<Blo
     maxChars: options.maxFileChars,
   });
   const history = relatedHistory(store.acceptedHistory(ref), {
-    // Un lockfile compartido no vincula dos PRs, salvo que se haya pedido revisarlo.
-    files: new Set([
-      ...included.map((file) => file.filename),
-      ...files.filter((file) => !isIgnored(file) && !isMarkdown(file)).map((f) => f.filename),
-    ]),
+    // Un lockfile compartido no vincula dos PRs, salvo que se haya pedido revisarlo. El Markdown
+    // no vincula nunca: archivos como un registro de decisiones cambian en casi todos.
+    files: new Set(
+      [...included, ...files.filter((file) => !isIgnored(file))]
+        .filter((file) => !isMarkdown(file))
+        .map((file) => file.filename),
+    ),
     title: pull.title,
     body: pull.body,
   });

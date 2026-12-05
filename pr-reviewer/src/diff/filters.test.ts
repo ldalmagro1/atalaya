@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isIgnored, type FilterableFile } from './filters.js';
+import { isIgnored, isLeftOutForNoDiff, type FilterableFile } from './filters.js';
 
 const file = (filename: string, rest: Partial<FilterableFile> = {}): FilterableFile => ({
   filename,
@@ -90,5 +90,41 @@ describe('isIgnored', () => {
     'dist',
   ])('no confunde %s con una regla', (name) => {
     expect(isIgnored(file(name))).toBe(false);
+  });
+});
+
+describe('isLeftOutForNoDiff', () => {
+  const noDiff = (filename: string, rest: object = {}) => ({
+    ...file(filename, { patch: null }),
+    additions: 0,
+    deletions: 0,
+    ...rest,
+  });
+
+  it.each([
+    noDiff('src/enorme.ts', { additions: 20_000 }),
+    noDiff('datos.bin', { status: 'added' }),
+    noDiff('src/movido.ts', { status: 'renamed', additions: 4_000 }),
+  ])('avisa de $filename', (entry) => {
+    expect(isLeftOutForNoDiff(entry)).toBe(true);
+  });
+
+  it.each([
+    noDiff('src/borrado.ts', { status: 'removed' }),
+    noDiff('logo.png'),
+    noDiff('letra.woff2'),
+    noDiff('package-lock.json'),
+    noDiff('app.min.js'),
+    noDiff('app.js.map'),
+    noDiff('dist/a.js'),
+    noDiff('NOTAS.md'),
+    noDiff('src/renombrado.ts', { status: 'renamed' }),
+    noDiff('src/copiado.ts', { status: 'copied' }),
+  ])('no avisa de $filename', (entry) => {
+    expect(isLeftOutForNoDiff(entry)).toBe(false);
+  });
+
+  it('no avisa de un archivo con diff', () => {
+    expect(isLeftOutForNoDiff({ ...file('src/a.ts'), additions: 1, deletions: 1 })).toBe(false);
   });
 });

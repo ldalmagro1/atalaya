@@ -6,7 +6,7 @@ import {
   type PullDetailResponse,
   type PullListResponse,
 } from '@atalaya/contracts';
-import { isIgnored, isMarkdown } from '../diff/filters.js';
+import { isIgnored } from '../diff/filters.js';
 import { openRepo, type RepoAccessOptions } from '../repo-access.js';
 
 const RepoParams = z.object({ owner: RepoOwner, name: RepoName });
@@ -35,7 +35,6 @@ export const pullRoutes: FastifyPluginAsync<RepoAccessOptions> = async (app, opt
         deletions: file.deletions,
         patchChars: file.patch?.length ?? 0,
         ignored: isIgnored(file),
-        deliverable: !isMarkdown(file),
       })),
     };
   });

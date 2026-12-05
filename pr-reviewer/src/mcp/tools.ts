@@ -6,7 +6,7 @@ import { prepareFindings } from '../reviews/postprocess.js';
 import { buildReviewInput } from '../reviews/review-input.js';
 import { selectFiles } from '../reviews/select-files.js';
 import type { ReviewStore } from '../reviews/store.js';
-import { formatPart } from './document.js';
+import { formatPart, noDiffNotice } from './document.js';
 import { createPartCodes, fingerprint } from './part-codes.js';
 import { documentChars, neutralize, splitIntoParts } from './parts.js';
 
@@ -40,7 +40,9 @@ const shared = {
   files: z
     .array(z.string().min(1))
     .optional()
-    .describe('Archivos a revisar. Sin esto, todos los no ignorados. El Markdown no se entrega.'),
+    .describe(
+      'Archivos a revisar. Sin esto, todos los no ignorados; el Markdown y los archivos sin diff solo se entregan si se piden aquí.',
+    ),
   focusNote: z
     .string()
     .max(MAX_FOCUS_CHARS)
@@ -120,7 +122,7 @@ export function reviewTools(options: ReviewToolsOptions): McpToolRegistration[] 
       provider.getPull(ref, input.prNumber),
       provider.listPullFiles(ref, input.prNumber),
     ]);
-    const { included, excludedMarkdown } = selectFiles(files, input.files);
+    const { included, excludedMarkdown, withoutDiff } = selectFiles(files, input.files);
     const names = included.map((file) => file.filename);
     const document = await buildReviewInput({
       repo,
@@ -137,7 +139,9 @@ export function reviewTools(options: ReviewToolsOptions): McpToolRegistration[] 
     const chars = documentChars(document);
     if (chars > maxInputChars) throw tooLarge(chars, maxInputChars, included);
 
-    const parts = splitIntoParts(document, partChars - FRAME_CHARS);
+    const noDiff = noDiffNotice(withoutDiff);
+    // El aviso va en la parte 1: se le reserva su lugar para que ninguna supere el máximo.
+    const parts = splitIntoParts(document, partChars - FRAME_CHARS - noDiff.join('\n').length);
     const body = parts[input.part - 1];
     if (body === undefined) {
       throw new AppError(
@@ -162,6 +166,7 @@ export function reviewTools(options: ReviewToolsOptions): McpToolRegistration[] 
       body,
       code: codes.issue(delivery, input.part, parts.length, fingerprint(parts)),
       excludedMarkdown,
+      noDiff,
       filesCapped: files.length >= MAX_PULL_FILES,
     });
   };

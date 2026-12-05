@@ -443,3 +443,14 @@ En producción, con el servicio corriendo, `npm run actualizar` fallaba siempre 
 - **ATAL-84 se elimina (decidido por Lucas).** Proponía que Claude generara el contexto, contra lo elegido en ATAL-19: se edita solo desde la web. El conector de Jira no permite borrar historias, así que se borra a mano.
 - **Resultado del checklist** en el PR y en la historia, sin un documento nuevo.
 - **Sin dependencias nuevas.**
+
+## ATAL-92
+
+- **El Markdown es opcional (pedido por Lucas; cambia la decisión de ATAL-8).** Sigue fuera por defecto, pero se entrega si se pide en `files` o se marca en el modal. Así se puede revisar un PR de solo documentación. Sigue siendo dato no confiable.
+- **El Markdown no vincula PRs, ni pedido (elegido por Lucas).** Archivos como `DECISIONES.md` cambian en casi todos los PRs y sumarían historial sin relación, que además el contador del modal no mide. Un PR de solo documentación hereda historial solo si cita `#N`.
+- **Qué cuenta como «sin diff».** Los que quedan ignorados solo porque GitHub no envió el diff. Se avisa sobre todo el PR, también con `files`, para no perder los que no estaban marcados.
+- **Renombrados y copias sin cambios, fuera del aviso (elegido por Lucas).** Se reconocen por el estado y 0 líneas cambiadas. Un binario renombrado y modificado se ve igual y tampoco se avisa.
+- **El aviso va en el encabezado de la parte 1,** con los nombres dentro de `<files_without_diff>`, uno por línea y entre comillas: hasta 20, de hasta 200 caracteres. Su tamaño se descuenta de las partes y no cuenta para `MAX_INPUT_CHARS`.
+- **Se quita `deliverable` del contrato.** Todo archivo se puede entregar.
+- **Checkboxes.** «Negro» y «blanco» son `text-950` y `background-50`, que se invierten solos entre temas. La casilla es un componente propio (`Checkbox`) porque el tilde nativo no admite los tokens.
+- **Sin dependencias nuevas.**

@@ -1,17 +1,16 @@
 import { AppError, type PullFile } from '@atalaya/core';
-import { isIgnored, isMarkdown } from '../diff/filters.js';
+import { isIgnored, isLeftOutForNoDiff, isMarkdown } from '../diff/filters.js';
 
 export interface SelectedFiles {
   /** Los que se entregan para revisar, en el orden del PR. */
   included: PullFile[];
-  /** Cuántos archivos Markdown quedaron afuera. */
+  /** Cuántos archivos Markdown del PR quedaron afuera. */
   excludedMarkdown: number;
+  /** Los que quedaron afuera solo porque GitHub no envió su diff. */
+  withoutDiff: string[];
 }
 
-/**
- * Elige qué se revisa: los pedidos o, sin pedido, todos los no ignorados. El Markdown no se
- * entrega nunca.
- */
+/** Elige qué se revisa: los pedidos o, sin pedido, todos los no ignorados. */
 export function selectFiles(files: PullFile[], requested?: string[]): SelectedFiles {
   const wanted = requested && requested.length > 0 ? new Set(requested) : null;
   if (wanted) {
@@ -25,14 +24,18 @@ export function selectFiles(files: PullFile[], requested?: string[]): SelectedFi
       );
     }
   }
-  const candidates = wanted ? files.filter((file) => wanted.has(file.filename)) : files;
-  const included = candidates.filter((file) => (wanted ? !isMarkdown(file) : !isIgnored(file)));
+  const included = files.filter((file) => (wanted ? wanted.has(file.filename) : !isIgnored(file)));
   if (included.length === 0) {
     throw new AppError(
       'NOTHING_TO_REVIEW',
-      'No hay archivos para revisar: el Markdown no se entrega y los demás están ignorados o no se pidieron.',
+      'No hay archivos para revisar: sin «files» no se entregan el Markdown, los archivos sin diff ni los demás ignorados. Para revisarlos hay que pedirlos en «files».',
       422,
     );
   }
-  return { included, excludedMarkdown: candidates.filter(isMarkdown).length };
+  const left = files.filter((file) => !included.includes(file));
+  return {
+    included,
+    excludedMarkdown: left.filter(isMarkdown).length,
+    withoutDiff: left.filter(isLeftOutForNoDiff).map((file) => file.filename),
+  };
 }

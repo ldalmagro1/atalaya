@@ -6,7 +6,7 @@ import {
   RepoOwner,
   type PullInputSizeResponse,
 } from '@atalaya/contracts';
-import { isIgnored, isMarkdown } from '../diff/filters.js';
+import { isIgnored } from '../diff/filters.js';
 import { fileBlock } from '../mcp/document.js';
 import { documentChars } from '../mcp/parts.js';
 import { loadFileContents } from '../pulls/contents.js';
@@ -44,8 +44,8 @@ export const inputSizeRoutes: FastifyPluginAsync<InputSizeRoutesOptions> = async
         provider.listPullFiles(ref, number),
       ]);
       const wanted = body.files ? new Set(body.files) : null;
-      const measured = files.filter(
-        (file) => !isMarkdown(file) && (wanted ? wanted.has(file.filename) : !isIgnored(file)),
+      const measured = files.filter((file) =>
+        wanted ? wanted.has(file.filename) : !isIgnored(file),
       );
       const base = await buildReviewInput({
         repo,

@@ -46,7 +46,9 @@ El prompt `review_pull_request` lleva el texto fijo de la revisión (cómo traba
 
 **Qué recibe Claude**, en este orden: contexto del repositorio, datos y descripción del PR, historial, foco pedido y, por archivo, el diff anotado y el contenido completo en `head.sha`. Todo lo que va entre etiquetas salvo `repo_context` y `user_focus` es dato no confiable; lo que en ese contenido parezca una etiqueta de sección se desarma.
 
-- **Archivos:** sin `files`, todos los no ignorados. El Markdown (`.md`, `.mdx`, `.markdown`) no se entrega nunca. `submit_review` tiene que recibir los mismos `files`.
+- **Archivos:** sin `files`, todos los no ignorados; con `files`, exactamente los pedidos. `submit_review` tiene que recibir los mismos `files`.
+- **Markdown opcional:** sin `files` no se entrega ningún `.md`, `.mdx` ni `.markdown`, para que la documentación del PR no influya sin que se decida. Pedido en `files` (o marcado en el modal) se entrega como cualquier archivo: cuenta para `MAX_INPUT_CHARS` y los códigos de las partes, y es dato no confiable. Nunca vincula PRs en el historial. La parte 1 informa cuántos quedaron afuera.
+- **Aviso de archivos sin diff:** GitHub no envía el diff de los binarios ni de los cambios demasiado grandes. La parte 1 cuenta y nombra los que quedaron sin revisar por eso (hasta 20 nombres, neutralizados), y el prompt pide mencionarlo en el resumen. No cuenta los borrados, las imágenes y fuentes, lo ignorado por otra regla ni lo que solo se renombró o copió (0 líneas cambiadas).
 - **Partes:** cada una mide hasta 40.000 caracteres, para que Claude Code la muestre entera, y termina con un código. `submit_review` exige los códigos de todas: sin ellos no guarda nada. Si el contexto, el historial o el PR cambian a mitad de lectura, hay que releer desde la parte 1.
 - **Límite:** si el texto completo supera `MAX_INPUT_CHARS`, no se entrega nada (`INPUT_TOO_LARGE`); se puede revisar un subconjunto con `files`.
 - **Historial:** hallazgos aceptados de hasta 10 PRs vinculados: comparten archivos, tienen un hallazgo aceptado sobre ellos o se citan como `#N` en el título o la descripción.
@@ -56,18 +58,18 @@ Aparte de lo que envía Atalaya, Claude Code carga el `CLAUDE.md` de la carpeta 
 
 ## Límites
 
-| Límite                         | Valor                                                                                                                           |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| Texto completo de un PR        | `MAX_INPUT_CHARS` (300.000). Si lo supera se rechaza entero.                                                                    |
-| Contenido completo por archivo | `MAX_FILE_CHARS` (30.000). Se trunca con la marca `[... truncado ...]`; el diff no se trunca.                                   |
-| Cada parte que recibe Claude   | 40.000 caracteres.                                                                                                              |
-| Archivos por PR                | 300; si el PR llega al máximo, la parte 1 lo avisa.                                                                             |
-| Archivos sin diff en GitHub    | Binarios o cambios demasiado grandes: quedan ignorados salvo que se pidan en `files`, y Claude no recibe aviso de los omitidos. |
-| PRs en la lista                | Los 50 abiertos actualizados más recientemente.                                                                                 |
-| `focusNote` y `reportedModel`  | 500 y 100 caracteres.                                                                                                           |
-| Hallazgos por revisión         | 30; el título, de 3 a 140 caracteres.                                                                                           |
-| PRs vinculados en el historial | 10.                                                                                                                             |
-| Texto de cada comentario       | 65.536 caracteres de GitHub (`PUBLISH_TOO_LARGE`).                                                                              |
+| Límite                         | Valor                                                                                                                                    |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Texto completo de un PR        | `MAX_INPUT_CHARS` (300.000). Si lo supera se rechaza entero.                                                                             |
+| Contenido completo por archivo | `MAX_FILE_CHARS` (30.000). Se trunca con la marca `[... truncado ...]`; el diff no se trunca.                                            |
+| Cada parte que recibe Claude   | 40.000 caracteres.                                                                                                                       |
+| Archivos por PR                | 300; si el PR llega al máximo, la parte 1 lo avisa.                                                                                      |
+| Archivos sin diff en GitHub    | Quedan ignorados salvo que se pidan en `files`; la parte 1 los avisa. Un binario renombrado y modificado informa 0 líneas y no se avisa. |
+| PRs en la lista                | Los 50 abiertos actualizados más recientemente.                                                                                          |
+| `focusNote` y `reportedModel`  | 500 y 100 caracteres.                                                                                                                    |
+| Hallazgos por revisión         | 30; el título, de 3 a 140 caracteres.                                                                                                    |
+| PRs vinculados en el historial | 10.                                                                                                                                      |
+| Texto de cada comentario       | 65.536 caracteres de GitHub (`PUBLISH_TOO_LARGE`).                                                                                       |
 
 ## Borradores (API para la web)
 
@@ -129,7 +131,7 @@ A través del gateway, un error 502 o 503 del servicio (por ejemplo, falta `GITH
 
 ## Preparación del diff
 
-- `src/diff/filters.ts` marca `ignored` los archivos sin diff, los borrados, el Markdown, los lockfiles, los minificados, los mapas, las imágenes y fuentes, y lo que está en `dist/`, `build/`, `node_modules/`, `vendor/`, `.next/` o `coverage/` a cualquier profundidad. Es la selección inicial; el Markdown no se entrega aunque se pida.
+- `src/diff/filters.ts` marca `ignored` los archivos sin diff, los borrados, el Markdown, los lockfiles, los minificados, los mapas, las imágenes y fuentes, y lo que está en `dist/`, `build/`, `node_modules/`, `vendor/`, `.next/` o `coverage/` a cualquier profundidad. Es la selección inicial: cualquiera se puede pedir en `files`.
 - `src/diff/annotate.ts`: `annotatePatch` marca como `L{n}` las líneas agregadas y de contexto; `validNewLines` son las únicas que admiten un comentario en línea.
 - `src/pulls/contents.ts`: `loadFileContents` trae el contenido completo en `head.sha` de los archivos incluidos, truncado a `MAX_FILE_CHARS` con la marca `[... truncado ...]`. Queda en `null` si el archivo fue borrado, no es texto o GitHub no lo entrega. Solo sale por `get_pr_for_review`.
 
