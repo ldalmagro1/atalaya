@@ -136,7 +136,6 @@ describe('rutas de pull requests', () => {
           deletions: 1,
           patchChars: 17,
           ignored: false,
-          deliverable: true,
         },
         {
           filename: 'logo.png',
@@ -145,7 +144,6 @@ describe('rutas de pull requests', () => {
           deletions: 0,
           patchChars: 0,
           ignored: true,
-          deliverable: true,
         },
       ],
     });

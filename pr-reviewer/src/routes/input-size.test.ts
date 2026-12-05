@@ -101,10 +101,14 @@ describe('medición del pedido de revisión', () => {
     expect(res.body).not.toContain('contenido de');
   });
 
-  it('mide solo lo pedido, aunque esté ignorado, y nunca el Markdown', async () => {
+  it('mide solo lo pedido, aunque esté ignorado, incluido el Markdown', async () => {
     const size = await sizeOf({ files: ['package-lock.json', 'NOTAS.md', 'no-existe.ts'] });
-    expect(size.files.map((entry) => entry.filename)).toEqual(['package-lock.json']);
-    expect(getFileContent.mock.calls.map(([, path]) => path)).toEqual(['package-lock.json']);
+    expect(size.files.map((entry) => entry.filename)).toEqual(['NOTAS.md', 'package-lock.json']);
+    expect(getFileContent.mock.calls.map(([, path]) => path)).toEqual([
+      'NOTAS.md',
+      'package-lock.json',
+    ]);
+    expect(size.files.every((entry) => entry.chars > 0)).toBe(true);
   });
 
   it('la suma coincide con el texto que recibiría Claude', async () => {

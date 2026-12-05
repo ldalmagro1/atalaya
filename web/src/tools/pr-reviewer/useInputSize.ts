@@ -39,7 +39,7 @@ export function useInputSize(repo: RepoRef, number: number, selected: string[]):
         if (controller.signal.aborted) return;
         setSize((current) => {
           const measured = new Map(current?.files);
-          // Lo pedido que no vino no se entrega: no suma.
+          // Lo pedido que no vino ya no está en el PR: no suma.
           for (const file of files ?? []) measured.set(file, 0);
           for (const file of result.files) measured.set(file.filename, file.chars);
           return {

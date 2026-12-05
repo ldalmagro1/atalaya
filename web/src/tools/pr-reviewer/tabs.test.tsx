@@ -25,7 +25,6 @@ const entry = (filename: string, rest: object = {}) => ({
   deletions: 1,
   patchChars: 20,
   ignored: false,
-  deliverable: true,
   ...rest,
 });
 
@@ -40,7 +39,7 @@ const detail = {
     entry('src/a.ts'),
     entry('src/grande.ts'),
     entry('package-lock.json', { ignored: true }),
-    entry('NOTAS.md', { ignored: true, deliverable: false }),
+    entry('NOTAS.md', { ignored: true }),
   ],
 };
 
@@ -48,6 +47,8 @@ const SIZES: Record<string, number> = {
   'src/a.ts': 100,
   'src/grande.ts': 900,
   'package-lock.json': 50,
+  'NOTAS.md': 40,
+  'docs/guia.md': 60,
 };
 
 const pullRoutes = {
@@ -87,7 +88,7 @@ describe('pull requests', () => {
     await user.click(await screen.findByRole('button', { name: 'Pedir revisión' }));
     expect(await screen.findByText(/supera el límite/)).toBeTruthy();
     expect(copyButtons().every((item) => item.disabled)).toBe(true);
-    expect(checkbox(/NOTAS\.md/).disabled).toBe(true);
+    expect(checkbox(/NOTAS\.md/).checked).toBe(false);
     expect(checkbox(/package-lock/).checked).toBe(false);
 
     await user.click(checkbox(/grande/));
@@ -109,6 +110,68 @@ describe('pull requests', () => {
     await user.click(checkbox(/src\/a/));
     expect(screen.getByText('Marca al menos un archivo.')).toBeTruthy();
     expect(copyButtons().every((item) => item.disabled)).toBe(true);
+  });
+
+  it('el Markdown arranca desmarcado y, al marcarlo, entra en el tamaño y en el texto', async () => {
+    const user = userEvent.setup();
+    reviewerGateway(pullRoutes);
+    renderApp('/repos/1?tool=pr_reviewer&tab=pulls');
+    await user.click(await screen.findByRole('button', { name: 'Pedir revisión' }));
+    await screen.findByText(/supera el límite/);
+    const notes = checkbox(/NOTAS\.md.*ignorado/);
+    expect(notes).toMatchObject({ checked: false, disabled: false });
+
+    await user.click(checkbox(/grande/));
+    await user.click(notes);
+    expect(await screen.findByText(/2 archivos · ~340 caracteres/)).toBeTruthy();
+    await user.click(copyButtons()[0]!);
+    expect(await navigator.clipboard.readText()).toBe(
+      '/mcp__atalaya__pr_reviewer_review_pull_request octo-ejemplo/demo 7 src/a.ts,NOTAS.md',
+    );
+    await user.click(copyButtons()[1]!);
+    expect(await navigator.clipboard.readText()).toContain('["src/a.ts","NOTAS.md"]');
+  });
+
+  it('en un PR de solo documentación se puede marcar un archivo y copiar el pedido', async () => {
+    const user = userEvent.setup();
+    const files = [entry('NOTAS.md', { ignored: true }), entry('docs/guia.md', { ignored: true })];
+    reviewerGateway({
+      ...pullRoutes,
+      [`GET ${REPO_PATH}/pulls/7`]: () => jsonResponse({ ...detail, files }),
+      [`POST ${REPO_PATH}/pulls/7/input-size`]: (body: unknown) => {
+        const { files: wanted = [] } = body as { files?: string[] };
+        return jsonResponse({
+          headSha: detail.headSha,
+          maxChars: 600,
+          baseChars: 200,
+          files: wanted.map((filename) => ({ filename, chars: SIZES[filename] })),
+        });
+      },
+    });
+    renderApp('/repos/1?tool=pr_reviewer&tab=pulls');
+    await user.click(await screen.findByRole('button', { name: 'Pedir revisión' }));
+    expect(await screen.findByText('Marca al menos un archivo.')).toBeTruthy();
+    expect(copyButtons().every((item) => item.disabled)).toBe(true);
+
+    await user.click(checkbox(/guia/));
+    expect(await screen.findByText(/1 archivo · ~260 caracteres/)).toBeTruthy();
+    expect(copyButtons().every((item) => !item.disabled)).toBe(true);
+    await user.click(copyButtons()[0]!);
+    expect(await navigator.clipboard.readText()).toBe(
+      '/mcp__atalaya__pr_reviewer_review_pull_request octo-ejemplo/demo 7 docs/guia.md',
+    );
+  });
+
+  it('las casillas se marcan con el teclado', async () => {
+    const user = userEvent.setup();
+    reviewerGateway(pullRoutes);
+    renderApp('/repos/1?tool=pr_reviewer&tab=pulls');
+    await user.click(await screen.findByRole('button', { name: 'Pedir revisión' }));
+    await screen.findByText(/supera el límite/);
+    const notes = checkbox(/NOTAS\.md/);
+    notes.focus();
+    await user.keyboard(' ');
+    expect(notes.checked).toBe(true);
   });
 
   it('si no se puede medir, lo explica y no deja copiar', async () => {

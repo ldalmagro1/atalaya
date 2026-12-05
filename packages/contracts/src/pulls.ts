@@ -32,8 +32,6 @@ export const PullFileEntry = z.object({
   patchChars: z.number().int().nonnegative(),
   /** Desmarcado por defecto al elegir qué revisar. */
   ignored: z.boolean(),
-  /** `false` si no se entrega aunque se marque (el Markdown). */
-  deliverable: z.boolean(),
 });
 export type PullFileEntry = z.infer<typeof PullFileEntry>;
 
@@ -54,7 +52,7 @@ export type PullDetailResponse = z.infer<typeof PullDetailResponse>;
 
 /** Body de `POST /api/tools/pr_reviewer/repos/:owner/:name/pulls/:number/input-size`. */
 export const PullInputSizeBody = z.strictObject({
-  /** Archivos a medir; sin esto, los no ignorados. Los que no se entregan se omiten. */
+  /** Archivos a medir; sin esto, los no ignorados. Los que no están en el PR se omiten. */
   files: z.array(z.string().min(1)).max(300).optional(),
 });
 export type PullInputSizeBody = z.infer<typeof PullInputSizeBody>;
