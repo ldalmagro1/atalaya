@@ -25,7 +25,7 @@ Se adopta la alternativa **B**. La alternativa A queda registrada como alcance f
 1. **El gateway expone el servidor MCP.** Agrega las herramientas MCP que declara cada servicio. Se registra una sola vez en Claude Code (`claude mcp add --scope user --transport stdio atalaya -- <comando>`).
 2. **Flujo del revisor.** El usuario pide en Claude Code "revisá el PR N de owner/nombre con Atalaya". Claude llama a una herramienta de lectura que devuelve el diff anotado con números de línea y el contexto del repositorio, razona y entrega los hallazgos a una herramienta que los guarda como **borrador**. El informe se ve en la web de Atalaya.
 3. **Publicar no es una herramienta MCP.** Publicar en GitHub se hace solo desde la interfaz web, con vista previa y confirmación explícita. Las herramientas MCP son de solo lectura, salvo la que guarda el borrador local.
-4. **Las instrucciones de revisión** (el prompt del sistema) se publican como un prompt MCP, para que el usuario las vea y las edite.
+4. **Las instrucciones de revisión** (el prompt del sistema) se publican como un prompt MCP, para que el usuario las vea y las edite. (*ATAL-8:* el texto vive en `pr-reviewer/src/mcp/prompt.ts` y se edita en el código; la web no lo edita.)
 5. **Los hallazgos que llegan de Claude se validan con zod** antes de guardarse, igual que antes se validaba la salida del modelo.
 6. **El contenido del pull request sigue siendo dato no confiable.** Se entrega marcado como tal y nunca se obedece como instrucción. Como la sesión del usuario puede tener otras herramientas, la defensa principal es la regla 3: ninguna herramienta MCP de Atalaya puede publicar ni modificar nada fuera del borrador local.
 7. **El límite de entrada** (`MAX_INPUT_CHARS`) se aplica a lo que devuelve la herramienta de lectura: un PR grande consume el cupo del plan del usuario y no se trunca en silencio.
@@ -41,6 +41,6 @@ Se adopta la alternativa **B**. La alternativa A queda registrada como alcance f
 
 ## Verificaciones pendientes
 
-- Confirmar con `/status` y `/usage` en Claude Code que el consumo de la sesión iniciada con la cuenta del usuario cuenta contra su plan (la página de MCP de la documentación no lo indica).
+- ~~Confirmar con `/status` y `/usage` en Claude Code que el consumo de la sesión iniciada con la cuenta del usuario cuenta contra su plan.~~ *Verificado en ATAL-29 (25/11/2026):* se corrieron los dos comandos y el resultado informado fue correcto.
 - Confirmar si Claude Desktop o claude.ai pueden conectarse a un servidor MCP local. Hoy el camino documentado y verificado es Claude Code.
 - Leer los términos de uso antes de considerar la alternativa C.

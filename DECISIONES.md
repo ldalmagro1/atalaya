@@ -431,3 +431,15 @@ En producción, con el servicio corriendo, `npm run actualizar` fallaba siempre 
 - **Librerías en un archivo aparte (`vendor`).** La web ya compilaba con el aviso de Vite por superar 500 kB (505 en `main`) y el criterio pide compilar sin avisos; se separa en `vite.config.ts` sin subir el límite.
 - **La demo de la vista previa no se versiona (pedido por Lucas).** El recorrido sin red ni Claude se hizo con un GitHub falso temporal; en el repo queda cubierto por los tests.
 - **Sin dependencias nuevas.**
+
+## ATAL-11
+
+- **Sin historias nuevas para las mejoras futuras (elegido por Lucas; cambia la historia).** El backlog ya tiene las historias nuevas del revisor (ATAL-82, 83 y 85 a 90), que incluyen los PRs grandes por partes (ATAL-87). Los adaptadores por API y la revisión sin sesión abierta siguen como SE-005; los otros clientes MCP no quedan registrados aparte. El documento de alcances no cambia.
+- **La revisión real del checklist es la de ATAL-9 (elegido por Lucas):** 04/12/2026, con `npm run dev` y GitHub real, sobre el PR #42.
+- **`/status` y `/usage`.** Se documenta lo que consta en ATAL-29, sin datos de la cuenta.
+- **Archivos sin diff.** La auditoría encontró que los que GitHub entrega sin diff por tamaño quedan ignorados por defecto y Claude no recibe aviso. No es un truncado y no se cambia código en esta historia; queda documentado en los límites de `pr-reviewer/README.md` y se corrige en ATAL-92, creada en el sprint actual (pedido por Lucas).
+- **Documentación al estado real (pedido por Lucas).** Además de los dos README, se corrigieron la guía de instalación, ADR-001 a 003, la visión, los alcances y una nota en el estudio inicial.
+- **ADR-003 prometía un test que no existe,** el que recorre las consultas SQL buscando prefijos ajenos. Se corrige el texto; sumar el test queda fuera de esta historia.
+- **ATAL-84 se elimina (decidido por Lucas).** Proponía que Claude generara el contexto, contra lo elegido en ATAL-19: se edita solo desde la web. El conector de Jira no permite borrar historias, así que se borra a mano.
+- **Resultado del checklist** en el PR y en la historia, sin un documento nuevo.
+- **Sin dependencias nuevas.**

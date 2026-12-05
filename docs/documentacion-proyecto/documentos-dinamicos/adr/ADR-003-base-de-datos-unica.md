@@ -23,7 +23,7 @@ Se adopta la alternativa **A**.
 1. Un único archivo (`DB_PATH`, por defecto `./data/atalaya.db`), abierto por cada servicio con `PRAGMA journal_mode = WAL`, `PRAGMA foreign_keys = ON` y `busy_timeout`. SQLite serializa las escrituras, lo cual es suficiente para un solo usuario.
 2. **Cada servicio es dueño de sus tablas y las nombra con su prefijo**: `gateway_` (repositorios, configuración), `core_` (caché de GitHub, migraciones) y `prreviewer_` (revisiones, hallazgos).
 3. **Las migraciones viven en la carpeta de cada servicio** (`<servicio>/db/migrations/NNN_nombre.sql`) y las aplica el ejecutor de `@atalaya/core`, que registra en `core_migrations (service, name)` cuáles corrieron.
-4. **Ningún servicio lee ni escribe tablas de otro, ni declara claves foráneas hacia ellas.** Si necesita un dato ajeno, lo pide por la API a través del gateway. Un test recorre las consultas SQL de cada servicio y falla si usa un prefijo ajeno.
+4. **Ningún servicio lee ni escribe tablas de otro, ni declara claves foráneas hacia ellas.** Si necesita un dato ajeno, lo pide por la API a través del gateway. El ejecutor de migraciones rechaza, y sus tests lo comprueban, los objetos fuera del prefijo del servicio y las claves foráneas hacia otro. (*ATAL-11:* no hay un test que recorra las consultas SQL en busca de prefijos ajenos; eso depende de la regla y de la revisión.)
 5. Las referencias entre servicios son valores simples (por ejemplo, `owner` y `name` del repositorio) sin restricción de clave foránea.
 
 ## Consecuencias

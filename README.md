@@ -4,7 +4,7 @@
 
 Atalaya se conecta a tu backlog y a tu repositorio, trae los datos tal cual están y agrega lo que Jira, Linear o GitHub no te dan: avisos sobre historias mal escritas, una probabilidad de cierre para el sprint, huecos de trazabilidad y revisiones de pull requests con contexto del proyecto. No es un gestor de tareas propio: lee y analiza lo que ya vive en tus herramientas.
 
-> **Estado: en desarrollo temprano.** Funcionan la base de la plataforma (gateway, servidor MCP y la web para agregar repositorios y verificar el acceso a GitHub) y la revisión de pull requests desde Claude Code, que queda como borrador; faltan sus pantallas y la publicación en GitHub. El repositorio contiene además la documentación del proyecto y las decisiones de arquitectura.
+> **Estado: en desarrollo temprano.** Funcionan la base de la plataforma (gateway, servidor MCP y web) y la primera herramienta, el revisor de pull requests: la revisión se pide desde Claude Code, queda como borrador y se publica en GitHub desde la web, con vista previa y confirmación. Las demás herramientas están planeadas. Para usarlo, ver [Puesta en marcha](#puesta-en-marcha).
 
 ## Por qué existe
 
@@ -12,15 +12,15 @@ Los equipos chicos gestionan su trabajo en plataformas que no avisan si una hist
 
 ## Qué va a incluir
 
-| Herramienta                  | Qué hace                                                                                                                                                      | Estado                         |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| **Revisor de pull requests** | Entrega a Claude el PR y el contexto del repositorio; guarda los hallazgos como borrador y los publica en GitHub solo tras una vista previa y tu confirmación | Primera herramienta, en diseño |
-| Linter de user stories       | Puntúa la calidad de las historias contra reglas configurables                                                                                                | Planeada                       |
-| Forecast de sprint           | Probabilidad de cerrar el sprint, por simulación de Monte Carlo                                                                                               | Planeada                       |
-| Matriz de trazabilidad       | Cruza requerimientos, commits y pruebas, y marca los huecos                                                                                                   | Planeada                       |
-| Visualizador de dependencias | Grafo de dependencias entre módulos, con ciclos y acoplamiento                                                                                                | Planeada                       |
-| Mapa del sprint              | Las historias del sprint como diagrama, con bloqueos y camino crítico                                                                                         | Planeada                       |
-| Verificador de aceptación    | Prueba de punta a punta los criterios de aceptación contra la app corriendo, con Playwright y un agente con navegador; se corre bajo pedido o cada N fusiones | Idea, por refinar (SE-009)     |
+| Herramienta                  | Qué hace                                                                                                                                                      | Estado                     |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| **Revisor de pull requests** | Entrega a Claude el PR y el contexto del repositorio; guarda los hallazgos como borrador y los publica en GitHub solo tras una vista previa y tu confirmación | Disponible                 |
+| Linter de user stories       | Puntúa la calidad de las historias contra reglas configurables                                                                                                | Planeada                   |
+| Forecast de sprint           | Probabilidad de cerrar el sprint, por simulación de Monte Carlo                                                                                               | Planeada                   |
+| Matriz de trazabilidad       | Cruza requerimientos, commits y pruebas, y marca los huecos                                                                                                   | Planeada                   |
+| Visualizador de dependencias | Grafo de dependencias entre módulos, con ciclos y acoplamiento                                                                                                | Planeada                   |
+| Mapa del sprint              | Las historias del sprint como diagrama, con bloqueos y camino crítico                                                                                         | Planeada                   |
+| Verificador de aceptación    | Prueba de punta a punta los criterios de aceptación contra la app corriendo, con Playwright y un agente con navegador; se corre bajo pedido o cada N fusiones | Idea, por refinar (SE-009) |
 
 ## Cómo está pensado
 
@@ -68,10 +68,10 @@ TypeScript (modo estricto) en un monorepo de npm workspaces · Node 24+ · Fasti
 
 ## Hoja de ruta
 
-1. **Sprint 0:** repositorio, esqueleto del monorepo, integración continua y reglas de trabajo.
-2. **Base de la plataforma:** acceso a la base de datos, plantilla de servicio, gateway y servidor MCP.
-3. **Revisor de pull requests:** de punta a punta, con interfaz web.
-4. **Después:** el resto de las herramientas, cada una como un servicio nuevo.
+1. **Sprint 0** (hecho): repositorio, esqueleto del monorepo, integración continua y reglas de trabajo.
+2. **Base de la plataforma** (hecho): acceso a la base de datos, plantilla de servicio, gateway, servidor MCP e instalación permanente.
+3. **Revisor de pull requests** (hecho): de punta a punta, con interfaz web.
+4. **Después:** la base de Jira, las mejoras del revisor y el resto de las herramientas, cada una como un servicio nuevo.
 
 ## Convenciones de trabajo
 
@@ -92,7 +92,65 @@ Sin definir todavía. Mientras tanto, todos los derechos están reservados.
 
 ## Requisitos
 
-- Node.js 24 o superior (con npm).
+- Node.js 24 o superior (con npm) y Git.
+- Una cuenta de GitHub con acceso a los repositorios a revisar.
+- [Claude Code](https://code.claude.com/docs) con tu cuenta de Claude: las revisiones las hace tu sesión y consumen tu plan. No hay claves de Anthropic ni de Gemini (ADR-002).
+- El producto es para Windows (la instalación permanente usa sus tareas programadas); los comandos de esta guía son de PowerShell.
+
+## Puesta en marcha
+
+Para desarrollar o probar. Para dejarla corriendo siempre, ver [Instalación permanente](#instalación-permanente).
+
+```powershell
+npm install
+Copy-Item .env.example .env
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+notepad .env
+npm run dev
+```
+
+Pega en `INTERNAL_TOKEN` lo que imprime `node`, completa `GITHUB_TOKEN` (paso 1 de los pasos manuales) y abre `http://127.0.0.1:5173`.
+
+### Variables del `.env`
+
+El `.env` va en la raíz, nunca se sube a Git y cada servicio lee una sola vez, en su `config.ts`, solo las variables que necesita. `.env.example` explica cada una.
+
+| Variable                                                                     | Quién la lee            | Para qué                                                                      |
+| ---------------------------------------------------------------------------- | ----------------------- | ----------------------------------------------------------------------------- |
+| `INTERNAL_TOKEN`                                                             | gateway y `pr-reviewer` | Obligatoria, de 32 caracteres o más: secreto entre el gateway y los servicios |
+| `DB_PATH`                                                                    | gateway y `pr-reviewer` | Base SQLite compartida (`./data/atalaya.db`)                                  |
+| `GATEWAY_PORT`, `PR_REVIEWER_PORT`                                           | gateway y `pr-reviewer` | Puertos locales (`3001` y `3101`)                                             |
+| `GITHUB_TOKEN`                                                               | gateway y `pr-reviewer` | Leer repositorios y PRs, y publicar comentarios                               |
+| `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`                              | gateway                 | Opcionales: vincular un proyecto de Jira                                      |
+| `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ACCESS_MCP_AUD`, `ACCESS_ALLOWED_EMAIL` | gateway                 | Solo en la instalación publicada (ADR-004)                                    |
+| `MAX_INPUT_CHARS`, `MAX_FILE_CHARS`                                          | `pr-reviewer`           | Límites de lo que recibe Claude                                               |
+| `WEB_BASE_URL`                                                               | `pr-reviewer`           | Origen de la web, para el enlace al informe                                   |
+| `BACKUP_DIR`                                                                 | comandos de producción  | Carpeta de las copias de la base                                              |
+
+La web no lee ninguna. El servidor MCP no lee el `.env`: solo admite `ATALAYA_GATEWAY_URL` en su registro.
+
+### Pasos manuales
+
+Los hace la persona dueña de las cuentas, una sola vez.
+
+1. **Token de GitHub.** En GitHub, _Settings → Developer settings → Fine-grained tokens_, crea un token limitado a los repositorios a usar, con fecha de vencimiento y estos permisos: `Contents: Read-only`, `Pull requests: Read and write` y `Metadata: Read-only`. Pégalo en `GITHUB_TOKEN` y en ningún otro lado.
+2. **Registro del servidor MCP** con tu cuenta de Claude: ver [Servidor MCP](#servidor-mcp-claude-code).
+3. **Comprobar la cuenta y el consumo.** En Claude Code, `/mcp` muestra el servidor `atalaya`; `/status` confirma con qué cuenta corre la sesión y `/usage`, que la revisión consume tu plan. En ATAL-29 (25/11/2026) se registró el servidor, se corrieron `/status` y `/usage` y el resultado informado fue correcto.
+
+### Agregar un repositorio y su contexto
+
+1. En el inicio de la web, agrega el repositorio (`/repos/nuevo`) con su dueño y nombre. Al registrarlo se verifica el acceso a GitHub.
+2. En su configuración (`/repos/:id/settings`), completa **Contexto del repositorio** en Markdown: arquitectura, convenciones, decisiones, reglas del dominio y zonas frágiles. Es lo que Claude toma como referencia, y se edita solo desde la web.
+3. El revisor viene habilitado; se apaga en la misma pantalla.
+
+### Pedir una revisión
+
+1. En el repositorio, elige **Revisor de PR** y en **Pull requests** usa **Pedir revisión**. Marca los archivos, agrega un foco si quieres y copia el comando o la instrucción.
+2. Pégalo en Claude Code, con Atalaya corriendo. A mano: `/mcp__atalaya__pr_reviewer_review_pull_request owner/nombre 12`.
+3. Claude lee el PR por partes y guarda un borrador, que aparece en **Historial** (su respuesta trae el enlace al informe).
+4. En el informe, acepta o descarta hallazgos, abre la **Vista previa de publicación** y confirma. Se publica un único comentario: nunca se aprueba, se piden cambios ni se fusiona.
+
+Las herramientas, el prompt y los límites están en [`pr-reviewer/README.md`](pr-reviewer/README.md).
 
 ## Comandos
 
@@ -182,6 +240,7 @@ atalaya/
 │  ├─ contracts/    @atalaya/contracts    tipos y schemas compartidos
 │  └─ core/         @atalaya/core         librería compartida
 ├─ docs/            documentación, sistema de diseño y marca
+├─ scripts/         compilación, chequeos del CI e instalación permanente
 └─ DECISIONES.md    decisiones tomadas fuera de lo especificado
 ```
 
