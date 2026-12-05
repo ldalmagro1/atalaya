@@ -2,7 +2,7 @@
 
 Cómo dejar Atalaya funcionando en una computadora sin `npm run dev`: arranca al encender, se relanza si se cae y se actualiza sola desde `main`. Corresponde a los escalones A y B de [ADR-004](adr/ADR-004-hosting-y-acceso.md). Todo escucha solo en `127.0.0.1`. Para abrirla desde fuera del equipo, ver [Publicarla con Cloudflare](#publicarla-con-cloudflare).
 
-La separación en cuentas de Windows **todavía no está probada en un equipo real**: el instalador comprueba los permisos y no instala las tareas si algo no da bien.
+La separación en cuentas de Windows está instalada y en uso en un equipo. El instalador comprueba los permisos y no instala las tareas si algo no da bien.
 
 ## Cómo queda
 

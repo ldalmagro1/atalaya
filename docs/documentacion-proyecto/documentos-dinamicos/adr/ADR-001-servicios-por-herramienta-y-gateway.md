@@ -32,7 +32,7 @@ atalaya/
 ├─ packages/
 │  ├─ contracts/     @atalaya/contracts     schemas zod y tipos compartidos
 │  └─ core/          @atalaya/core          librería: acceso a la base, migraciones, errores, RepoProvider
-└─ documents/
+└─ docs/
 ```
 
 1. **Cada herramienta es un servicio independiente**: su carpeta en la raíz, su proceso, su puerto, sus tablas, sus tests y su README. Solo se crea la carpeta de una herramienta cuando empieza su épico.

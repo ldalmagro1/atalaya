@@ -30,6 +30,15 @@ Los errores de GitHub conservan sus códigos (`REPO_NOT_FOUND_OR_NO_ACCESS`, `GI
 
 Con la plataforma corriendo y el servidor MCP registrado (ver el README de la raíz), pide en Claude Code, por ejemplo, «usá el prompt review_pull_request de Atalaya con el PR 12 de owner/nombre», o corre `/mcp__atalaya__pr_reviewer_review_pull_request owner/nombre 12`. El comando separa los argumentos por espacios: un `focusNote` de varias palabras solo entra pidiéndolo en lenguaje natural.
 
+El prompt `review_pull_request` lleva el texto fijo de la revisión (cómo trabajar, calibrar severidad y confianza, y tratar el contenido del PR como dato no confiable) y estos argumentos:
+
+| Argumento   | Obligatorio | Qué es                         |
+| ----------- | ----------- | ------------------------------ |
+| `repo`      | Sí          | `owner/nombre`.                |
+| `prNumber`  | Sí          | Número del pull request.       |
+| `files`     | No          | Archivos, separados por comas. |
+| `focusNote` | No          | En qué enfocar la revisión.    |
+
 | Herramienta MCP                 | Acceso  | Qué hace                                                                                                                                                          |
 | ------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `pr_reviewer_get_pr_for_review` | `read`  | Entrada `{ repo, prNumber, files?, focusNote?, part? }`. Devuelve una parte.                                                                                      |
@@ -44,6 +53,21 @@ Con la plataforma corriendo y el servidor MCP registrado (ver el README de la ra
 - **Posibles inconvenientes:** un hallazgo sobre un archivo que no se entregó se guarda igual, marcado con `outsideChanges`.
 
 Aparte de lo que envía Atalaya, Claude Code carga el `CLAUDE.md` de la carpeta donde se abre.
+
+## Límites
+
+| Límite                         | Valor                                                                                                                           |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| Texto completo de un PR        | `MAX_INPUT_CHARS` (300.000). Si lo supera se rechaza entero.                                                                    |
+| Contenido completo por archivo | `MAX_FILE_CHARS` (30.000). Se trunca con la marca `[... truncado ...]`; el diff no se trunca.                                   |
+| Cada parte que recibe Claude   | 40.000 caracteres.                                                                                                              |
+| Archivos por PR                | 300; si el PR llega al máximo, la parte 1 lo avisa.                                                                             |
+| Archivos sin diff en GitHub    | Binarios o cambios demasiado grandes: quedan ignorados salvo que se pidan en `files`, y Claude no recibe aviso de los omitidos. |
+| PRs en la lista                | Los 50 abiertos actualizados más recientemente.                                                                                 |
+| `focusNote` y `reportedModel`  | 500 y 100 caracteres.                                                                                                           |
+| Hallazgos por revisión         | 30; el título, de 3 a 140 caracteres.                                                                                           |
+| PRs vinculados en el historial | 10.                                                                                                                             |
+| Texto de cada comentario       | 65.536 caracteres de GitHub (`PUBLISH_TOO_LARGE`).                                                                              |
 
 ## Borradores (API para la web)
 
@@ -137,6 +161,13 @@ Requiere Node 24 o superior (usa `process.loadEnvFile`).
 ## Base de datos
 
 Las tablas de esta herramienta llevan el prefijo `prreviewer_` y sus migraciones viven en `db/migrations/` (`NNN_nombre.sql`). Al arrancar, `runCoreMigrations` crea las tablas compartidas de la librería (`core_`, entre ellas la caché de lectura de GitHub) y `runMigrations` aplica las pendientes y rechaza cualquier objeto fuera del prefijo o clave foránea hacia otro servicio (ADR-003).
+
+| Tabla                 | Qué guarda                                                                                                                                                                                                                                                           |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `prreviewer_reviews`  | Una fila por revisión: repositorio, PR, `head_sha` y `base_sha`, archivos entregados, modelo informado, foco, resumen, riesgo, `status` (`draft` o `published`), `published_at`, `published_url`, `discarded_at` (con fecha, se lee como descartada) y `created_at`. |
+| `prreviewer_findings` | Los hallazgos de cada revisión (se borran con ella): orden, severidad, categoría, confianza, archivo y líneas, título, explicación, sugerencia, evidencia, `status` (`pending`, `accepted` o `discarded`) y `outside_changes`.                                       |
+
+Las migraciones son `001_reviews.sql` y `002_discarded_reviews.sql`.
 
 ## Cómo correrlo
 

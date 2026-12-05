@@ -1,6 +1,8 @@
 # Alcances y requerimientos para una segunda etapa
 
-Dec 4, 2026 · @Lucas · v0.2
+Dec 5, 2026 · @Lucas · v0.3
+
+> **Cambios de la v0.3:** al cerrar el revisor de pull requests (ATAL-11) se actualizan las entradas que describían un estado anterior del repositorio (SE-004, SE-005, SE-006 y SE-009). Ningún estado cambia.
 
 > **Cambios de la v0.2:** SE-008 pasa a «Incorporada» (épicas del linter y del forecast, y la épica _Base de Jira_ con el adaptador de Jira); SE-002 apunta a la épica del visualizador de dependencias; SE-009 suma la historia de discovery ATAL-91.
 
@@ -134,7 +136,7 @@ P1 se encara primero en la segunda etapa, P2 después y P3 solo si sobra capacid
 - Esfuerzo: Sin evaluar
 - Prioridad: Sin evaluar
 - Dependencias: aplicaciones web con inicio de sesión con GitHub.
-- Historial: 2026-11-06 · alta
+- Historial: 2026-11-06 · alta; 2026-12-05 · la web local ya existe y la publicada entra con GitHub a través de Cloudflare Access; falta el segundo factor propio
 
 ### SE-005 · Sumar adaptadores de LLM por API (Gemini y Anthropic)
 
@@ -147,8 +149,8 @@ P1 se encara primero en la segunda etapa, P2 después y P3 solo si sobra capacid
 - Valor: Sin evaluar
 - Esfuerzo: Sin evaluar
 - Prioridad: Sin evaluar
-- Dependencias: agente revisor construido. Tomar como punto de partida las historias ATAL-23 y ATAL-24 del backlog.
-- Historial: 2026-11-21 · alta
+- Dependencias: agente revisor construido (cumplida). Las historias ATAL-23 y ATAL-24, que partían de este diseño, se eliminaron del backlog (ADR-002).
+- Historial: 2026-11-21 · alta; 2026-12-05 · revisor terminado
 
 ### SE-006 · Desplegar la plataforma fuera de la máquina local
 
@@ -162,7 +164,7 @@ P1 se encara primero en la segunda etapa, P2 después y P3 solo si sobra capacid
 - Esfuerzo: Sin evaluar
 - Prioridad: Sin evaluar
 - Dependencias: ATAL-26, SE-004 y la restricción de ADR-003 (todos los servicios en el mismo host o volumen).
-- Historial: 2026-11-21 · alta
+- Historial: 2026-11-21 · alta; 2026-12-05 · ATAL-30 y ATAL-33 publican la instalación local con Cloudflare Tunnel y Access, con HTTPS y MCP remoto; sigue fuera de alcance alojarla en otro host
 
 ### SE-007 · Línea de comandos unificada como cliente del gateway
 
@@ -199,9 +201,9 @@ P1 se encara primero en la segunda etapa, P2 después y P3 solo si sobra capacid
 - Origen: ATAL-22 (conversación sobre qué probar más allá del CI por PR)
 - Herramienta o área: verificador E2E
 - Descripción: una herramienta nueva que toma los criterios de aceptación de una historia y los prueba contra la aplicación corriendo, recorriendo los flujos reales en un navegador. Tiene dos niveles: pruebas E2E determinísticas con Playwright (con datos falsos y sin red) y, encima, un agente con navegador, conectado por MCP, que explora la app guiado por los criterios y reporta fallas. Se ejecutaría bajo pedido, por calendario o cada N fusiones a `main`, no en cada PR. Cada criterio quedaría ligado a su prueba, lo que alimenta la matriz de trazabilidad.
-- Por qué quedó afuera: hoy gateway, web y `pr-reviewer` son placeholders y no hay flujos que probar. El agente tiene costo por uso, no es determinístico y exige controlar los falsos positivos; conviene un discovery antes de comprometerlo. Una máquina virtual efímera para correrlo es un paso posterior.
+- Por qué quedó afuera: al darla de alta, gateway, web y `pr-reviewer` eran placeholders y no había flujos que probar. El agente tiene costo por uso, no es determinístico y exige controlar los falsos positivos; conviene un discovery antes de comprometerlo. Una máquina virtual efímera para correrlo es un paso posterior.
 - Valor: Sin evaluar
 - Esfuerzo: Sin evaluar
 - Prioridad: Sin evaluar
 - Dependencias: primer flujo real de la web (revisor de pull requests), ADR-001 y ADR-002; se refina cuando se trabaje esta herramienta.
-- Historial: 2026-11-22 · alta; 2026-12-04 · se carga la historia de discovery ATAL-91 (bloqueada por ATAL-10). La entrada sigue como propuesta hasta que el discovery recomiende construirla o descartarla.
+- Historial: 2026-11-22 · alta; 2026-12-04 · se carga la historia de discovery ATAL-91 (bloqueada por ATAL-10). La entrada sigue como propuesta hasta que el discovery recomiende construirla o descartarla; 2026-12-05 · ya existe el primer flujo real de la web (revisor de pull requests)

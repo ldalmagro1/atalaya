@@ -4,6 +4,8 @@ Nov 6, 2026 · @Lucas · v0.1
 
 *Para qué:* validar que se entiende el problema antes de comprometerse con una solución. *Para quién:* Lucas y una persona real que confirme el diagnóstico.
 
+> **Alcance:** este estudio es anterior a los cambios de alcance; el vigente está en [Visión y no-objetivos](vision-y-no-objetivos.md).
+>
 > **Estado:** borrador. Falta la validación con una persona real (sección 5); hasta completarla, el diagnóstico es una hipótesis.
 
 ## 1. Contexto y procesos actuales

@@ -1,6 +1,8 @@
 # Visión y no-objetivos
 
-Dec 4, 2026 · @Lucas · v0.4
+Dec 5, 2026 · @Lucas · v0.5
+
+> **Cambios de la v0.5:** el MVP está construido (ATAL-11 cierra el revisor de pull requests) y se actualiza el orden de trabajo. Se corrige el número del visualizador de dependencias en los no-objetivos. Entre las historias nuevas del revisor sale la del contexto generado (el contexto se edita solo desde la web) y entra ATAL-92.
 
 > **Cambios de la v0.4:** se cargan en el backlog las épicas de las cinco herramientas restantes, la épica _Base de Jira_ y nuevas historias del revisor de pull requests (sección «Después del MVP»). El alcance del MVP no cambia.
 >
@@ -49,9 +51,9 @@ Las historias ya están en el backlog de Jira, una épica por herramienta:
 | ATAL-42 · Herramienta 4: Matriz de trazabilidad | Servicio `trace-matrix` | Base de Jira y `RepoProvider` |
 | ATAL-43 · Herramienta 5: Visualizador de dependencias | Servicio `dep-graph` | Nada pendiente |
 | ATAL-44 · Herramienta 6: Mapa del sprint | Servicio `sprint-map` | Base de Jira; una historia también depende del linter y del forecast |
-| ATAL-12 · Herramienta 1: Revisor de PRs | Historias nuevas ATAL-82 a ATAL-90: marcas de feedback, re-revisión, contexto generado, sugerencias aplicables, auditoría, PR grandes, issue vinculado, issue de seguimiento e impacto por dependencias | ATAL-88 y ATAL-89 dependen de la Base de Jira; ATAL-90, del visualizador |
+| ATAL-12 · Herramienta 1: Revisor de PRs | Historias nuevas ATAL-82, 83, 85 a 90 y 92: marcas de feedback, re-revisión, sugerencias aplicables, auditoría, PR grandes, issue vinculado, issue de seguimiento, impacto por dependencias y aviso de archivos sin diff | ATAL-88 y ATAL-89 dependen de la Base de Jira; ATAL-90, del visualizador |
 
-**Orden de trabajo.** Primero se cierran las historias del sprint actual del revisor (ATAL-9 a ATAL-11), después la Base de Jira y luego las historias nuevas del revisor. Entre las épicas de herramientas **no hay un orden fijo**: se tratan como independientes y se construyen en paralelo según las necesidades del momento. Solo se respeta el orden que imponen los vínculos de bloqueo entre historias. La prioridad de cada historia indica su importancia dentro de su épica, no frente a las otras.
+**Orden de trabajo.** Con el revisor del MVP terminado, sigue la Base de Jira y luego las historias nuevas del revisor. Entre las épicas de herramientas **no hay un orden fijo**: se tratan como independientes y se construyen en paralelo según las necesidades del momento. Solo se respeta el orden que imponen los vínculos de bloqueo entre historias. La prioridad de cada historia indica su importancia dentro de su épica, no frente a las otras.
 
 **Dependencias entre herramientas.** El mapa del sprint usa el puntaje del linter y la probabilidad del forecast (ATAL-79), y el revisor usa la comparación del visualizador de dependencias (ATAL-90). Siempre por HTTP a través del gateway, sin importar código de otro servicio (ADR-001).
 
@@ -64,7 +66,7 @@ Lo que queda afuera y vale la pena retomar se registra en el documento de alcanc
 - **Ser un gestor de tareas propio.** La plataforma lee y analiza lo que vive en Jira, Linear u otros.
 - **Administración avanzada de organizaciones.** Facturación, inicio de sesión corporativo y roles personalizados; la primera versión tiene organizaciones y equipos simples.
 - **Análisis de código en lenguajes distintos de TypeScript, JavaScript y Python.**
-  - Aparece en el visualizador de dependencias (Herramienta 4), que lee los `import` y `require` mediante análisis sintáctico (AST) y necesita un analizador por lenguaje. La primera versión trae solo los tres mencionados; sumar otro es escribir un analizador nuevo, sin tocar el resto.
+  - Aparece en el visualizador de dependencias (Herramienta 5), que lee los `import` y `require` mediante análisis sintáctico (AST) y necesita un analizador por lenguaje. La primera versión trae solo los tres mencionados; sumar otro es escribir un analizador nuevo, sin tocar el resto.
   - Alcanza también al agente revisor de pull requests, que usa el mapa de dependencias para medir el impacto de un cambio: en repositorios con otros lenguajes ese análisis de impacto no estará disponible.
   - No afecta al linter, al forecast, al mapa del sprint ni a la matriz de trazabilidad, que trabajan con issues, commits e identificadores y no interpretan el código.
 - **Modificar Jira, GitHub o un repositorio sin que el usuario lo pida.** Las herramientas leen los datos por su cuenta, pero toda escritura (crear o editar un issue, mover una historia, publicar un comentario de revisión, tocar documentación del repositorio) es una acción explícita del usuario: primero se muestra una vista previa de qué va a cambiar y recién después de confirmarlo se aplica. Las escrituras en un repositorio van siempre a una rama aparte o como comentario, nunca sobre la rama principal.
