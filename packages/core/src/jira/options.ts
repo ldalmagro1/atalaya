@@ -63,7 +63,10 @@ async function listLinkTypes(request: JiraRequest, projectKey: string) {
 }
 
 /** Jira agrupa los estados por tipo de issue: aquí cada nombre aparece una vez. */
-async function listStatuses(request: JiraRequest, projectKey: string): Promise<TaskStatus[]> {
+export async function listStatuses(
+  request: JiraRequest,
+  projectKey: string,
+): Promise<TaskStatus[]> {
   const path = `/rest/api/3/project/${encodeURIComponent(projectKey)}/statuses`;
   const groups = await request.get(path, projectKey, statusesSchema);
   const statuses = new Map<string, TaskStatus>();

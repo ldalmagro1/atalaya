@@ -497,3 +497,17 @@ En producción, con el servicio corriendo, `npm run actualizar` fallaba siempre 
 - **Las filas de ATAL-46 de `TASK_OPERATION_NOT_AVAILABLE` se quitan** de los tests de ATAL-45: las operaciones ya existen.
 - **Fix de frontend en este mismo PR (pedido por Lucas, se aparta de la regla de un PR por historia y de `fix-NN`).** En el historial del revisor de PRs, Estado, Riesgo y Aceptados se centran bajo su cabecera, y el estado `draft` pasa a decir «No publicada» en lugar de «Borrador», también en el informe. No hay entrada en el registro de fixes.
 - **Sin dependencias nuevas.**
+
+## ATAL-47
+
+- **`onCalls` para informar el costo (elegido por Lucas).** `getSprintHistory` conserva `SprintHistory[]`; `options.onCalls(n)` recibe al terminar cuántos pedidos se hicieron. Cuenta los pedidos de la operación (sprints, campos, estados, búsquedas y changelogs), no los reintentos de un 429. **No se agregó un log** como se había propuesto: el proveedor no tiene logger y el callback alcanza.
+- **`removed` documentado como incompleto (elegido por Lucas).** `sprint = <id>` no trae los issues quitados que quedaron sin sprint; se documenta en el README de `core` y no se usa el reporte interno de Jira Software.
+- **`JIRA_BOARD_NOT_CONFIGURED` (400)** lo lanzan `listSprints` y `getSprintHistory`. `listBoards` trabaja por proyecto y `getSprintIssues` recibe el `sprintId`, así que no lo necesitan.
+- **`JIRA_BOARD_NO_SPRINTS` (400):** un tablero kanban hace que Jira responda 400 al pedir sprints; se traduce a este código en lugar de `JIRA_QUERY_INVALID`.
+- **Qué sprints entran:** solo los cerrados con `completeDate`; los demás se descartan. Se ordenan por `completeDate` descendente y se toman `lastClosed` (por defecto 10, 0 no pide issues ni historial).
+- **Reglas del cálculo:** entrada en `startDate` o antes = comprometido, estrictamente después = agregado, sin tolerancia. `completed` mira el estado en `completeDate`, no importa cuándo se terminó. `carriedOver` exige un sprint nuevo en el campo de sprint desde un minuto antes del cierre (Jira lo mueve al cerrar). `removed` y `added` usan los puntos del cierre. El resto está en el README de `core`.
+- **Estado terminado:** `doneStatuses` o categoría `done`, tomada de `/project/{key}/statuses` (la misma lectura de ATAL-45). Un estado desconocido no cuenta como terminado.
+- **Historial de un issue que falla:** solo 401 corta la operación; cualquier otro fallo (403, 404, 429 agotado, formato inesperado, más de 20 páginas) deja ese sprint con `historyComplete: false`. Sin caché hasta ATAL-48 se pide el historial de todos los issues, de a uno.
+- **Aproximación sin historial:** el issue se cuenta como comprometido, completado si hoy está terminado (y se resolvió antes del cierre) y arrastrado si hoy está en otro sprint.
+- **`getSprintIssues`** devuelve solo `TaskIssue[]`: descarta las advertencias de `searchIssues`.
+- **Sin dependencias nuevas.**

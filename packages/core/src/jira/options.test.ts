@@ -200,9 +200,6 @@ describe('operaciones de TaskProvider todavía no disponibles', () => {
   const link = { type: 'blocks', key: 'DEMO-2' } as const;
 
   it.each<[string, () => Promise<unknown>]>([
-    ['ATAL-47', () => tasks.listSprints(linked)],
-    ['ATAL-47', () => tasks.getSprintIssues(linked, '1')],
-    ['ATAL-47', () => tasks.getSprintHistory(linked)],
     ['ATAL-49', () => tasks.createIssue(linked, { type: 'task', summary: 'x' })],
     ['ATAL-49', () => tasks.updateIssue(linked, 'DEMO-1', {})],
     ['ATAL-49', () => tasks.createLink(linked, 'DEMO-1', link)],

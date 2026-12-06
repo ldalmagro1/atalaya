@@ -119,7 +119,7 @@ const TYPES: Record<string, TaskIssueType> = {
 };
 
 /** Jira da el huso sin dos puntos (`-0300`); ISO 8601 lo pide con ellos. */
-function toIso(date: string): string {
+export function toIso(date: string): string {
   return date.replace(/([+-]\d{2})(\d{2})$/, '$1:$2');
 }
 
@@ -247,6 +247,8 @@ export interface IssueReader {
     options?: TaskSearchOptions,
   ): Promise<TaskSearchResult>;
   getIssue(jira: JiraConfig, key: string): Promise<TaskIssue>;
+  /** Id del campo de sprint de la instancia (`null` si no lo hay); se detecta una vez. */
+  getSprintFieldId(projectKey: string): Promise<string | null>;
 }
 
 export function createIssueReader({ request, baseUrl, maxPages }: IssueReaderOptions): IssueReader {
@@ -297,6 +299,8 @@ export function createIssueReader({ request, baseUrl, maxPages }: IssueReaderOpt
   }
 
   return {
+    getSprintFieldId: findSprintField,
+
     async searchIssues(jira, query, options = {}) {
       const projectKey = jira.projectKey;
       const jql = buildJql(projectKey, query);
