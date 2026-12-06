@@ -34,10 +34,18 @@ El cálculo es una función pura (`computeSprintHistory`, `src/jira/sprintHistor
 - **Vencimiento.** Issues, tableros y sprints vencen a los `JIRA_CACHE_TTL_SECONDS` (por defecto 300; lo lee el gateway). El historial de un sprint **cerrado y completo** (`historyComplete: true`) no vence nunca y no se vuelve a pedir; uno incompleto vence como el resto.
 - **`refresh: true`** ignora la caché, consulta a Jira y actualiza `cachedAt`. En `getSprintHistory` vuelve a pedir también los historiales completos (es un pedido explícito y caro).
 - **`stale: true`.** Si Jira no responde (`JIRA_UNAVAILABLE`: red caída, 5xx, 429 agotado, formato inesperado) y hay un dato guardado, aun vencido, se devuelve ese con su `cachedAt` original. Los demás errores (credenciales, permisos, no encontrado) no se tapan con la caché. En `getSprintHistory` también aplica a los historiales: si Jira no responde, se devuelven los guardados (aunque hayan vencido o se haya pedido `refresh`); si a algún sprint no le queda ninguno, falla.
-- **`invalidate(config, prefixes?)`.** Borra las entradas del proyecto cuya clave empieza con alguno de los prefijos (`issue:DEMO-1`, `search:`, `sprints:`…); sin prefijos, todas menos el historial de sprints cerrados. Lo llamará el servicio de escritura (ATAL-49) tras aplicar un cambio.
+- **`invalidate(config, prefixes?)`.** Borra las entradas del proyecto cuya clave empieza con alguno de los prefijos (`issue:DEMO-1`, `search:`, `sprints:`…); sin prefijos, todas menos el historial de sprints cerrados. Lo llama el servicio de escritura del gateway (ATAL-49) tras aplicar un cambio.
 - **Lecturas simultáneas.** Varias lecturas iguales a la vez comparten un solo pedido a Jira. Un `invalidate` que ocurre mientras se carga un dato evita que ese dato (anterior al cambio) se guarde, y una lectura posterior al `invalidate` no se suma a la que empezó antes. Vale dentro de un mismo proceso.
 - **Poda.** Al crear el lector se borran las entradas pedidas hace más de 30 días, salvo el historial de sprints cerrados. La tabla guarda en claro lo que devuelve Jira (descripciones, asignados, etiquetas) en `data/atalaya.db`, igual que `core_gh_cache` con GitHub.
 - `getSprintHistory` guarda cada sprint por separado: pedir 5 sprints después de 10 no repite pedidos. Al proveedor solo le pide los que faltan (`sprintIds`). `onCalls` cuenta los pedidos de esa parte; con todo en caché recibe 0.
+
+## Escritura en Jira
+
+`JiraProvider` (`TaskProvider`) escribe con `src/jira/writes.ts`: `createIssue`, `updateIssue`, `createLink`, `deleteLink`, `moveIssuesToSprint`, `moveIssuesToBacklog` (hasta 50 claves) y `transitionIssue`. No son lecturas: no se reintentan en un 429 y todo error se traduce a un código (`JIRA_WRITE_FORBIDDEN`, `JIRA_WRITE_INVALID`, `JIRA_ISSUE_NOT_FOUND`, `JIRA_TRANSITION_NOT_AVAILABLE`…). Las claves deben ser del proyecto vinculado.
+
+- **Texto a ADF.** `markdownToSafeAdf` (`src/jira/markdown.ts`) convierte Markdown con `marklassian` (versión exacta, sin `^`) y pasa el resultado por una lista blanca de nodos y marcas: bloquea el nodo de extensión `<adf>`, los enlaces que no sean `http`, `https` o `mailto` y las imágenes externas. Un nodo desconocido se vuelve un párrafo `[contenido no soportado]`. Tope de 32.000 caracteres.
+- **Vínculos.** Para «X bloquea a Y» Jira recibe `inwardIssue = X` y `outwardIssue = Y`; `is_blocked_by` lo invierte. `createLink` lee el vínculo creado para confirmarlo.
+- **Estados.** `transitionIssue` recibe el nombre del estado de destino y busca la transición que llega a él; si no está disponible, 409.
 
 ## Fixtures de Jira
 
