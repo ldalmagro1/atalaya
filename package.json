@@ -27,6 +27,8 @@
     "servicio:iniciar": "node scripts/produccion/control.ts iniciar",
     "servicio:estado": "node scripts/produccion/control.ts estado",
     "respaldo:restaurar": "node scripts/produccion/restaurar.ts",
+    "secretos": "tsx scripts/secretos.ts",
+    "secretos:servicio": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/windows/tareas.ps1 secretos",
     "test": "npm run test --workspaces --if-present && vitest run --dir scripts",
     "test:coverage": "npm run test:coverage --workspaces --if-present && vitest run --dir scripts",
     "typecheck": "npm run typecheck --workspaces --if-present && tsc -p scripts",

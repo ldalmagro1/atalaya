@@ -58,3 +58,20 @@ export { checkJiraProject } from './jira/check.js';
 export type { JiraProject, JiraProvider, JiraSetup } from './jira/types.js';
 export { createTaskProvider } from './tasks/provider.js';
 export type { TaskProvider } from './tasks/types.js';
+export {
+  createEnvSecretStore,
+  createOsSecretStore,
+  createSecretStore,
+  installationId,
+  loadKeyring,
+  parseSecretName,
+  resolveSecretEnv,
+  SECRET_NAMES,
+  SecretStoreError,
+  type Keyring,
+  type KeyringEntry,
+  type OsSecretStoreOptions,
+  type SecretName,
+  type SecretsOptions,
+  type SecretStore,
+} from './secrets/index.js';
