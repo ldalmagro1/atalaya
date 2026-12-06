@@ -7,7 +7,10 @@ Librería compartida por el gateway y los servicios (no es un servicio). Contien
 `SecretStore` (`get`, `set`, `delete`, `list`) guarda los secretos de la plataforma. Los nombres salen de la lista cerrada `SECRET_NAMES` (`GITHUB_TOKEN`, `JIRA_API_TOKEN`, `INTERNAL_TOKEN`); otro nombre se rechaza sin repetirlo. `list` devuelve solo nombres. Dos backends, elegidos con `SECRETS_BACKEND`:
 
 - `env` (por defecto, CI y tests): lee de las variables de entorno, de solo lectura.
-- `os`: Windows Credential Manager mediante `@napi-rs/keyring`, que se carga solo con este backend. Entradas `atalaya/<installationId(raíz del clon)>` + nombre del secreto. Si falta en el almacén pero está en el entorno, se usa y se avisa (sin el valor).
+- `os`: Windows Credential Manager mediante `@napi-rs/keyring`, que se carga solo con este backend. Entradas `atalaya/<installationId(raíz del clon)>` + nombre del secreto. Es del usuario de Windows y su cifrado depende de su contraseña: sirve para tu usuario, no para la cuenta del servicio.
+- `machine` (FIX-05): `secretos.json` en `%ProgramData%\Atalaya\<installationId>` con un valor por secreto, cifrado con DPAPI de ámbito de equipo (`createPowerShellDpapi`: PowerShell del sistema, datos por la entrada estándar). No depende de la contraseña de ninguna cuenta, así que resetearla no lo borra. El acceso lo da la carpeta (la crea `tareas.ps1 secretos` con permisos de solo lectura para la cuenta del servicio).
+
+En `os` y `machine`, si un secreto falta en el almacén pero está en el entorno, se usa y se avisa (sin el valor).
 
 Cada servicio llama a `resolveSecretEnv(nombres, { root })` antes de `loadConfig(env)`: devuelve el entorno del proceso sin ningún secreto salvo los suyos. `loadConfig` sigue siendo síncrono. Los tests usan un doble de `Keyring` (ver `secrets.test.ts`).
 

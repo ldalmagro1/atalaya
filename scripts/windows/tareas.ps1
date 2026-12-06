@@ -3,8 +3,8 @@
 #                  que no puede escribir el codigo.
 #   Actualizacion: cada minuto con la cuenta atalaya-update; atiende los pedidos y, a la hora
 #                  indicada, actualiza.
-#   Secretos:      "secretos" carga, borra, lista o migra los secretos en el almacen de credenciales
-#                  de la cuenta atalaya-servicios (npm run secretos:servicio -- -Operacion set ...).
+#   Secretos:      "secretos" carga, borra, lista o migra los secretos en el almacen de equipo que
+#                  lee la cuenta atalaya-servicios (npm run secretos:servicio -- -Operacion set ...).
 # Ninguna de las dos cuentas es administradora ni puede iniciar sesion. Sus contrasenas son
 # aleatorias, nuevas en cada instalacion o comprobacion, y solo las guarda el Programador de tareas.
 # Todo menos "estado" requiere una consola de PowerShell "como administrador".
@@ -527,77 +527,56 @@ if ($Accion -eq 'desinstalar') {
 
 $node = (Get-Command node).Source
 
-# El almacen de credenciales de Windows es de cada usuario: lo que carga una persona desde su consola
-# no lo lee la cuenta del servicio. Esta accion corre secretos.ts con esa cuenta, en una tarea
-# temporal. El valor viaja en un archivo de un solo uso, dentro de una carpeta nueva creada aqui
-# (no en data/, que la cuenta controla), que solo leen los administradores y esa cuenta.
+# Los secretos de la cuenta del servicio viven en un archivo cifrado con DPAPI de equipo
+# (SECRETS_BACKEND=machine), en %ProgramData%\Atalaya\<id>. No usan el Administrador de credenciales:
+# ese es de cada usuario y se pierde cuando se resetea la contrasena de la cuenta, algo que
+# "instalar" y "comprobar" hacen a proposito. Esta accion corre secretos.ts como administrador,
+# sin tareas ni cambios de contrasena. La carpeta es de los administradores; el servicio solo lee.
+function Assert-Propietario([string]$ruta) {
+    $permitidos = @('BUILTIN\Administrators', 'NT AUTHORITY\SYSTEM', 'NT SERVICE\TrustedInstaller')
+    $propietario = (Get-Acl -LiteralPath $ruta).Owner
+    if ($permitidos -notcontains $propietario) {
+        throw "$ruta es de $propietario y no de un administrador: revisalo y borralo antes de seguir."
+    }
+}
+
+# La carpeta puede haberla creado antes cualquier cuenta (ProgramData deja crear carpetas): no se
+# usa una que ya exista salvo que sea de un administrador y no tenga enlaces.
+function Initialize-CarpetaDeSecretos([string]$directorio, [string]$sid) {
+    $datos = [IO.Path]::GetFullPath($env:ProgramData)
+    $directorio = [IO.Path]::GetFullPath($directorio)
+    if (-not $directorio.StartsWith("$datos\", [StringComparison]::OrdinalIgnoreCase)) {
+        throw "La carpeta de secretos ($directorio) no esta dentro de $datos."
+    }
+    $padre = Split-Path $directorio -Parent
+    foreach ($carpetaSecretos in @($padre, $directorio)) {
+        if (Test-Path -LiteralPath $carpetaSecretos) {
+            Assert-SinEnlaces $carpetaSecretos
+            Assert-Propietario $carpetaSecretos
+        }
+        else { New-Item -ItemType Directory -Path $carpetaSecretos | Out-Null }
+        # Administradores y SYSTEM, todo; la cuenta del servicio, solo leer (sin heredar de ProgramData).
+        Invoke-Icacls $carpetaSecretos /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' "*${sid}:(OI)(CI)RX"
+    }
+}
+
 function Invoke-SecretosDelServicio([string]$node) {
     if (-not $Operacion) { throw 'Falta -Operacion (set, delete, list o migrar).' }
     if ($Operacion -in @('set', 'delete') -and -not $Secreto) { throw "La operacion $Operacion pide -Secreto." }
     $cuenta = Get-LocalUser -Name $cuentaServicios -ErrorAction SilentlyContinue
     if (-not $cuenta) { throw "No existe la cuenta ${cuentaServicios}: primero npm run servicio:instalar." }
-    $sid = $cuenta.SID.Value
-    $temporal = Join-Path $env:ProgramData ('atalaya-secretos-' + [Guid]::NewGuid().ToString('N'))
-    $nombreTarea = "Secretos ($sufijo)"
-    $resultado = Join-Path $temporal 'resultado.json'
-    $archivoValor = Join-Path $temporal 'valor.txt'
-    $argumentos = "--import tsx scripts\secretos.ts $Operacion"
-    if ($Secreto) { $argumentos += " $Secreto" }
-    $argumentos += " --resultado `"$resultado`""
-    if ($Operacion -eq 'migrar') {
-        $confirmar = Read-Host 'Copiar los secretos del .env al almacen de la cuenta del servicio y dejarlos vacios en el .env? [s/N]'
-        if ($confirmar -notmatch '^s(i)?$') { Write-Output 'Cancelado: no se cambio nada.'; return }
-        $argumentos += ' --sin-vaciar --confirmado'
-    }
-    $valor = $null
-    if ($Operacion -eq 'set') {
-        $segura = Read-Host "Valor de $Secreto (no se muestra)" -AsSecureString
-        $valor = [Net.NetworkCredential]::new('', $segura).Password
-        if (-not $valor.Trim()) { throw 'El valor no puede estar vacio.' }
-        $argumentos += " --valor-desde `"$archivoValor`""
-    }
-    New-Item -ItemType Directory -Path $temporal | Out-Null
+    Push-Location $raiz
     try {
-        # Administradores y SYSTEM, todo; la cuenta del servicio, modificar (leer y borrar el valor).
-        Invoke-Icacls $temporal /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' "*${sid}:(OI)(CI)M"
-        if ($null -ne $valor) {
-            [IO.File]::WriteAllText($archivoValor, $valor, (New-Object Text.UTF8Encoding($false)))
-            $valor = $null
-        }
-        Set-ClaveDeCuenta $cuentaServicios
-        $accionTarea = New-ScheduledTaskAction -Execute $node -WorkingDirectory $raiz -Argument $argumentos
-        $ajustes = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
-            -ExecutionTimeLimit (New-TimeSpan -Minutes 5)
-        Register-ScheduledTask -Force -TaskPath $carpeta -TaskName $nombreTarea -Action $accionTarea `
-            -Settings $ajustes -RunLevel Limited -User "$env:COMPUTERNAME\$cuentaServicios" `
-            -Password $claves[$cuentaServicios] | Out-Null
-        $claves.Clear()
-        $inicio = Get-Date
-        Start-ScheduledTask -TaskPath $carpeta -TaskName $nombreTarea
-        $limite = $inicio.AddSeconds(120)
-        while (-not (Test-Path $resultado) -and (Get-Date) -lt $limite) { Start-Sleep -Milliseconds 500 }
-        if (-not (Test-Path $resultado)) {
-            $info = Get-ScheduledTaskInfo -TaskPath $carpeta -TaskName $nombreTarea
-            throw "La tarea no dejo resultado (devolvio $($info.LastTaskResult))."
-        }
-        Assert-SinEnlaces $resultado
-        $datos = Get-Content $resultado -Raw -Encoding UTF8 | ConvertFrom-Json
-        foreach ($linea in @($datos.lineas)) { Write-Output $linea }
-        if (-not $datos.bien) { throw 'La operacion fallo (ver arriba).' }
-        if ($Operacion -eq 'migrar') {
-            $migrados = @($datos.lineas | ForEach-Object { if ($_ -match '^Migrado (\w+)\.$') { $Matches[1] } })
-            if ($migrados.Count) {
-                & $node --import tsx scripts\secretos.ts vaciar-env @migrados --confirmado
-                if ($LASTEXITCODE -ne 0) { throw 'No se pudo vaciar el .env.' }
-            }
-        }
+        $directorio = (& $node --import tsx scripts\secretos.ts ruta-equipo | Select-Object -First 1)
+        if ($LASTEXITCODE -ne 0 -or -not $directorio) { throw 'No se pudo calcular la carpeta de secretos.' }
+        Initialize-CarpetaDeSecretos $directorio $cuenta.SID.Value
+        $argumentos = @('--import', 'tsx', 'scripts\secretos.ts', $Operacion)
+        if ($Secreto) { $argumentos += $Secreto }
+        $argumentos += @('--almacen', 'equipo')
+        & $node @argumentos
+        if ($LASTEXITCODE -ne 0) { throw "La operacion $Operacion fallo (ver arriba)." }
     }
-    finally {
-        $claves.Clear()
-        $valor = $null
-        Remove-TareaAtalaya $nombreTarea | Out-Null
-        if (Test-Path -LiteralPath $temporal) { Remove-Item -LiteralPath $temporal -Recurse -Force }
-    }
+    finally { Pop-Location }
 }
 
 if ($Accion -eq 'secretos') {

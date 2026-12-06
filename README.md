@@ -130,7 +130,7 @@ El `.env` va en la raíz, nunca se sube a Git y cada servicio lee una sola vez, 
 
 La web no lee ninguna. El servidor MCP no lee el `.env`: solo admite `ATALAYA_GATEWAY_URL` en su registro.
 
-**Secretos fuera del `.env` (solo Windows).** Con `SECRETS_BACKEND=os`, `INTERNAL_TOKEN`, `GITHUB_TOKEN` y `JIRA_API_TOKEN` se leen del Administrador de credenciales de Windows y no del `.env`. `npm run secretos -- set|delete|list <NOMBRE>` y `migrar` operan sobre el almacén de tu usuario; `npm run secretos:servicio` (como administrador), sobre el de la cuenta `atalaya-servicios` de la instalación permanente. Detalle en la guía de instalación.
+**Secretos fuera del `.env` (solo Windows).** `INTERNAL_TOKEN`, `GITHUB_TOKEN` y `JIRA_API_TOKEN` pueden salir del `.env`: con `SECRETS_BACKEND=machine` (instalación permanente) se leen de un archivo cifrado con DPAPI de equipo en `%ProgramData%\Atalaya\<id>`, que escribe un administrador con `npm run secretos:servicio` y lee la cuenta `atalaya-servicios`; con `SECRETS_BACKEND=os`, del Administrador de credenciales de tu usuario (`npm run secretos -- set|delete|list <NOMBRE>` y `migrar`). `env` es el valor por defecto. Detalle en la guía de instalación.
 
 ### Pasos manuales
 

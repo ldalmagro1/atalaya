@@ -1,7 +1,7 @@
 /**
- * Comandos de `npm run secretos` (ATAL-94): cargar, borrar y listar los secretos del almacén de
- * credenciales del sistema y migrar los del `.env`. Esta capa no toca la consola, el disco ni el
- * almacén real: recibe todo en el `Contexto`, así que los tests usan dobles. Nunca imprime un valor.
+ * Comandos de `npm run secretos` (ATAL-94, FIX-05): cargar, borrar y listar los secretos del
+ * almacén y migrar los del `.env`. Esta capa no toca la consola, el disco ni el almacén real:
+ * recibe todo en el `Contexto`, así que los tests usan dobles. Nunca imprime un valor.
  */
 import { parseEnv } from 'node:util';
 import {
@@ -13,23 +13,19 @@ import {
 
 export class ErrorDeUso extends Error {}
 
+/** Valor de `SECRETS_BACKEND` que activa cada almacén: `os` (tu usuario) o `machine` (equipo). */
+export type Almacen = 'os' | 'machine';
+
 export interface Contexto {
   almacen: SecretStore;
+  /** Qué escribir en `SECRETS_BACKEND` al migrar. */
+  backend: Almacen;
   /** Pide un valor sin eco. */
   leerOculto(pregunta: string): Promise<string>;
   confirmar(pregunta: string): Promise<boolean>;
   /** El `.env` de la instalación: `null` si no existe. */
   env: { leer(): string | null; escribir(texto: string): void };
   imprimir(linea: string): void;
-}
-
-export interface Opciones {
-  /** Valor ya leído de un archivo temporal (lo usa la tarea de la cuenta de servicio). */
-  valor?: string;
-  /** Migrar copia al almacén sin vaciar el `.env`. */
-  sinVaciar?: boolean;
-  /** No pedir confirmación (la pidió quien invoca). */
-  confirmado?: boolean;
 }
 
 export const USO = [
@@ -61,21 +57,21 @@ export function vaciarEnv(texto: string, nombres: readonly SecretName[]): string
   return resultado;
 }
 
-/** Sin `SECRETS_BACKEND=os` los servicios seguirían buscando los secretos en el `.env`. */
-export function activarAlmacen(texto: string): string {
+/** Sin esto los servicios seguirían buscando los secretos en el `.env`. */
+export function activarAlmacen(texto: string, backend: Almacen): string {
   const linea = /^([ \t]*SECRETS_BACKEND[ \t]*=).*$/m;
-  if (linea.test(texto)) return texto.replace(linea, '$1os');
+  if (linea.test(texto)) return texto.replace(linea, `$1${backend}`);
   const separador = texto === '' || texto.endsWith('\n') ? '' : '\n';
-  return `${texto}${separador}SECRETS_BACKEND=os\n`;
+  return `${texto}${separador}SECRETS_BACKEND=${backend}\n`;
 }
 
-async function guardar(ctx: Contexto, args: string[], opciones: Opciones): Promise<number> {
+async function guardar(ctx: Contexto, args: string[]): Promise<number> {
   if (args.length !== 1) throw new ErrorDeUso('set pide un solo nombre');
   const nombre = parseSecretName(args[0]);
-  const valor = opciones.valor ?? (await ctx.leerOculto(`Valor de ${nombre}: `));
+  const valor = await ctx.leerOculto(`Valor de ${nombre}: `);
   if (valor.trim() === '') throw new ErrorDeUso('El valor no puede estar vacío');
   ctx.almacen.set(nombre, valor.trim());
-  ctx.imprimir(`Guardado ${nombre} en el almacén de credenciales.`);
+  ctx.imprimir(`Guardado ${nombre} en el almacén de secretos.`);
   return 0;
 }
 
@@ -96,7 +92,7 @@ function listar(ctx: Contexto, args: string[]): number {
   return 0;
 }
 
-async function migrar(ctx: Contexto, args: string[], opciones: Opciones): Promise<number> {
+async function migrar(ctx: Contexto, args: string[]): Promise<number> {
   if (args.length !== 0) throw new ErrorDeUso('migrar no lleva argumentos');
   const texto = ctx.env.leer();
   if (texto === null) throw new ErrorDeUso('No hay .env que migrar');
@@ -105,10 +101,8 @@ async function migrar(ctx: Contexto, args: string[], opciones: Opciones): Promis
     ctx.imprimir('El .env no tiene secretos con valor: no hay nada que migrar.');
     return 0;
   }
-  const accion = opciones.sinVaciar
-    ? 'Copiar al almacén'
-    : 'Mover al almacén y dejar vacíos en el .env';
-  if (!opciones.confirmado && !(await ctx.confirmar(`${accion}: ${nombres.join(', ')}. ¿Sigo?`))) {
+  const pregunta = `Mover al almacén y dejar vacíos en el .env: ${nombres.join(', ')}. ¿Sigo?`;
+  if (!(await ctx.confirmar(pregunta))) {
     ctx.imprimir('Cancelado: no se cambió nada.');
     return 1;
   }
@@ -122,27 +116,8 @@ async function migrar(ctx: Contexto, args: string[], opciones: Opciones): Promis
     }
     ctx.imprimir(`Migrado ${nombre}.`);
   }
-  if (opciones.sinVaciar) return 0;
-  ctx.env.escribir(activarAlmacen(vaciarEnv(texto, nombres)));
-  ctx.imprimir('El .env quedó sin esos valores y con SECRETS_BACKEND=os.');
-  return 0;
-}
-
-/** Deja vacíos en el `.env` los nombres indicados (después de migrar con `--sin-vaciar`). */
-async function vaciar(ctx: Contexto, args: string[], opciones: Opciones): Promise<number> {
-  if (args.length === 0) throw new ErrorDeUso('vaciar-env pide al menos un nombre');
-  const nombres = args.map((nombre) => parseSecretName(nombre));
-  const texto = ctx.env.leer();
-  if (texto === null) throw new ErrorDeUso('No hay .env que vaciar');
-  if (
-    !opciones.confirmado &&
-    !(await ctx.confirmar(`Vaciar en el .env: ${nombres.join(', ')}. ¿Sigo?`))
-  ) {
-    ctx.imprimir('Cancelado: no se cambió nada.');
-    return 1;
-  }
-  ctx.env.escribir(activarAlmacen(vaciarEnv(texto, nombres)));
-  ctx.imprimir('El .env quedó sin esos valores y con SECRETS_BACKEND=os.');
+  ctx.env.escribir(activarAlmacen(vaciarEnv(texto, nombres), ctx.backend));
+  ctx.imprimir(`El .env quedó sin esos valores y con SECRETS_BACKEND=${ctx.backend}.`);
   return 0;
 }
 
@@ -150,19 +125,16 @@ export async function ejecutar(
   ctx: Contexto,
   comando: string | undefined,
   args: string[],
-  opciones: Opciones = {},
 ): Promise<number> {
   switch (comando) {
     case 'set':
-      return guardar(ctx, args, opciones);
+      return guardar(ctx, args);
     case 'delete':
       return borrar(ctx, args);
     case 'list':
       return listar(ctx, args);
     case 'migrar':
-      return migrar(ctx, args, opciones);
-    case 'vaciar-env':
-      return vaciar(ctx, args, opciones);
+      return migrar(ctx, args);
     default:
       throw new ErrorDeUso(comando ? `Comando desconocido: ${comando}` : 'Falta el comando');
   }

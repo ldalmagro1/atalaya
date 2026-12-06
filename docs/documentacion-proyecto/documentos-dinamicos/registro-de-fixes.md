@@ -114,3 +114,34 @@ Ver `DECISIONES.md` (FIX-04).
 ### Verificación
 
 Tests de `compareCommits` (paginado, truncado, sin archivos, sha inválido, 404) y de la segunda revisión en el flujo MCP (primera vez sin bloques, commits nuevos, sin commits nuevos, force-push, error de comparación, truncado, revisión descartada, título de hallazgo que intenta cerrar el bloque). Test de la página del repo sin el botón. Vista previa en local revisada por Lucas.
+
+## FIX-05: los secretos de la cuenta del servicio se perdían al resetear su contraseña
+
+**Fecha:** 2026-12-06 · **Rama:** `fix-05-secretos-del-servicio-con-dpapi-de-equipo`
+
+### Síntoma
+
+Tras migrar con `npm run secretos:servicio -- -Operacion migrar` (ATAL-94), el servicio siguió funcionando con los secretos que ya tenía en memoria. En el primer reinicio, el gateway y `pr-reviewer` caían con `INTERNAL_TOKEN: es obligatorio` y `npm run actualizar` hacía rollback («La versión nueva no responde bien: el gateway no responde»). `npm run secretos:servicio -- -Operacion list` devolvía «el almacén no tiene secretos».
+
+### Causa
+
+Los secretos de `atalaya-servicios` estaban en el Administrador de credenciales, que es de cada usuario y se cifra con una clave derivada de su contraseña. `instalar`, `comprobar` y la propia acción `secretos` reseteaban esa contraseña como administrador, y Windows no permite descifrar lo guardado antes de un reseteo hecho así: el almacén quedó vacío. Evidencia: `PasswordLastSet` de la cuenta coincidió con la última llamada y el log del gateway no tiene otro error.
+
+### Cambios
+
+- **Backend `machine`** (`packages/core/src/secrets/`): `secretos.json` con un valor por secreto cifrado con DPAPI de ámbito de equipo (`dpapi.ts`, `machine-store.ts`), en `%ProgramData%\Atalaya\<id>`. `SECRETS_BACKEND` acepta `env`, `os` y `machine`.
+- **`tareas.ps1 secretos`:** ya no registra una tarea ni cambia la contraseña de la cuenta. Prepara la carpeta con permisos (administradores y SYSTEM escriben; `atalaya-servicios` solo lee), rechaza una carpeta preexistente con enlaces o de otro propietario y corre `secretos.ts --almacen equipo` como administrador.
+- **`secretos.ts`:** `--almacen usuario|equipo`; `migrar` deja `SECRETS_BACKEND=os` o `machine` según el almacén. Se quitan `--valor-desde`, `--resultado`, `--sin-vaciar` y `vaciar-env`.
+- **Guía, README, `.env.example`:** `machine` para la instalación permanente; `os` solo para tu usuario.
+
+### Decisión
+
+Ver `DECISIONES.md` (FIX-05).
+
+### Para recuperar una instalación afectada
+
+Poner `SECRETS_BACKEND=env` y los tres valores en el `.env` (los del almacén vaciado no se recuperan), y después `npm run secretos:servicio -- -Operacion migrar` con la versión corregida.
+
+### Verificación
+
+Tests del almacén de equipo (archivo cifrado, entropía, archivo dañado, respaldo del entorno con aviso sin valor, errores sin filtrar), de DPAPI con un ejecutor falso y con el real en Windows, de la selección del backend y de los comandos `secretos`. Corrida real de extremo a extremo (guardar, leer, listar, borrar, nada en claro en el archivo) y análisis de sintaxis de `tareas.ps1`. Sin probar en un equipo real: la carpeta con sus permisos y la lectura por la cuenta del servicio.
