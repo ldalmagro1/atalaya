@@ -36,6 +36,7 @@ export const toolsResponseSchema = z.object({ tools: z.array(ToolManifest) });
 export type ToolsResponse = z.infer<typeof toolsResponseSchema>;
 
 export * from './access.js';
+export * from './backlogChanges.js';
 export * from './claude.js';
 export * from './pulls.js';
 export * from './repoConfig.js';

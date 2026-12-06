@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { JiraOptionsResponse, defaultJiraConfig, defaultRepoConfig } from '@atalaya/contracts';
 import { AppError } from '../lib/errors.js';
-import { createTaskProvider } from '../tasks/provider.js';
 import { createJiraProvider, type JiraFetch } from './client.js';
 
 /** Respuestas inventadas con la forma de la API de Jira; sin red. */
@@ -190,27 +189,6 @@ describe('listBoards', () => {
   it('sin proyecto vinculado: JIRA_NOT_LINKED y no llama a Jira', async () => {
     const { jira, fetchFn } = fakeJira();
     expect((await errorOf(jira.listBoards(defaultRepoConfig()))).code).toBe('JIRA_NOT_LINKED');
-    expect(fetchFn).not.toHaveBeenCalled();
-  });
-});
-
-describe('operaciones de TaskProvider todavía no disponibles', () => {
-  const fetchFn = vi.fn<JiraFetch>();
-  const tasks = createTaskProvider(credentials(fetchFn));
-  const link = { type: 'blocks', key: 'DEMO-2' } as const;
-
-  it.each<[string, () => Promise<unknown>]>([
-    ['ATAL-49', () => tasks.createIssue(linked, { type: 'task', summary: 'x' })],
-    ['ATAL-49', () => tasks.updateIssue(linked, 'DEMO-1', {})],
-    ['ATAL-49', () => tasks.createLink(linked, 'DEMO-1', link)],
-    ['ATAL-49', () => tasks.deleteLink(linked, 'DEMO-1', link)],
-    ['ATAL-49', () => tasks.moveIssuesToSprint(linked, '1', ['DEMO-1'])],
-    ['ATAL-49', () => tasks.moveIssuesToBacklog(linked, ['DEMO-1'])],
-    ['ATAL-49', () => tasks.transitionIssue(linked, 'DEMO-1', 'Done')],
-  ])('responde 501 hasta %s sin llamar a Jira', async (story, call) => {
-    const error = await errorOf(call());
-    expect(error).toMatchObject({ code: 'TASK_OPERATION_NOT_AVAILABLE', status: 501 });
-    expect(error.message).toContain(story);
     expect(fetchFn).not.toHaveBeenCalled();
   });
 });

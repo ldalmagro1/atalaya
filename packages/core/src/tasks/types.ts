@@ -17,8 +17,8 @@ import type {
  * Única puerta de las herramientas al backlog: no saben si detrás hay Jira u otro proveedor.
  * Cada operación recibe la configuración del repositorio y falla con `AppError`.
  *
- * La interfaz está completa desde ATAL-45; las operaciones de escritura (ATAL-49) responden 501
- * `TASK_OPERATION_NOT_AVAILABLE` hasta su historia.
+ * Las operaciones de escritura (ATAL-49) no las llama ninguna herramienta: solo el servicio de
+ * cambios del gateway, tras la confirmación del usuario en la web.
  */
 export interface TaskProvider {
   // Lectura de issues (ATAL-46).
