@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { defaultJiraConfig, defaultRepoConfig, JiraConfig } from '@atalaya/contracts';
 import { AppError } from '../lib/errors.js';
+import { IssueCreatedError } from './errors.js';
 import { createJiraProvider, type JiraFetch } from './client.js';
 import { MAX_KEYS_PER_MOVE } from './writes.js';
 
@@ -194,6 +195,9 @@ describe('createIssue', () => {
     const error = await errorOf(jira.createIssue(config, { type: 'task', summary: 'x' }));
     expect(error.code).toBe('JIRA_UNAVAILABLE');
     expect(error.message).toContain('DEMO-9');
+    // La clave viaja tipada, no solo en el texto, para no perder el rastro ni duplicar.
+    expect(error).toBeInstanceOf(IssueCreatedError);
+    expect((error as IssueCreatedError).createdKey).toBe('DEMO-9');
   });
 
   it('un padre de otro proyecto se rechaza antes de crear', async () => {
@@ -252,13 +256,51 @@ describe('vínculos', () => {
     expect(writes()[0]!.body).toMatchObject({ type: { name: 'Bloquea' } });
   });
 
-  it('si Jira lo creó en sentido contrario, falla con un mensaje claro', async () => {
-    const reversed = { id: '1', type: { name: 'Blocks' }, inwardIssue: { key: 'DEMO-2' } };
-    const { jira } = fakeJira(links([reversed]));
-    const error = await errorOf(
-      jira.createLink(config, 'DEMO-1', { type: 'blocks', key: 'DEMO-2' }),
-    );
-    expect(error.message).toContain('sentido');
+  describe('vínculo creado en sentido contrario', () => {
+    const reversed = { id: '700', type: { name: 'Blocks' }, inwardIssue: { key: 'DEMO-2' } };
+    /** Antes del POST no hay vínculos; después, solo el que quedó al revés. */
+    const reversedAfterPost = (remove: Handler): Record<string, Handler> => {
+      let created = false;
+      return {
+        'POST /rest/api/3/issueLink': () => {
+          created = true;
+          return noContent();
+        },
+        'GET /rest/api/3/issue/DEMO-1': () =>
+          json({ fields: { issuelinks: created ? [reversed] : [] } }),
+        'DELETE /rest/api/3/issueLink/700': remove,
+      };
+    };
+
+    it('falla y borra lo recién creado para no dejarlo mal puesto', async () => {
+      const { jira, writes } = fakeJira(reversedAfterPost(noContent));
+      const error = await errorOf(
+        jira.createLink(config, 'DEMO-1', { type: 'blocks', key: 'DEMO-2' }),
+      );
+      expect(error.message).toContain('sentido contrario');
+      expect(error.message).toContain('se borró');
+      expect(writes().map((call) => `${call.method} ${call.path}`)).toEqual([
+        'POST /rest/api/3/issueLink',
+        'DELETE /rest/api/3/issueLink/700',
+      ]);
+    });
+
+    it('si tampoco se puede borrar, lo dice para que se revise en Jira', async () => {
+      const { jira } = fakeJira(reversedAfterPost(() => json({}, 500)));
+      const error = await errorOf(
+        jira.createLink(config, 'DEMO-1', { type: 'blocks', key: 'DEMO-2' }),
+      );
+      expect(error.message).toContain('no se pudo borrar');
+    });
+
+    it('no borra un vínculo que ya existía antes', async () => {
+      const { jira, writes } = fakeJira({
+        'POST /rest/api/3/issueLink': noContent,
+        'GET /rest/api/3/issue/DEMO-1': () => json({ fields: { issuelinks: [reversed] } }),
+      });
+      await errorOf(jira.createLink(config, 'DEMO-1', { type: 'blocks', key: 'DEMO-2' }));
+      expect(writes().every((call) => call.method !== 'DELETE')).toBe(true);
+    });
   });
 
   it('borra el vínculo por su id', async () => {
@@ -350,8 +392,8 @@ describe('errores de escritura', () => {
     [401, 'JIRA_AUTH', 502],
     [403, 'JIRA_WRITE_FORBIDDEN', 403],
     [404, 'JIRA_ISSUE_NOT_FOUND', 404],
-    [500, 'JIRA_UNAVAILABLE', 502],
-    [429, 'JIRA_UNAVAILABLE', 502],
+    [500, 'JIRA_WRITE_UNCONFIRMED', 502],
+    [429, 'JIRA_WRITE_UNCONFIRMED', 502],
   ])('traduce el estado %i a %s', async (status, code, httpStatus) => {
     const { jira } = put(() => json({ message: TOKEN }, status));
     const error = await errorOf(jira.updateIssue(config, 'DEMO-1', edit));
@@ -377,7 +419,7 @@ describe('errores de escritura', () => {
       fetchFn: () => Promise.reject(new Error(`falló ${TOKEN} ${BASE}`)),
     });
     const error = await errorOf(failing.updateIssue(config, 'DEMO-1', edit));
-    expect(error.code).toBe('JIRA_UNAVAILABLE');
+    expect(error.code).toBe('JIRA_WRITE_UNCONFIRMED');
     expect(error.message).toContain('antes de reintentar');
     expect(error.message).not.toContain(TOKEN);
     expect(error.message).not.toContain(BASE);

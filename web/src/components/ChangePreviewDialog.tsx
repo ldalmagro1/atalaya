@@ -133,7 +133,13 @@ export function ChangePreviewDialog({ changeId, onClose, onChanged, onLoaded }: 
   const data = preview.data;
   const pending = data?.status === 'pending';
   const canApply =
-    data !== null && pending && data.writeEnabled && !data.hasConflicts && !applying && !applied;
+    data !== null &&
+    pending &&
+    data.writeEnabled &&
+    !data.hasConflicts &&
+    !preview.loading &&
+    !applying &&
+    !applied;
 
   async function apply() {
     if (!data) return;
@@ -145,6 +151,13 @@ export function ChangePreviewDialog({ changeId, onClose, onChanged, onLoaded }: 
       onChanged?.(result);
     } catch (error) {
       setFailure(error instanceof Error ? error : new Error(String(error)));
+      // Con la vista previa vieja cada clic repetiría el 409: se relee, y se confirma sobre lo nuevo.
+      if (
+        error instanceof ApiRequestError &&
+        (error.code === 'PREVIEW_MISMATCH' || error.code === 'CONFLICT')
+      ) {
+        preview.reload();
+      }
     } finally {
       setApplying(false);
     }
@@ -211,9 +224,11 @@ export function ChangePreviewDialog({ changeId, onClose, onChanged, onLoaded }: 
                 <Notice variant={applied.status === 'applied' ? 'success' : 'error'}>
                   {applied.status === 'applied'
                     ? 'Los cambios se aplicaron en Jira.'
-                    : applied.status === 'partially_applied'
-                      ? 'Se aplicó solo una parte: la operación que falló detuvo el resto. Lo aplicado se puede deshacer desde el historial.'
-                      : 'No se aplicó ningún cambio.'}
+                    : applied.results.some((result) => result.status === 'unconfirmed')
+                      ? 'No se pudo confirmar si una operación se aplicó: revisa el issue en Jira. Lo aplicado, y lo que sí se haya aplicado, se puede deshacer desde el historial.'
+                      : applied.status === 'partially_applied'
+                        ? 'Se aplicó solo una parte: la operación que falló detuvo el resto. Lo aplicado se puede deshacer desde el historial.'
+                        : 'No se aplicó ningún cambio.'}
                 </Notice>
                 <ChangeResults change={applied} />
               </>

@@ -323,7 +323,10 @@ describe('aplicar y deshacer no son herramientas MCP', () => {
     await service.app.close();
   });
 
-  const SUSPECT = /backlog|apply|undo|aplicar|deshacer|change/i;
+  /** Lo único que ofrece el servicio de prueba: nada de cambios al backlog. */
+  const EXPECTED_TOOLS = ['pr_reviewer_get_pr', 'pr_reviewer_save_draft'];
+  const EXPECTED_PROMPTS = ['pr_reviewer_review'];
+  const sorted = (entries: { name: string }[]) => entries.map((entry) => entry.name).sort();
 
   it('GET /api/mcp/manifest no los lista', async () => {
     const res = await gateway.inject({
@@ -332,8 +335,9 @@ describe('aplicar y deshacer no son herramientas MCP', () => {
       headers: { [MCP_CLIENT_HEADER]: MCP_CLIENT_VALUE },
     });
     const body = res.json() as { tools: { name: string }[]; prompts: { name: string }[] };
-    expect(body.tools.length).toBeGreaterThan(0);
-    for (const entry of [...body.tools, ...body.prompts]) expect(entry.name).not.toMatch(SUSPECT);
+    // Lista exacta: una herramienta de más, aplicar o deshacer incluidas, rompe este test.
+    expect(sorted(body.tools)).toEqual(EXPECTED_TOOLS);
+    expect(sorted(body.prompts)).toEqual(EXPECTED_PROMPTS);
     expect(JSON.stringify(body)).not.toMatch(/backlog-changes/);
   });
 
@@ -348,8 +352,8 @@ describe('aplicar y deshacer no son herramientas MCP', () => {
     const client = new Client({ name: 'prueba', version: '0.0.0' });
     await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
     const { tools } = await client.listTools();
-    expect(tools.length).toBeGreaterThan(0);
-    for (const tool of tools) expect(tool.name).not.toMatch(SUSPECT);
+    // El servidor MCP ofrece exactamente lo del manifiesto, sin nada propio del gateway.
+    expect(sorted(tools)).toEqual(EXPECTED_TOOLS);
     for (const name of ['backlog_changes_apply', 'backlog_changes_undo', 'gateway_backlog_apply']) {
       const result = await client.callTool({ name, arguments: { id: 1 } });
       expect(result.isError).toBe(true);

@@ -8,7 +8,7 @@ import type {
   TaskLinkType,
 } from '@atalaya/contracts';
 import { AppError } from '../lib/errors.js';
-import { jiraQueryMessage, translateWriteStatus } from './errors.js';
+import { IssueCreatedError, jiraQueryMessage, translateWriteStatus } from './errors.js';
 import { ISSUE_KEY, SPRINT_ID, translateType, type IssueReader } from './issues.js';
 import { markdownToSafeAdf } from './markdown.js';
 import type { JiraRequest, SendOptions } from './request.js';
@@ -118,7 +118,20 @@ export function createIssueWriter({ request, issues }: IssueWriterOptions): Issu
     schema: z.ZodType<T>,
     issueKey?: string,
   ): Promise<T> {
-    const res = await call(jira, path, {}, issueKey);
+    let res: Response;
+    try {
+      res = await call(jira, path, {}, issueKey);
+    } catch (error) {
+      // Una lectura que falla no escribió nada: no es un fallo «sin confirmar».
+      if (error instanceof AppError && error.code === 'JIRA_WRITE_UNCONFIRMED') {
+        throw new AppError(
+          'JIRA_UNAVAILABLE',
+          'No se pudo leer de Jira. Reintente más tarde.',
+          502,
+        );
+      }
+      throw error;
+    }
     const parsed = schema.safeParse(await res.json().catch(() => null));
     if (!parsed.success) {
       throw new AppError('JIRA_UNAVAILABLE', 'Jira respondió con un formato inesperado.', 502);
@@ -221,7 +234,7 @@ export function createIssueWriter({ request, issues }: IssueWriterOptions): Issu
       const created = createdSchema.safeParse(await res.json().catch(() => null));
       if (!created.success || !ISSUE_KEY.test(created.data.key)) {
         throw new AppError(
-          'JIRA_UNAVAILABLE',
+          'JIRA_WRITE_UNCONFIRMED',
           'Jira respondió con un formato inesperado al crear el issue. Revise el proyecto antes de reintentar.',
           502,
         );
@@ -230,10 +243,9 @@ export function createIssueWriter({ request, issues }: IssueWriterOptions): Issu
         return await issues.getIssue(jira, created.data.key);
       } catch {
         // El issue existe: quien llama debe saberlo para no crear un duplicado al reintentar.
-        throw new AppError(
-          'JIRA_UNAVAILABLE',
+        throw new IssueCreatedError(
+          created.data.key,
           `El issue ${created.data.key} se creó en Jira, pero no se pudo leer después.`,
-          502,
         );
       }
     },
@@ -259,12 +271,31 @@ export function createIssueWriter({ request, issues }: IssueWriterOptions): Issu
         inwardIssue: { key: from },
         outwardIssue: { key: to },
       };
+      const existing = new Set((await findLinkEntries(jira, key)).map((entry) => entry.id));
       await call(jira, '/rest/api/3/issueLink', { method: 'POST', body }, key);
       const entries = await findLinkEntries(jira, key);
       if (!entries.some((entry) => matches(entry, shape, other))) {
+        // Quedó al revés: se borra lo recién creado para no dejar un vínculo mal puesto.
+        const wrong = entries.filter(
+          (entry) =>
+            !existing.has(entry.id) &&
+            entry.type.name === shape.name &&
+            (entry.outwardIssue?.key === other || entry.inwardIssue?.key === other) &&
+            /^\d+$/.test(entry.id),
+        );
+        let removed = wrong.length > 0;
+        for (const entry of wrong) {
+          try {
+            await call(jira, `/rest/api/3/issueLink/${entry.id}`, { method: 'DELETE' }, key);
+          } catch {
+            removed = false;
+          }
+        }
         throw new AppError(
           'JIRA_UNAVAILABLE',
-          `Jira creó el vínculo entre ${key} y ${other}, pero no en el sentido pedido. Revíselo en Jira.`,
+          removed
+            ? `Jira creó el vínculo entre ${key} y ${other} en el sentido contrario; se borró y no quedó nada. Revise el tipo de vínculo.`
+            : `Jira creó el vínculo entre ${key} y ${other} en el sentido contrario y no se pudo borrar. Revíselo en Jira.`,
           502,
         );
       }

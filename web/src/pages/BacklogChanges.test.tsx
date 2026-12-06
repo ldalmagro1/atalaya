@@ -139,6 +139,103 @@ describe('historial de cambios al backlog', () => {
     expect(screen.getByRole('button', { name: 'Ocultar detalle' })).toBeTruthy();
   });
 
+  it('el detalle nombra el campo del responsable en español, no assigneeId', async () => {
+    fakeGateway({
+      ...repoRoutes(),
+      ...history(
+        change(2, {
+          status: 'applied',
+          ops: [
+            {
+              type: 'update_fields',
+              key: 'DEMO-1',
+              before: { assigneeId: null },
+              after: { assigneeId: 'abc123' },
+            },
+          ],
+          results: [{ status: 'applied' }],
+        }),
+      ),
+    });
+    renderApp('/repos/1/backlog-changes');
+    await userEvent.click(await screen.findByRole('button', { name: 'Ver detalle' }));
+    expect(screen.getByText('Editar DEMO-1 (responsable)')).toBeTruthy();
+    expect(screen.queryByText(/assigneeId/)).toBeNull();
+  });
+
+  it('el diálogo de deshacer incluye lo que falló al deshacer y no los issues creados', async () => {
+    const ops: BacklogChange['ops'] = [
+      { type: 'create_issue', draft: { type: 'story', summary: 'Historia nueva' } },
+      {
+        type: 'update_fields',
+        key: 'DEMO-1',
+        before: { summary: 'a' },
+        after: { summary: 'b' },
+      },
+      {
+        type: 'update_fields',
+        key: 'DEMO-2',
+        before: { summary: 'c' },
+        after: { summary: 'd' },
+      },
+    ];
+    fakeGateway({
+      ...repoRoutes(),
+      ...history(
+        change(2, {
+          status: 'applied',
+          ops,
+          results: [
+            { status: 'applied', createdKey: 'DEMO-9' },
+            { status: 'undone' },
+            { status: 'undo_failed', code: 'CONFLICT', message: 'cambió' },
+          ],
+        }),
+      ),
+    });
+    renderApp('/repos/1/backlog-changes');
+    await userEvent.click(await screen.findByRole('button', { name: 'Deshacer' }));
+    const dialog = await screen.findByRole('dialog');
+    const items = within(dialog)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent);
+    expect(items).toEqual(['Editar DEMO-2 (título)']);
+  });
+
+  it('una operación sin confirmar se ve en el detalle y entra en el diálogo de deshacer', async () => {
+    const ops: BacklogChange['ops'] = [
+      { type: 'update_fields', key: 'DEMO-1', before: { summary: 'a' }, after: { summary: 'b' } },
+    ];
+    fakeGateway({
+      ...repoRoutes(),
+      ...history(
+        change(2, {
+          status: 'partially_applied',
+          ops,
+          results: [
+            { status: 'unconfirmed', code: 'JIRA_WRITE_UNCONFIRMED', message: 'Revise Jira.' },
+          ],
+        }),
+      ),
+    });
+    renderApp('/repos/1/backlog-changes');
+    await userEvent.click(await screen.findByRole('button', { name: 'Ver detalle' }));
+    expect(screen.getByText('Sin confirmar')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Editar DEMO-1 (título)']);
+  });
+
+  it('un cambio que se está aplicando se ve como Aplicando', async () => {
+    fakeGateway({ ...repoRoutes(), ...history(change(3, { status: 'applying' })) });
+    renderApp('/repos/1/backlog-changes');
+    expect(await screen.findByText('Aplicando')).toBeTruthy();
+  });
+
   it('deshacer pide confirmación y llama al gateway', async () => {
     const undo = vi.fn(() =>
       jsonResponse(change(2, { status: 'undone', results: [{ status: 'undone' }] })),
@@ -272,6 +369,38 @@ describe('vista previa de un cambio', () => {
     );
     expect(await within(dialog).findByText('DEMO-1: Título')).toBeTruthy();
     expect(within(dialog).getByText(/No se pudo aplicar/)).toBeTruthy();
+  });
+
+  it('tras un 409 PREVIEW_MISMATCH relee la vista previa y confirma con el hash nuevo', async () => {
+    const NEW_HASH = 'b'.repeat(64);
+    let reads = 0;
+    const bodies: unknown[] = [];
+    fakeGateway({
+      ...repoRoutes(),
+      ...history(change(3)),
+      'GET /api/backlog-changes/3/preview': () => {
+        reads += 1;
+        return jsonResponse(preview({ previewHash: reads === 1 ? HASH : NEW_HASH }));
+      },
+      'POST /api/backlog-changes/3/apply': (body) => {
+        bodies.push(body);
+        return bodies.length === 1
+          ? apiError(409, 'PREVIEW_MISMATCH')
+          : jsonResponse(change(3, { status: 'applied', results: [{ status: 'applied' }] }));
+      },
+    });
+    const dialog = await open();
+    const confirm = () =>
+      within(dialog).findByRole('button', { name: 'Confirmar y aplicar en Jira' });
+    await userEvent.click(await confirm());
+    await waitFor(() => expect(reads).toBe(2));
+    // Con la vista previa nueva, confirmar manda el hash nuevo y no repite el 409.
+    await waitFor(async () =>
+      expect((await confirm()) as HTMLButtonElement).toHaveProperty('disabled', false),
+    );
+    await userEvent.click(await confirm());
+    expect(await within(dialog).findByText('Los cambios se aplicaron en Jira.')).toBeTruthy();
+    expect(bodies).toEqual([{ previewHash: HASH }, { previewHash: NEW_HASH }]);
   });
 
   it('un cambio ya aplicado se puede ver pero no volver a aplicar', async () => {

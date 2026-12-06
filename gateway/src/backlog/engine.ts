@@ -9,10 +9,22 @@ import type {
   Repo,
   RepoConfig,
 } from '@atalaya/contracts';
-import { AppError, type CachedTaskReader, type TaskProvider } from '@atalaya/core';
+import {
+  AppError,
+  IssueCreatedError,
+  type CachedTaskReader,
+  type TaskProvider,
+} from '@atalaya/core';
 import { repoNotFound } from '../routes/repos.js';
-import { buildPreview, driftedFields, keysOf, readJiraState } from './preview.js';
-import type { BacklogChangeStore } from './store.js';
+import {
+  buildPreview,
+  driftedFields,
+  hasLink,
+  keysOf,
+  placementOf,
+  readJiraState,
+} from './preview.js';
+import type { BacklogChangeStore, ChangeOutcome } from './store.js';
 
 const ISSUE_KEY = /^[A-Z][A-Z0-9_]*-[1-9]\d{0,9}$/;
 const SPRINT_ID = /^[1-9]\d{0,17}$/;
@@ -116,13 +128,44 @@ async function revert(op: ChangeOp, config: RepoConfig, jira: BacklogJira): Prom
       return;
     }
     case 'add_link':
-      await tasks.deleteLink(config, op.key, op.link);
+    case 'remove_link': {
+      // Deshacer agregar quita el vínculo, y deshacer quitar lo vuelve a crear: solo si sigue como
+      // lo dejó la operación (si alguien ya lo quitó o lo puso, no hay nada que pisar).
+      const adding = op.type === 'add_link';
+      const exists = hasLink(await current(op.key), op.link);
+      if (exists !== adding) {
+        throw conflict(
+          `El vínculo de ${op.key} con ${op.link.key} ${adding ? 'ya no existe' : 'ya existe'} en Jira: no se deshace para no pisarlo.`,
+          'CONFLICT',
+        );
+      }
+      if (adding) await tasks.deleteLink(config, op.key, op.link);
+      else await tasks.createLink(config, op.key, op.link);
       return;
-    case 'remove_link':
-      await tasks.createLink(config, op.key, op.link);
-      return;
+    }
     case 'move_to_sprint':
-    case 'move_to_backlog':
+    case 'move_to_backlog': {
+      const state = await readJiraState([op], config, jira.reader);
+      const destination = op.type === 'move_to_sprint' ? op.sprintId : null;
+      const moved: string[] = [];
+      for (const { key, sprintId } of op.before) {
+        const issue = state.issues.get(key);
+        if (!issue) throw conflict(`El issue ${key} ya no existe en Jira.`, 'CONFLICT');
+        if (placementOf(issue, state) !== destination) {
+          moved.push(key);
+        } else if (sprintId !== null && !state.sprints?.has(sprintId)) {
+          throw conflict(
+            `El sprint ${sprintId} ya no está abierto: ${key} no se devuelve para no sacarlo del trabajo vigente.`,
+            'CONFLICT',
+          );
+        }
+      }
+      if (moved.length > 0) {
+        throw conflict(
+          `${moved.join(', ')} se movió en Jira después de aplicar: no se deshace para no pisarlo.`,
+          'CONFLICT',
+        );
+      }
       for (const [sprintId, keys] of bySprint(op.before)) {
         if (sprintId === null) {
           if (op.type === 'move_to_sprint') await tasks.moveIssuesToBacklog(config, keys);
@@ -131,6 +174,7 @@ async function revert(op: ChangeOp, config: RepoConfig, jira: BacklogJira): Prom
         }
       }
       return;
+    }
     case 'transition': {
       const issue = await current(op.key);
       if (issue.status.name.toLowerCase() !== op.after.toLowerCase()) {
@@ -145,11 +189,47 @@ async function revert(op: ChangeOp, config: RepoConfig, jira: BacklogJira): Prom
   }
 }
 
+const INTERRUPTED = 'Se estaba aplicando cuando se cortó: revise en Jira si se hizo.';
+
+/**
+ * Estado final de un cambio según el resultado de cada operación. Lo que no se intentó queda
+ * `skipped`. Una operación sin confirmar cuenta como posiblemente aplicada: el cambio queda
+ * aplicado en parte, para poder revisarlo en Jira y deshacerlo.
+ */
+function outcomeOf(results: OpResult[], at: Date): ChangeOutcome {
+  const settled = results.map((result): OpResult =>
+    result.status === 'pending' ? { status: 'skipped' } : result,
+  );
+  const applied = settled.filter((result) => result.status === 'applied').length;
+  const unconfirmed = settled.filter((result) => result.status === 'unconfirmed').length;
+  const status: ChangeStatus =
+    applied === settled.length
+      ? 'applied'
+      : applied + unconfirmed > 0
+        ? 'partially_applied'
+        : 'failed';
+  return {
+    status,
+    results: settled,
+    appliedAt: applied + unconfirmed > 0 ? at.toISOString() : null,
+  };
+}
+
 export function createBacklogEngine(options: BacklogEngineOptions): BacklogEngine {
   const { store, repos, jira } = options;
   const now = options.now ?? (() => new Date());
   /** Una aplicación o un deshacer a la vez por cambio; solo vale dentro del proceso. */
   const running = new Set<number>();
+
+  // Un cambio en `applying` al arrancar quedó a medias porque el gateway se cortó: se resuelve con
+  // lo que se alcanzó a guardar y lo que no se confirmó queda marcado para revisarlo en Jira.
+  try {
+    for (const change of store.listByStatus('applying')) {
+      store.save(change.id, ['applying'], outcomeOf(change.results, now()));
+    }
+  } catch {
+    // Una fila ilegible no debe impedir que el gateway arranque.
+  }
 
   function repoOf(change: BacklogChange): { repo: Repo; config: RepoConfig } {
     const repo = repos.get(change.repoId);
@@ -288,29 +368,56 @@ export function createBacklogEngine(options: BacklogEngineOptions): BacklogEngin
             { conflicts },
           );
         }
-        const results: OpResult[] = change.ops.map(() => ({ status: 'skipped' }));
-        let failed = false;
-        let appliedCount = 0;
+        // Se marca `applying` antes de escribir en Jira y el resultado de cada operación se guarda
+        // apenas termina: si el gateway se corta, al arrancar se sabe qué se alcanzó a hacer.
+        const results: OpResult[] = change.ops.map(() => ({ status: 'pending' }));
+        const progress = (): void => {
+          if (!store.save(id, ['applying'], { status: 'applying', results })) {
+            throw conflict(
+              'El cambio se modificó mientras se aplicaba: puede haber operaciones ya aplicadas en Jira, revíselo allí antes de reintentar.',
+              'CHANGE_NOT_PENDING',
+            );
+          }
+        };
+        if (!store.save(id, ['pending'], { status: 'applying', results })) {
+          throw conflict('El cambio se modificó mientras se aplicaba.', 'CHANGE_NOT_PENDING');
+        }
+        let stopped = false;
         for (const [index, op] of change.ops.entries()) {
-          if (failed) break;
+          // Marca de «en curso»: si el gateway se corta aquí, esta operación queda sin confirmar.
+          results[index] = { status: 'unconfirmed', message: INTERRUPTED };
+          progress();
           try {
             results[index] = { status: 'applied', ...(await execute(op, config, live.tasks)) };
-            appliedCount += 1;
           } catch (error) {
-            results[index] = { status: 'failed', ...failureOf(error) };
-            failed = true;
+            if (error instanceof IssueCreatedError) {
+              // El issue existe aunque no se pudo leer: se guarda su clave para no perder el
+              // rastro ni crear un duplicado al reintentar.
+              results[index] = {
+                status: 'applied',
+                createdKey: error.createdKey,
+                message: failureOf(error).message,
+              };
+            } else if (error instanceof AppError && error.code === 'JIRA_WRITE_UNCONFIRMED') {
+              // Red o 5xx: la escritura pudo haberse aplicado. No es lo mismo que un rechazo.
+              results[index] = { status: 'unconfirmed', ...failureOf(error) };
+              stopped = true;
+            } else {
+              results[index] = { status: 'failed', ...failureOf(error) };
+              stopped = true;
+            }
           }
+          progress();
+          if (stopped) break;
         }
         // Aunque haya fallado, lo aplicado pudo cambiar issues que la caché todavía conserva.
         live.reader.invalidate(config);
-        const status: ChangeStatus = !failed
-          ? 'applied'
-          : appliedCount > 0
-            ? 'partially_applied'
-            : 'failed';
-        const appliedAt = appliedCount > 0 ? now().toISOString() : null;
-        if (!store.save(id, ['pending'], { status, results, appliedAt })) {
-          throw conflict('El cambio se modificó mientras se aplicaba.', 'CHANGE_NOT_PENDING');
+        const outcome = outcomeOf(results, now());
+        if (!store.save(id, ['applying'], outcome)) {
+          throw conflict(
+            'El cambio se modificó mientras se aplicaba y no se pudo guardar el resultado: puede haber operaciones ya aplicadas en Jira, revíselo allí antes de reintentar.',
+            'CHANGE_NOT_PENDING',
+          );
         }
         return store.require(id);
       });
@@ -341,7 +448,7 @@ export function createBacklogEngine(options: BacklogEngineOptions): BacklogEngin
         }
         const results = change.results.map((result): OpResult => ({ ...result }));
         const undoable = (index: number) =>
-          ['applied', 'undo_failed'].includes(results[index]?.status ?? '');
+          ['applied', 'undo_failed', 'unconfirmed'].includes(results[index]?.status ?? '');
         const indexes = [...change.ops.keys()].reverse().filter(undoable);
         if (indexes.every((index) => change.ops[index]!.type === 'create_issue')) {
           throw conflict(
@@ -353,21 +460,34 @@ export function createBacklogEngine(options: BacklogEngineOptions): BacklogEngin
         for (const index of indexes) {
           const op = change.ops[index]!;
           if (op.type === 'create_issue') {
-            results[index] = { ...results[index]!, status: 'not_undoable' };
+            // Uno sin confirmar no tiene clave conocida: se deja como está para revisarlo en Jira.
+            if (results[index]!.status === 'applied') {
+              results[index] = { ...results[index]!, status: 'not_undoable' };
+            }
             continue;
           }
           if (stopped) break;
+          const wasUnconfirmed = results[index]!.status === 'unconfirmed';
           try {
             await revert(op, config, live);
             results[index] = { status: 'undone' };
           } catch (error) {
-            results[index] = { ...results[index]!, status: 'undo_failed', ...failureOf(error) };
-            stopped = true;
+            if (wasUnconfirmed && error instanceof AppError && error.code === 'CONFLICT') {
+              // Jira no está como lo habría dejado la operación: seguramente no se aplicó. Se deja
+              // sin confirmar, con el motivo, y se sigue con las demás.
+              results[index] = { status: 'unconfirmed', ...failureOf(error) };
+            } else {
+              results[index] = { ...results[index]!, status: 'undo_failed', ...failureOf(error) };
+              stopped = true;
+            }
           }
         }
         live.reader.invalidate(config);
         const pendingUndo = results.some(
-          (result) => result.status === 'applied' || result.status === 'undo_failed',
+          (result) =>
+            result.status === 'applied' ||
+            result.status === 'undo_failed' ||
+            result.status === 'unconfirmed',
         );
         const status: ChangeStatus = pendingUndo ? change.status : 'undone';
         const outcome = {

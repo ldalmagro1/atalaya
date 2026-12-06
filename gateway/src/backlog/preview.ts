@@ -48,6 +48,9 @@ export interface JiraState {
   sprints: Map<string, TaskSprint> | null;
 }
 
+/** Lo que escribe el lector de Jira en lugar de un contenido que no soporta (adf.ts de core). */
+const UNSUPPORTED_TEXT = '[contenido no soportado]';
+
 const clip = (text: string) =>
   text.length > MAX_VALUE_CHARS ? `${text.slice(0, MAX_VALUE_CHARS)}…` : text;
 const quoted = (text: string) => `«${text.length > 80 ? `${text.slice(0, 80)}…` : text}»`;
@@ -155,7 +158,7 @@ function show(field: keyof TaskIssueChanges, value: unknown, issue?: TaskIssue):
   return clip(String(value));
 }
 
-const hasLink = (issue: TaskIssue, link: TaskLink) =>
+export const hasLink = (issue: TaskIssue, link: TaskLink) =>
   issue.links.some((found) => found.type === link.type && found.key === link.key);
 
 const linkText = (key: string, link: TaskLink) => `${key} ${LINK_LABELS[link.type]} ${link.key}`;
@@ -191,6 +194,11 @@ function describe(op: ChangeOp, index: number, state: JiraState): PreviewOp {
     case 'update_fields': {
       const issue = state.issues.get(op.key) ?? undefined;
       const conflicts = issue ? driftedFields(issue, op.before) : [];
+      // Lo que la lectura no soporta (menciones, paneles, medios…) llega como un marcador: escribir
+      // la descripción lo dejaría en Jira como texto y se perdería el contenido real.
+      if ('description' in op.after && issue?.description?.includes(UNSUPPORTED_TEXT)) {
+        conflicts.push('Descripción con contenido no soportado');
+      }
       const rows = (Object.keys(op.after) as (keyof TaskIssueChanges)[]).map(
         (field): PreviewRow => ({
           label: FIELD_LABELS[field],
