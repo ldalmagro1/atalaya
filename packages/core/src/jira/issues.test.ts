@@ -241,6 +241,56 @@ describe('searchIssues', () => {
     });
   });
 
+  it('un issue casi vacío se traduce con valores por defecto', async () => {
+    const sparse = {
+      id: '9',
+      key: 'DEMO-9',
+      fields: {
+        summary: null,
+        description: 'texto plano',
+        issuetype: null,
+        status: null,
+        assignee: { accountId: 'acc-2' },
+        labels: null,
+        parent: { key: 'DEMO-1' },
+        issuelinks: null,
+        created: '2026-12-01T10:00:00.000Z',
+        updated: '2026-12-01T10:00:00.000Z',
+        resolutiondate: null,
+        [SPRINT_FIELD]: 'no es una lista',
+      },
+    };
+    const h = harness([json(200, { issues: [sparse] })]);
+    const { issues } = await h.provider.searchIssues(config(), ALL);
+    expect(issues[0]).toMatchObject({
+      summary: '',
+      description: 'texto plano',
+      type: 'other',
+      status: { name: 'Sin estado', category: 'todo' },
+      assignee: { id: 'acc-2', name: '' },
+      labels: [],
+      links: [],
+      sprintIds: [],
+      parentKey: 'DEMO-1',
+      epicKey: null,
+    });
+  });
+
+  it('descarta los elementos de sprint sin id y los vínculos sin issue', async () => {
+    const odd = issue('DEMO-1', {
+      [SPRINT_FIELD]: [null, { id: true }, { id: '8' }],
+      issuelinks: [{ type: { name: 'Blocks' } }, { type: { name: 'Relates' } }],
+    });
+    const h = harness([json(200, { issues: [odd] })]);
+    const { issues } = await h.provider.searchIssues(config(), ALL);
+    expect(issues[0]).toMatchObject({ sprintIds: ['8'], links: [] });
+  });
+
+  it('una fecha o una URL inválida es JIRA_UNAVAILABLE', async () => {
+    const h = harness([json(200, { issues: [issue('DEMO-1', { created: 'ayer' })] })]);
+    expect((await errorOf(h.provider.searchIssues(config(), ALL))).code).toBe('JIRA_UNAVAILABLE');
+  });
+
   it('solo traduce los vínculos del blockLinkType configurado', async () => {
     const linked = issue('DEMO-1', {
       issuelinks: [
@@ -314,6 +364,36 @@ describe('searchIssues', () => {
     expect(fieldCalls).toHaveLength(1);
   });
 
+  it('el campo de sprint también reintenta el 429', async () => {
+    const fields = [json(429, {}, { 'retry-after': '3' }), sprintFields.clone()];
+    const h = harness([json(200, { issues: [] })]);
+    h.fetchFn.mockImplementation(async (url) =>
+      url.endsWith('/field') ? fields.shift()! : json(200, { issues: [] }),
+    );
+    await h.provider.searchIssues(config(), ALL);
+    expect(h.sleep).toHaveBeenCalledWith(3000);
+  });
+
+  it('un 403 al leer los campos es JIRA_FORBIDDEN y se vuelve a intentar después', async () => {
+    const h = harness([json(200, { issues: [] })]);
+    const fields = [json(403, {}), sprintFields.clone()];
+    h.fetchFn.mockImplementation(async (url) =>
+      url.endsWith('/field') ? fields.shift()! : json(200, { issues: [] }),
+    );
+    expect((await errorOf(h.provider.searchIssues(config(), ALL))).code).toBe('JIRA_FORBIDDEN');
+    await expect(h.provider.searchIssues(config(), ALL)).resolves.toMatchObject({ issues: [] });
+    expect(h.searchBodies()).toHaveLength(1);
+  });
+
+  it('unos campos con forma inesperada son JIRA_UNAVAILABLE', async () => {
+    const h = harness([], json(200, { no: 'es una lista' }));
+    expect((await errorOf(h.provider.searchIssues(config(), ALL))).code).toBe('JIRA_UNAVAILABLE');
+    const broken = harness([], new Response('no es json', { status: 200 }));
+    expect((await errorOf(broken.provider.searchIssues(config(), ALL))).code).toBe(
+      'JIRA_UNAVAILABLE',
+    );
+  });
+
   it('una respuesta con forma inesperada es JIRA_UNAVAILABLE', async () => {
     const h = harness([json(200, { issues: [{ id: 1 }] })]);
     const error = await errorOf(h.provider.searchIssues(config(), ALL));
@@ -345,6 +425,13 @@ describe('getIssue', () => {
     const h = harness([json(404, { errorMessages: ['no existe'] })]);
     const error = await errorOf(h.provider.getIssue(config(), 'DEMO-5'));
     expect(error).toMatchObject({ code: 'JIRA_ISSUE_NOT_FOUND', status: 404 });
+  });
+
+  it('un issue de otro proyecto no llega a Jira', async () => {
+    const h = harness([]);
+    const error = await errorOf(h.provider.getIssue(config(), 'OTRO-5'));
+    expect(error.code).toBe('JIRA_ISSUE_NOT_FOUND');
+    expect(h.fetchFn).not.toHaveBeenCalled();
   });
 
   it('una clave mal formada no llega a Jira', async () => {

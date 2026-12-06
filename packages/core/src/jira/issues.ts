@@ -254,21 +254,27 @@ export function createIssueReader({ request, baseUrl, maxPages }: IssueReaderOpt
 
   /** El id del campo de sprint cambia en cada instancia: se lo reconoce una vez y se recuerda. */
   function findSprintField(projectKey: string): Promise<string | null> {
-    sprintField ??= request
-      .get('/rest/api/3/field', projectKey, fieldsSchema)
-      .then((fields) => {
-        const field = fields.find(
-          (candidate) =>
-            candidate.schema?.custom === 'com.pyxis.greenhopper.jira:gh-sprint' ||
-            (candidate.custom === true && candidate.name.trim().toLowerCase() === 'sprint'),
-        );
-        return field?.id ?? null;
-      })
-      .catch((error: unknown) => {
-        sprintField = null;
-        throw error;
-      });
+    sprintField ??= loadSprintField(projectKey).catch((error: unknown) => {
+      sprintField = null;
+      throw error;
+    });
     return sprintField;
+  }
+
+  /** Igual que las demás lecturas: reintenta los 429 y traduce los errores de issues. */
+  async function loadSprintField(projectKey: string): Promise<string | null> {
+    const res = await request.send('/rest/api/3/field', projectKey, { retry: true });
+    if (!res.ok) throw await failure(res, projectKey);
+    const parsed = fieldsSchema.safeParse(await json(res, projectKey));
+    if (!parsed.success) {
+      throw new AppError('JIRA_UNAVAILABLE', 'Jira respondió con un formato inesperado.', 502);
+    }
+    const field = parsed.data.find(
+      (candidate) =>
+        candidate.schema?.custom === 'com.pyxis.greenhopper.jira:gh-sprint' ||
+        (candidate.custom === true && candidate.name.trim().toLowerCase() === 'sprint'),
+    );
+    return field?.id ?? null;
   }
 
   const fieldList = (jira: JiraConfig, sprint: string | null) => [
@@ -328,7 +334,10 @@ export function createIssueReader({ request, baseUrl, maxPages }: IssueReaderOpt
 
     async getIssue(jira, key) {
       const projectKey = jira.projectKey;
-      if (!ISSUE_KEY.test(key)) throw translateIssueStatus(404, projectKey, { issueKey: key });
+      // Solo issues del proyecto vinculado, igual que `searchIssues`.
+      if (!ISSUE_KEY.test(key) || !key.startsWith(`${projectKey}-`)) {
+        throw translateIssueStatus(404, projectKey, { issueKey: key });
+      }
       const sprint = await findSprintField(projectKey);
       const query = new URLSearchParams({ fields: fieldList(jira, sprint).join(',') });
       const path = `/rest/api/3/issue/${encodeURIComponent(key)}?${query}`;

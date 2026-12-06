@@ -132,6 +132,29 @@ describe('adfToMarkdown', () => {
     expect(adfToMarkdown(doc(deep))).toContain(UNSUPPORTED);
   });
 
+  it('usa valores por defecto cuando faltan atributos', () => {
+    const empty = (type: string, extra: object = {}) => ({ type, ...extra });
+    expect(adfToMarkdown(doc(empty('heading', { content: [text('T')] })))).toBe('# T');
+    expect(
+      adfToMarkdown(
+        doc(empty('orderedList', { content: [empty('listItem', { content: [p(text('a'))] })] })),
+      ),
+    ).toBe('1. a');
+    expect(adfToMarkdown(doc(empty('bulletList')))).toBeNull();
+    expect(adfToMarkdown(doc(p(empty('mention'))))).toBe('@usuario');
+    expect(adfToMarkdown(doc(p({ type: 'emoji', attrs: { shortName: ':ok:' } })))).toBe(':ok:');
+    expect(adfToMarkdown(doc(p(empty('emoji'))))).toBeNull();
+    expect(adfToMarkdown(doc(p(empty('inlineCard'))))).toBe(UNSUPPORTED);
+    expect(adfToMarkdown(doc(p(empty('text'))))).toBeNull();
+    expect(adfToMarkdown(doc(empty('table')))).toBeNull();
+    expect(
+      adfToMarkdown(doc(empty('codeBlock', { content: [empty('hardBreak'), text('x')] }))),
+    ).toBe('```\nx\n```');
+    expect(adfToMarkdown(doc(p(text('a', [{ type: 'link' }, { type: 'otra' }]))))).toBe('a');
+    expect(adfToMarkdown(doc(p(text('a', [{ type: 'link', attrs: { href: 5 } }]))))).toBe('a');
+    expect(adfToMarkdown(doc(p({ type: 'text', text: 7 })))).toBeNull();
+  });
+
   it('no deja pasar HTML: el texto queda como texto', () => {
     expect(adfToMarkdown(doc(p(text('<script>x</script>'))))).toBe('<script>x</script>');
   });

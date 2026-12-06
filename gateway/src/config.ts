@@ -73,7 +73,7 @@ export interface JiraCredentials {
   readonly email: string;
   readonly apiToken: string;
   /** Tope de páginas por búsqueda (`JIRA_MAX_PAGES`). */
-  readonly maxPages: number;
+  readonly maxPages?: number;
 }
 
 export interface GatewayConfig {
