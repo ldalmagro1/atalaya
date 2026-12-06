@@ -31,7 +31,13 @@ export function RequestModal({
 }) {
   const detail = useAsync((signal) => reviewerApi.pull(repo, pull.number, signal), [pull.number]);
   return (
-    <Modal open wide title={`Pedir revisión del PR #${pull.number}`} onClose={onClose}>
+    <Modal
+      open
+      wide
+      hideScrollbar
+      title={`Pedir revisión del PR #${pull.number}`}
+      onClose={onClose}
+    >
       <div className="space-y-4">
         <p className="break-words text-text-600">{pull.title}</p>
         {detail.error ? (
@@ -89,7 +95,7 @@ function RequestForm({ repo, pull }: { repo: Repo; pull: PullDetailResponse }) {
     <div className="space-y-4">
       <fieldset className="space-y-2">
         <legend className="font-bold">Archivos a revisar</legend>
-        <ul className="max-h-64 space-y-1 overflow-y-auto rounded-xl border border-background-300 bg-background-50 p-2">
+        <ul className="scrollbar-none max-h-64 space-y-1 overflow-y-auto rounded-xl border border-background-300 bg-background-50 p-2">
           {pull.files.map((file) => (
             <li key={file.filename}>
               <label className="flex items-center gap-2">

@@ -142,3 +142,13 @@
     @apply text-xl;
   }
 }
+
+@layer utilities {
+  /* Sin barra visible; el contenido sigue desplazándose con rueda, teclado y táctil. */
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+}

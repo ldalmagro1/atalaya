@@ -89,6 +89,9 @@ describe('pull requests', () => {
     const alert = await screen.findByText(/supera el umbral de 600/);
     expect(alert.textContent).toMatch(/~\d+ caracteres/);
     expect(alert.closest('[role="alert"]')).toBeTruthy();
+    // El diálogo y la lista de archivos se desplazan sin mostrar su barra.
+    expect(screen.getByRole('dialog').className).toContain('scrollbar-none');
+    expect(checkbox(/grande/).closest('ul')?.className).toContain('scrollbar-none');
     expect(copyButtons().every((item) => !item.disabled)).toBe(true);
     expect(checkbox(/NOTAS\.md/).checked).toBe(false);
     expect(checkbox(/package-lock/).checked).toBe(false);

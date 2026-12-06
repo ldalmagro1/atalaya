@@ -112,6 +112,8 @@ export function createHistoryReader({
       const result: SprintHistory[] = [];
       if (closed.length > 0) {
         const sprintFieldId = await issues.getSprintFieldId(projectKey);
+        // Un issue arrastrado reaparece en varios sprints: su historial se pide una sola vez.
+        const changelogCache = new Map<string, Promise<ChangeEvent[] | null>>();
         const statusCategories = new Map(
           (await listStatuses(request, projectKey)).map((s) => [s.name, s.category] as const),
         );
@@ -119,7 +121,12 @@ export function createHistoryReader({
           const found = await issues.searchIssues(jira, { scope: 'sprint', sprintId: sprint.id });
           const changelogs = new Map<string, ChangeEvent[] | null>();
           for (const issue of found.issues) {
-            changelogs.set(issue.key, await readChangelog(projectKey, issue.key));
+            let pending = changelogCache.get(issue.key);
+            if (!pending) {
+              pending = readChangelog(projectKey, issue.key);
+              changelogCache.set(issue.key, pending);
+            }
+            changelogs.set(issue.key, await pending);
           }
           const history = computeSprintHistory({
             sprint,

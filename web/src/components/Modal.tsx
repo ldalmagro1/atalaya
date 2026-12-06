@@ -8,13 +8,22 @@ interface ModalProps {
   onClose: () => void;
   /** Para contenido largo: más ancho. */
   wide?: boolean;
+  /** Oculta la barra de desplazamiento del diálogo; el contenido sigue desplazándose. */
+  hideScrollbar?: boolean;
   children: ReactNode;
 }
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])';
 
-export function Modal({ open, title, onClose, wide = false, children }: ModalProps) {
+export function Modal({
+  open,
+  title,
+  onClose,
+  wide = false,
+  hideScrollbar = false,
+  children,
+}: ModalProps) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -62,7 +71,7 @@ export function Modal({ open, title, onClose, wide = false, children }: ModalPro
         aria-labelledby={titleId}
         className={`relative max-h-full w-full overflow-y-auto rounded-xl border border-background-200 bg-background-100 p-6 shadow-sm ${
           wide ? 'max-w-3xl' : 'max-w-lg'
-        }`}
+        }${hideScrollbar ? ' scrollbar-none' : ''}`}
       >
         <div className="mb-4 flex items-start justify-between gap-4">
           <h2 id={titleId}>{title}</h2>

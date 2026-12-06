@@ -175,6 +175,16 @@ describe('listSprints', () => {
     expect(h.fetchFn.mock.calls[0]![0]).toContain('state=active');
   });
 
+  it.each([403, 404])(
+    'un tablero borrado o sin permiso (%i) responde JIRA_BOARD_NOT_FOUND',
+    async (status) => {
+      const h = harness([on('/sprint', () => json(status, {}))]);
+      const error = await errorOf(h.provider.listSprints(config()));
+      expect(error).toMatchObject({ code: 'JIRA_BOARD_NOT_FOUND', status: 404 });
+      expect(error.message).not.toContain('proyecto');
+    },
+  );
+
   it('un tablero kanban responde JIRA_BOARD_NO_SPRINTS', async () => {
     const h = harness([
       on('/sprint', () => json(400, { errorMessages: ['The board does not support sprints'] })),
@@ -339,6 +349,17 @@ describe('getSprintHistory', () => {
     const h = harness(routes());
     expect(await h.provider.getSprintHistory(config(), { lastClosed: 0 })).toEqual([]);
     expect(h.fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('el historial de un issue que reaparece en varios sprints se pide una sola vez', async () => {
+    const both = routes([
+      on('/search/jql', () => json(200, { isLast: true, issues: [rawIssue('DEMO-1', [1, 2])] })),
+    ]);
+    const h = harness(both);
+    const history = await h.provider.getSprintHistory(config(), { lastClosed: 2 });
+    expect(history).toHaveLength(2);
+    const urls = h.fetchFn.mock.calls.map(([url]) => url);
+    expect(urls.filter((url) => url.includes('DEMO-1/changelog'))).toHaveLength(1);
   });
 
   it('sin historial disponible de un issue no falla y marca historyComplete false', async () => {

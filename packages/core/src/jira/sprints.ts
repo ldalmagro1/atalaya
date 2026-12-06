@@ -45,6 +45,14 @@ export async function listBoardSprints(
     const path = `/rest/agile/1.0/board/${encodeURIComponent(boardId)}/sprint?${query}`;
     const res = await request.send(path, projectKey, { retry: true });
     if (!res.ok) {
+      // El tablero guardado puede haberse borrado o la cuenta perder el acceso.
+      if (res.status === 403 || res.status === 404) {
+        throw new AppError(
+          'JIRA_BOARD_NOT_FOUND',
+          'El tablero configurado ya no existe o la cuenta no tiene permiso para verlo: elíjalo de nuevo en la configuración.',
+          404,
+        );
+      }
       // Un tablero kanban no admite sprints: Jira responde 400.
       if (res.status === 400) {
         const detail = await jiraQueryMessage(res);

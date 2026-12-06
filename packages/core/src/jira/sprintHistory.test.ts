@@ -128,7 +128,7 @@ describe('computeSprintHistory', () => {
       removed: { points: 8, issues: 1 },
       // A-1 con los puntos finales (5) y A-2 (2).
       completed: { points: 7, issues: 2 },
-      carriedOver: ['A-4'],
+      carriedOver: ['A-4', 'A-5'],
       historyComplete: true,
     });
   });
@@ -175,13 +175,62 @@ describe('computeSprintHistory', () => {
     expect(history.added.issues).toBe(1);
   });
 
+  it('los totales cuadran: comprometido + agregado - quitado = completado + arrastrado', () => {
+    const history = computeSprintHistory(handMade());
+    const inClose = history.committed.issues + history.added.issues - history.removed.issues;
+    expect(inClose).toBe(history.completed.issues + history.carriedOver.length);
+  });
+
+  it('un issue sin terminar que se devolvió al backlog al cerrar cuenta como arrastrado', () => {
+    const input = handMade();
+    input.issues = [issue('B-1', { sprintIds: [] }), issue('B-2', { sprintIds: ['7'] })];
+    input.changelogs = new Map([
+      [
+        'B-1',
+        [
+          inSprint('2026-10-30T10:00:00.000Z', '', '7'),
+          // Jira lo saca del sprint al cerrarlo, unos segundos después de `completeDate`.
+          inSprint('2026-11-16T12:00:30.000Z', '7', ''),
+        ],
+      ],
+      // Sin ningún sprint siguiente: nadie lo sumó a otro sprint.
+      ['B-2', [inSprint('2026-10-30T10:00:00.000Z', '', '7')]],
+    ]);
+    const history = computeSprintHistory(input);
+    expect(history.carriedOver).toEqual(['B-1', 'B-2']);
+    expect(history.removed.issues).toBe(0);
+    expect(history.completed.issues).toBe(0);
+  });
+
+  it('un estado histórico que ya no existe en el proyecto deja el sprint incompleto', () => {
+    const input = handMade();
+    input.issues = [issue('B-1')];
+    input.changelogs = new Map([
+      [
+        'B-1',
+        [
+          inSprint('2026-10-30T10:00:00.000Z', '', '7'),
+          status('2026-11-04T10:00:00.000Z', 'To Do', 'Estado Viejo'),
+          status('2026-11-20T10:00:00.000Z', 'Estado Viejo', 'To Do'),
+        ],
+      ],
+    ]);
+    const history = computeSprintHistory(input);
+    expect(history.historyComplete).toBe(false);
+    expect(history.completed.issues).toBe(0);
+    expect(computeSprintHistory({ ...input, doneStatuses: ['Estado Viejo'] })).toMatchObject({
+      historyComplete: true,
+      completed: { issues: 1 },
+    });
+  });
+
   it('sin campo de puntos devuelve las cantidades, points en null y historyComplete false', () => {
     const history = computeSprintHistory({ ...handMade(), pointsFieldId: null });
     expect(history.committed).toEqual({ points: null, issues: 4 });
     expect(history.added).toEqual({ points: null, issues: 1 });
     expect(history.removed).toEqual({ points: null, issues: 1 });
     expect(history.completed).toEqual({ points: null, issues: 2 });
-    expect(history.carriedOver).toEqual(['A-4']);
+    expect(history.carriedOver).toEqual(['A-4', 'A-5']);
     expect(history.historyComplete).toBe(false);
   });
 
@@ -202,7 +251,7 @@ describe('computeSprintHistory', () => {
     expect(history.historyComplete).toBe(false);
     expect(history.committed.issues).toBe(5);
     expect(history.completed.issues).toBe(2);
-    expect(history.carriedOver).toEqual(['A-3', 'A-4']);
+    expect(history.carriedOver).toEqual(['A-3', 'A-4', 'A-5']);
   });
 
   it('sin fechas del sprint no calcula por tiempo y marca el sprint incompleto', () => {

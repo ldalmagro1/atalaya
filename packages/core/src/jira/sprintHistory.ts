@@ -51,9 +51,6 @@ export interface SprintHistoryInput {
   statusCategories: ReadonlyMap<string, TaskStatusCategory>;
 }
 
-/** Jira mueve los issues sin terminar al sprint siguiente al cerrar: se tolera este desfase. */
-export const CLOSE_TOLERANCE_MS = 60_000;
-
 const parseIds = (value: string | null | undefined): Set<string> =>
   new Set((value ?? '').split(/[\s,]+/).filter(Boolean));
 
@@ -69,8 +66,6 @@ interface Timeline {
   joinedBetween(id: string, after: number, until: number): boolean;
   points(at: number): number | null;
   statusName(at: number): string;
-  /** Se agregó un sprint nuevo a partir de `from`. */
-  movedOnAfter(id: string, from: number): boolean;
 }
 
 function buildTimeline(
@@ -123,13 +118,6 @@ function buildTimeline(
       for (const change of statusChanges) if (change.at <= at) name = change.to;
       return name;
     },
-    movedOnAfter(id, from) {
-      return sprintChanges.some(
-        (change) =>
-          change.at >= from &&
-          [...change.to].some((other) => other !== id && !change.from.has(other)),
-      );
-    },
   };
 }
 
@@ -153,6 +141,10 @@ export function computeSprintHistory(input: SprintHistoryInput): SprintHistory {
   const carriedOver: string[] = [];
   let complete = hasDates && pointsAvailable;
 
+  const isKnownStatus = (name: string, issue: HistoryIssue): boolean =>
+    input.doneStatuses.includes(name) ||
+    input.statusCategories.has(name) ||
+    name === issue.statusName;
   const isDone = (name: string, issue: HistoryIssue): boolean => {
     if (input.doneStatuses.includes(name)) return true;
     const category =
@@ -175,7 +167,7 @@ export function computeSprintHistory(input: SprintHistoryInput): SprintHistory {
         issue.statusCategory === 'done' &&
         (!hasDates || issue.resolvedAt === null || Date.parse(issue.resolvedAt) <= close);
       if (doneNow) add(completed, issue.points);
-      else if (issue.sprintIds.some((id) => id !== sprint.id)) carriedOver.push(issue.key);
+      else carriedOver.push(issue.key);
       continue;
     }
     const timeline = buildTimeline(issue, events, sprintFieldId, pointsFieldId);
@@ -187,11 +179,11 @@ export function computeSprintHistory(input: SprintHistoryInput): SprintHistory {
       add(removed, timeline.points(close));
     }
     if (!inClose) continue;
-    const done = isDone(timeline.statusName(close), issue);
-    if (done) add(completed, timeline.points(close));
-    else if (timeline.movedOnAfter(sprint.id, close - CLOSE_TOLERANCE_MS)) {
-      carriedOver.push(issue.key);
-    }
+    const statusAtClose = timeline.statusName(close);
+    if (isDone(statusAtClose, issue)) add(completed, timeline.points(close));
+    else carriedOver.push(issue.key);
+    // Un estado que ya no existe en el proyecto no se puede clasificar: no se asume que no está terminado.
+    if (!isKnownStatus(statusAtClose, issue)) complete = false;
   }
 
   return {

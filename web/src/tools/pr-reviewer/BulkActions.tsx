@@ -10,16 +10,17 @@ export function BulkActions({
   onChange,
 }: {
   accept: string;
-  discard: string;
+  /** Sin él no se ofrece descartar de una vez. */
+  discard?: string;
   /** El nombre de la sección: sus botones son más chicos; los generales van en negrita. */
   section?: string;
   disabled: boolean;
   onChange: (status: FindingStatus) => void;
 }) {
   const actions = [
-    { label: accept, status: 'accepted' },
-    { label: discard, status: 'discarded' },
-  ] as const;
+    { label: accept, status: 'accepted' as const },
+    ...(discard ? [{ label: discard, status: 'discarded' as const }] : []),
+  ];
   // Mismo ancho en los generales y en los de cada sección: quedan en columnas.
   const className = section
     ? buttonClass('secondary', 'w-40', 'small')

@@ -166,7 +166,6 @@ export function ReportView({
             <div className="flex flex-wrap gap-2">
               <BulkActions
                 accept="Aceptar todo"
-                discard="Descartar todo"
                 disabled={busy}
                 onChange={(status) => void bulk(review.findings, status)}
               />
