@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import {
   DEFAULT_BLOCK_LINK_TYPE,
   type JiraConfig,
@@ -220,7 +221,14 @@ function OptionsForm({
           />
           <p className="text-sm text-text-600">
             Permite que las herramientas propongan cambios en Jira. Cada cambio se confirma antes de
-            aplicarse.
+            aplicarse.{' '}
+            <Link
+              to={`/repos/${repoId}/backlog-changes`}
+              className="text-accent-600 hover:text-accent-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
+            >
+              Ver el historial de cambios
+            </Link>
+            .
           </p>
         </div>
 

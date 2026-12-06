@@ -35,10 +35,10 @@ export const BASE_FIELDS = [
   'resolutiondate',
 ] as const;
 
-const ISSUE_KEY = /^[A-Z][A-Z0-9_]*-[1-9]\d{0,9}$/;
-const SPRINT_ID = /^[1-9]\d{0,17}$/;
+export const ISSUE_KEY = /^[A-Z][A-Z0-9_]*-[1-9]\d{0,9}$/;
+export const SPRINT_ID = /^[1-9]\d{0,17}$/;
 
-const issueTypeSchema = z.looseObject({
+export const issueTypeSchema = z.looseObject({
   name: z.string().optional(),
   subtask: z.boolean().optional(),
   hierarchyLevel: z.number().optional(),
@@ -126,7 +126,9 @@ export function toIso(date: string): string {
 const isEpic = (type: z.infer<typeof issueTypeSchema> | null | undefined) =>
   type?.hierarchyLevel === 1 || type?.name?.toLowerCase() === 'epic';
 
-function translateType(type: z.infer<typeof issueTypeSchema> | null | undefined): TaskIssueType {
+export function translateType(
+  type: z.infer<typeof issueTypeSchema> | null | undefined,
+): TaskIssueType {
   if (type?.subtask) return 'subtask';
   if (isEpic(type)) return 'epic';
   return TYPES[type?.name?.toLowerCase() ?? ''] ?? 'other';

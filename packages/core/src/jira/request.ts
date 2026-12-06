@@ -21,8 +21,10 @@ const BASE_WAIT_MS = 1_000;
 export interface SendOptions {
   /** Reintenta los 429 respetando `Retry-After` (hasta 3 veces). */
   retry?: boolean;
-  /** Si se da, el pedido es un `POST` con este cuerpo JSON. */
+  /** Si se da, el pedido lleva este cuerpo JSON y, sin `method`, es un `POST`. */
   body?: unknown;
+  /** Por defecto `GET`, o `POST` con cuerpo. Solo la escritura usa `PUT` y `DELETE`. */
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
 }
 
 export interface JiraRequest {
@@ -52,7 +54,7 @@ export function createJiraRequest(options: JiraRequestOptions): JiraRequest {
     const hasBody = send.body !== undefined;
     try {
       return await fetchFn(`${baseUrl}${path}`, {
-        method: hasBody ? 'POST' : 'GET',
+        method: send.method ?? (hasBody ? 'POST' : 'GET'),
         headers: {
           Authorization: authorization,
           Accept: 'application/json',

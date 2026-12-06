@@ -182,16 +182,17 @@ En producción no corren Vite ni `tsx`: el gateway sirve la web compilada y la A
 
 Con `npm run dev`, la web queda en `http://127.0.0.1:5173` y habla solo con el gateway.
 
-| Ruta                  | Qué muestra                                                                                                        |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `/`                   | Los repositorios guardados, el botón para agregar uno y los avisos de GitHub y de problemas                        |
-| `/repos/nuevo`        | El alta de un repositorio y, al registrarlo, la verificación de acceso a GitHub                                    |
-| `/repos/:id`          | El `README.md` del repositorio o la herramienta elegida en la barra (`?tool=`), con los botones abajo a la derecha |
-| `/repos/:id/settings` | La configuración del repositorio: GitHub, Jira, descripción, contexto, herramientas y eliminarlo                   |
-| `/configuracion`      | El acceso a `/claude` y a los chequeos `/configuracion/estado` (plataforma) y `/configuracion/version`             |
-| `/claude`             | Cómo registrar el servidor MCP en Claude Code y qué herramientas y prompts expone                                  |
-| `/tools/:toolId/*`    | Las páginas propias de cada herramienta                                                                            |
-| `/dev/componentes`    | Muestra de componentes; solo en desarrollo, no existe en el build de producción                                    |
+| Ruta                         | Qué muestra                                                                                                         |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `/`                          | Los repositorios guardados, el botón para agregar uno y los avisos de GitHub y de problemas                         |
+| `/repos/nuevo`               | El alta de un repositorio y, al registrarlo, la verificación de acceso a GitHub                                     |
+| `/repos/:id`                 | El `README.md` del repositorio o la herramienta elegida en la barra (`?tool=`), con los botones abajo a la derecha  |
+| `/repos/:id/backlog-changes` | Los cambios al backlog de Jira que propusieron las herramientas: revisarlos, aplicarlos, descartarlos y deshacerlos |
+| `/repos/:id/settings`        | La configuración del repositorio: GitHub, Jira, descripción, contexto, herramientas y eliminarlo                    |
+| `/configuracion`             | El acceso a `/claude` y a los chequeos `/configuracion/estado` (plataforma) y `/configuracion/version`              |
+| `/claude`                    | Cómo registrar el servidor MCP en Claude Code y qué herramientas y prompts expone                                   |
+| `/tools/:toolId/*`           | Las páginas propias de cada herramienta                                                                             |
+| `/dev/componentes`           | Muestra de componentes; solo en desarrollo, no existe en el build de producción                                     |
 
 La barra superior tiene la configuración, el tema y, fuera del inicio, el desplegable de repositorios; con un repositorio elegido muestra además las herramientas, y solo se abren las habilitadas en él. Cómo suma sus pantallas una herramienta está en [`web/src/tools/README.md`](web/src/tools/README.md).
 
@@ -277,7 +278,18 @@ El repositorio guarda además dos textos en Markdown: `context` (hasta 50000 car
 
 `GET /api/repos/:id/jira/options` devuelve lo que se puede elegir para el proyecto vinculado: `boards`, `pointsField`, `linkTypes` y `statuses`. Solo lee de Jira. Responde con los errores de `jira/check` (`JIRA_AUTH`, `JIRA_PROJECT_NOT_FOUND`, 503 sin credenciales) y 400 `JIRA_NOT_LINKED` sin vínculo.
 
-Las herramientas no conocen Jira: usan `TaskProvider` (`createTaskProvider` de `@atalaya/core`) y el modelo neutral de `packages/contracts/src/tasks.ts`. Funcionan la lectura de issues, `listBoards`, `listSprints`, `getSprintIssues` y `getSprintHistory` (con `boardId`; sin él responden `JIRA_BOARD_NOT_CONFIGURED`; las reglas del historial están en `packages/core/README.md`). Las operaciones de escritura responden 501 `TASK_OPERATION_NOT_AVAILABLE` hasta ATAL-49.
+Las herramientas no conocen Jira: usan `TaskProvider` (`createTaskProvider` de `@atalaya/core`) y el modelo neutral de `packages/contracts/src/tasks.ts`. Funcionan la lectura de issues, `listBoards`, `listSprints`, `getSprintIssues` y `getSprintHistory` (con `boardId`; sin él responden `JIRA_BOARD_NOT_CONFIGURED`; las reglas del historial están en `packages/core/README.md`). Las operaciones de escritura (`createIssue`, `updateIssue`, `createLink`, `deleteLink`, `moveIssuesToSprint`, `moveIssuesToBacklog`, `transitionIssue`) existen en `TaskProvider`, pero las herramientas no las llaman directo: proponen un cambio al servicio de escritura (abajo).
+
+### Cambios al backlog de Jira
+
+Ninguna herramienta escribe en Jira por su cuenta. Propone un cambio y el usuario lo revisa y lo aplica desde la web:
+
+1. La herramienta hace `POST /internal/backlog-changes` al gateway (con el token interno) con un `ChangeSet`: `repoId`, `originTool`, `title`, un `summary` opcional (un párrafo corto que explica el cambio, redactado por quien lo propone) y de 1 a 50 operaciones tipadas: `create_issue`, `update_fields` (título, descripción, puntos, responsable, etiquetas), `add_link`, `remove_link`, `move_to_sprint`, `move_to_backlog` y `transition`. Cada edición lleva su `before` y su `after`. El gateway lo valida, lo guarda como `pending` y devuelve `{ id, reviewUrl }`.
+2. La web (`/repos/:id/backlog-changes`, y un aviso en la página del repositorio si hay pendientes) muestra la vista previa: el antes es lo que Jira tiene ahora y el después es lo propuesto. Si algún campo cambió en Jira desde la propuesta, queda marcado y no se puede aplicar (409 `CONFLICT`); el cambio se puede descartar.
+3. **Confirmar** manda el `previewHash` de lo mostrado; si no coincide con lo que el gateway recalcula, responde 409 `PREVIEW_MISMATCH`. Las operaciones se aplican en orden y se detienen en la primera que falla: el estado queda `applied`, `partially_applied` o `failed`, con el resultado de cada operación. Después se invalida la caché de Jira.
+4. **Deshacer** revierte en orden inverso lo que se aplicó, salvo `create_issue` (hay que borrar el issue en Jira). Si alguien cambió después un issue editado o una transición, esa operación no se pisa y queda para reintentar.
+
+Reglas: aplicar, deshacer y descartar son solo de la web (`POST /api/backlog-changes/:id/apply|undo|discard`, con `Origin` de la web) y no existen como herramientas MCP; aplicar y deshacer exigen `jira.writeEnabled`. Los textos se convierten a ADF con una lista blanca de nodos. El historial de un repositorio guarda hasta 200 cambios (`GET /api/backlog-changes?repo=ID`).
 
 ## Lectura de GitHub
 

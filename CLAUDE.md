@@ -57,6 +57,7 @@ TypeScript estricto; npm workspaces; Node 24+; Fastify + zod; SQLite con better-
 - Tailwind con la paleta de tokens (`text`, `background`, `primary`, `secondary`, `accent`) y tema claro/oscuro por clase `dark`. Usar tokens semánticos, no colores fijos; no hay colores fijos, tampoco para estados (ver `DECISIONES.md`).
 - Tipografía: títulos `font-heading font-bold`, resto `font-body font-normal`. Solo existen `font-normal` y `font-bold`, y los tamaños `text-sm`, `text-base`, `text-xl`, `text-2xl`, `text-3xl`, `text-4xl`, `text-5xl`. Prohibido `text-xs`, `text-lg`, `font-medium`, `font-semibold`, `font-sans`.
 - Excepción: lo que se refiere a GitHub usa `font-github` (la fuente del sistema que usa GitHub), su marca (`components/GitHub.tsx`) y, en los botones, la variante `github` con los tokens `github-*`.
+- Las barras de desplazamiento de los diálogos y de las listas con altura máxima son invisibles (utilidad `scrollbar-none`; `Modal` la aplica siempre); el contenido sigue desplazándose.
 
 ## Definición de terminado
 

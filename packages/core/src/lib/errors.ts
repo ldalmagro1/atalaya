@@ -8,6 +8,8 @@ export interface ErrorDetails {
   /** Tamaño de un texto que supera el límite de GitHub al publicar, y el límite. */
   chars?: number;
   max?: number;
+  /** Solo en `CONFLICT` (ATAL-49): qué campos de qué issue cambiaron en Jira desde la propuesta. */
+  conflicts?: { opIndex: number; key: string; fields: string[] }[];
 }
 
 /** Error de aplicación con código estable, mensaje y estado HTTP. */
@@ -17,6 +19,7 @@ export class AppError extends Error {
   readonly resetAt?: string;
   readonly chars?: number;
   readonly max?: number;
+  readonly conflicts?: ErrorDetails['conflicts'];
 
   constructor(code: string, message: string, status: number, details: ErrorDetails = {}) {
     super(message);
@@ -26,6 +29,7 @@ export class AppError extends Error {
     this.resetAt = details.resetAt;
     this.chars = details.chars;
     this.max = details.max;
+    this.conflicts = details.conflicts;
   }
 }
 
@@ -51,6 +55,7 @@ export function registerErrorHandling(app: FastifyInstance): void {
       if (error.resetAt) body.resetAt = error.resetAt;
       if (error.chars !== undefined) body.chars = error.chars;
       if (error.max !== undefined) body.max = error.max;
+      if (error.conflicts) body.conflicts = error.conflicts;
       return reply.code(error.status).send(body);
     }
     if (error instanceof ZodError) {

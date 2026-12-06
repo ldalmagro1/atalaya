@@ -19,6 +19,12 @@ const MESSAGES: Record<string, string> = {
   GITHUB_UNAVAILABLE:
     'No se pudo conectar con GitHub o respondió con un error. Reintenta más tarde.',
   REPO_EXISTS: 'Ese repositorio ya está agregado.',
+  JIRA_NOT_CONFIGURED: 'Faltan las credenciales de Jira en el `.env`.',
+  PREVIEW_MISMATCH:
+    'Jira o el cambio ya no coinciden con lo que se mostró. Actualiza la vista previa y revísala de nuevo.',
+  CONFLICT: 'Algo cambió en Jira después de proponer el cambio. Revisa los campos marcados.',
+  CHANGE_NOT_PENDING: 'Este cambio ya no está pendiente: no se puede aplicar de nuevo.',
+  APPLY_IN_PROGRESS: 'Este cambio ya se está aplicando o deshaciendo. Espera a que termine.',
   VALIDATION_ERROR:
     'Escribe el repositorio como owner/nombre, con letras, números, guiones, puntos o guiones bajos.',
 };

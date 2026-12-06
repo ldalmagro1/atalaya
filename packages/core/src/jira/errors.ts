@@ -56,6 +56,43 @@ export function translateIssueStatus(
 }
 
 /**
+ * Errores de una escritura. Los mensajes propios son fijos: nunca llevan la URL ni las
+ * credenciales. Un 400 lleva el mensaje de Jira, acotado. Si no se pudo confirmar la respuesta
+ * (red, 5xx), la escritura pudo haberse aplicado: el mensaje pide mirar Jira antes de reintentar.
+ */
+export function translateWriteStatus(
+  status: number | null,
+  projectKey: string,
+  options: { issueKey?: string; jiraMessage?: string } = {},
+): AppError {
+  if (status === 401) return translateJiraStatus(401, projectKey);
+  if (status === 403) {
+    return new AppError(
+      'JIRA_WRITE_FORBIDDEN',
+      'La cuenta de Jira no tiene permiso para hacer este cambio.',
+      403,
+    );
+  }
+  if (status === 404) {
+    const target = options.issueKey ? `El issue ${options.issueKey}` : 'El recurso';
+    return new AppError(
+      'JIRA_ISSUE_NOT_FOUND',
+      `${target} no existe en Jira o la cuenta no tiene permiso para verlo.`,
+      404,
+    );
+  }
+  if (status === 400) {
+    const detail = options.jiraMessage ? `: ${options.jiraMessage}` : '.';
+    return new AppError('JIRA_WRITE_INVALID', `Jira rechazó el cambio${detail}`, 400);
+  }
+  return new AppError(
+    'JIRA_UNAVAILABLE',
+    'No se pudo confirmar el cambio en Jira. Revise el issue antes de reintentar.',
+    502,
+  );
+}
+
+/**
  * Traduce un estado HTTP de Jira a `AppError`. Los mensajes son fijos: nunca se copia el cuerpo
  * ni las cabeceras de la respuesta, para que las credenciales no puedan filtrarse. Jira responde
  * 404 cuando la cuenta no tiene permiso sobre un proyecto, y 403 también puede significarlo.

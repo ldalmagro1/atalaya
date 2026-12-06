@@ -17,6 +17,10 @@ export const apiErrorSchema = z.object({
   /** Solo en `PUBLISH_TOO_LARGE`: caracteres del texto y máximo que admite GitHub. */
   chars: z.number().optional(),
   max: z.number().optional(),
+  /** Solo en `CONFLICT` al aplicar un cambio al backlog (ATAL-49). */
+  conflicts: z
+    .array(z.object({ opIndex: z.number(), key: z.string(), fields: z.array(z.string()) }))
+    .optional(),
 });
 export type ApiError = z.infer<typeof apiErrorSchema>;
 
@@ -36,6 +40,7 @@ export const toolsResponseSchema = z.object({ tools: z.array(ToolManifest) });
 export type ToolsResponse = z.infer<typeof toolsResponseSchema>;
 
 export * from './access.js';
+export * from './backlogChanges.js';
 export * from './claude.js';
 export * from './pulls.js';
 export * from './repoConfig.js';

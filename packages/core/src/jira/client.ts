@@ -5,10 +5,10 @@ import { translateJiraStatus } from './errors.js';
 import { createHistoryReader } from './history.js';
 import { createIssueReader, DEFAULT_MAX_PAGES } from './issues.js';
 import { getProjectOptions, listProjectBoards } from './options.js';
-import { pendingOperations } from './pending.js';
 import { createJiraRequest, type JiraFetch, type JiraRequest } from './request.js';
 import { listBoardSprints } from './sprints.js';
 import type { JiraProject, JiraProvider } from './types.js';
+import { createIssueWriter } from './writes.js';
 
 export type { JiraFetch };
 
@@ -85,8 +85,9 @@ export function createJiraProvider(options: CreateJiraProviderOptions): JiraProv
     return { key: project.key, name: project.name };
   }
 
+  const writer = createIssueWriter({ request, issues });
+
   return {
-    ...pendingOperations(),
     getProject,
     async getOptions(projectKey) {
       // Primero el proyecto: así uno inexistente da el mismo error que `jira/check`.
@@ -114,6 +115,28 @@ export function createJiraProvider(options: CreateJiraProviderOptions): JiraProv
     },
     async getSprintHistory(config, historyOptions) {
       return history.getSprintHistory(linkedJira(config), historyOptions);
+    },
+    // Escritura (ATAL-49): solo la usa el servicio del gateway, tras confirmar en la web.
+    async createIssue(config, draft) {
+      return writer.createIssue(linkedJira(config), draft);
+    },
+    async updateIssue(config, key, changes) {
+      return writer.updateIssue(linkedJira(config), key, changes);
+    },
+    async createLink(config, key, link) {
+      return writer.createLink(linkedJira(config), key, link);
+    },
+    async deleteLink(config, key, link) {
+      return writer.deleteLink(linkedJira(config), key, link);
+    },
+    async moveIssuesToSprint(config, sprintId, keys) {
+      return writer.moveIssuesToSprint(linkedJira(config), sprintId, keys);
+    },
+    async moveIssuesToBacklog(config, keys) {
+      return writer.moveIssuesToBacklog(linkedJira(config), keys);
+    },
+    async transitionIssue(config, key, statusName) {
+      return writer.transitionIssue(linkedJira(config), key, statusName);
     },
   };
 }

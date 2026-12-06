@@ -1,0 +1,385 @@
+import type {
+  BacklogChange,
+  ChangeConflict,
+  ChangeOp,
+  ChangePreview,
+  ChangeSetInput,
+  ChangeStatus,
+  OpResult,
+  Repo,
+  RepoConfig,
+} from '@atalaya/contracts';
+import { AppError, type CachedTaskReader, type TaskProvider } from '@atalaya/core';
+import { repoNotFound } from '../routes/repos.js';
+import { buildPreview, driftedFields, keysOf, readJiraState } from './preview.js';
+import type { BacklogChangeStore } from './store.js';
+
+const ISSUE_KEY = /^[A-Z][A-Z0-9_]*-[1-9]\d{0,9}$/;
+const SPRINT_ID = /^[1-9]\d{0,17}$/;
+
+/** Lo de Jira que usa el motor: lecturas con caché y escrituras. `null` sin credenciales. */
+export interface BacklogJira {
+  reader: CachedTaskReader;
+  tasks: TaskProvider;
+}
+
+export interface BacklogEngineOptions {
+  store: BacklogChangeStore;
+  repos: { get(id: number): Repo | null };
+  jira: BacklogJira | null;
+  now?: () => Date;
+}
+
+export interface BacklogEngine {
+  /** Valida y registra un cambio propuesto por una herramienta (queda pendiente). */
+  register(input: ChangeSetInput): BacklogChange;
+  preview(id: number): Promise<ChangePreview>;
+  apply(id: number, previewHash: string): Promise<BacklogChange>;
+  undo(id: number): Promise<BacklogChange>;
+  /** Descarta un cambio pendiente sin tocar Jira: es solo local y no exige la escritura. */
+  discard(id: number): Promise<BacklogChange>;
+}
+
+const conflict = (message: string, code: string) => new AppError(code, message, 409);
+
+function failureOf(error: unknown): Pick<OpResult, 'code' | 'message'> {
+  if (error instanceof AppError) return { code: error.code, message: error.message.slice(0, 500) };
+  return { code: 'INTERNAL_ERROR', message: 'Error interno.' };
+}
+
+/** Qué hacer para aplicar una operación; devuelve lo que se guarda además del estado. */
+async function execute(
+  op: ChangeOp,
+  config: RepoConfig,
+  tasks: TaskProvider,
+): Promise<Partial<OpResult>> {
+  switch (op.type) {
+    case 'create_issue': {
+      const issue = await tasks.createIssue(config, op.draft);
+      return { createdKey: issue.key, createdUrl: issue.url };
+    }
+    case 'update_fields':
+      await tasks.updateIssue(config, op.key, op.after);
+      return {};
+    case 'add_link':
+      await tasks.createLink(config, op.key, op.link);
+      return {};
+    case 'remove_link':
+      await tasks.deleteLink(config, op.key, op.link);
+      return {};
+    case 'move_to_sprint':
+      await tasks.moveIssuesToSprint(config, op.sprintId, op.keys);
+      return {};
+    case 'move_to_backlog':
+      await tasks.moveIssuesToBacklog(config, op.keys);
+      return {};
+    case 'transition':
+      await tasks.transitionIssue(config, op.key, op.after);
+      return {};
+  }
+}
+
+/** Agrupa las claves por el sprint en el que estaban (`null`: backlog). */
+function bySprint(
+  before: { key: string; sprintId: string | null }[],
+): Map<string | null, string[]> {
+  const groups = new Map<string | null, string[]>();
+  for (const { key, sprintId } of before)
+    groups.set(sprintId, [...(groups.get(sprintId) ?? []), key]);
+  return groups;
+}
+
+/**
+ * Deshace una operación aplicada. Antes de revertir una edición o una transición comprueba que el
+ * issue siga como lo dejó el cambio: si alguien lo tocó después, no se pisa.
+ */
+async function revert(op: ChangeOp, config: RepoConfig, jira: BacklogJira): Promise<void> {
+  const { tasks } = jira;
+  /** El issue como está ahora, leído sin caché justo antes de revertir. */
+  const current = async (key: string) => {
+    const issue = (await readJiraState([op], config, jira.reader)).issues.get(key);
+    if (!issue) throw conflict(`El issue ${key} ya no existe en Jira.`, 'CONFLICT');
+    return issue;
+  };
+  switch (op.type) {
+    case 'create_issue':
+      return;
+    case 'update_fields': {
+      const drifted = driftedFields(await current(op.key), op.after);
+      if (drifted.length > 0) {
+        throw conflict(
+          `${op.key} cambió en Jira después de aplicar (${drifted.join(', ')}): no se deshace para no pisarlo.`,
+          'CONFLICT',
+        );
+      }
+      await tasks.updateIssue(config, op.key, op.before);
+      return;
+    }
+    case 'add_link':
+      await tasks.deleteLink(config, op.key, op.link);
+      return;
+    case 'remove_link':
+      await tasks.createLink(config, op.key, op.link);
+      return;
+    case 'move_to_sprint':
+    case 'move_to_backlog':
+      for (const [sprintId, keys] of bySprint(op.before)) {
+        if (sprintId === null) {
+          if (op.type === 'move_to_sprint') await tasks.moveIssuesToBacklog(config, keys);
+        } else {
+          await tasks.moveIssuesToSprint(config, sprintId, keys);
+        }
+      }
+      return;
+    case 'transition': {
+      const issue = await current(op.key);
+      if (issue.status.name.toLowerCase() !== op.after.toLowerCase()) {
+        throw conflict(
+          `${op.key} ya no está en «${op.after}» (está en «${issue.status.name}»): no se deshace para no pisarlo.`,
+          'CONFLICT',
+        );
+      }
+      await tasks.transitionIssue(config, op.key, op.before);
+      return;
+    }
+  }
+}
+
+export function createBacklogEngine(options: BacklogEngineOptions): BacklogEngine {
+  const { store, repos, jira } = options;
+  const now = options.now ?? (() => new Date());
+  /** Una aplicación o un deshacer a la vez por cambio; solo vale dentro del proceso. */
+  const running = new Set<number>();
+
+  function repoOf(change: BacklogChange): { repo: Repo; config: RepoConfig } {
+    const repo = repos.get(change.repoId);
+    if (!repo) throw repoNotFound(change.repoId);
+    if (!repo.config.jira) {
+      throw new AppError(
+        'JIRA_NOT_LINKED',
+        `El repositorio ${repo.owner}/${repo.name} no tiene un proyecto de Jira vinculado.`,
+        400,
+      );
+    }
+    return { repo, config: repo.config };
+  }
+
+  function requireJira(): BacklogJira {
+    if (!jira) {
+      throw new AppError(
+        'JIRA_NOT_CONFIGURED',
+        'Faltan credenciales de Jira: defina JIRA_BASE_URL, JIRA_EMAIL y JIRA_API_TOKEN en .env y reinicie el gateway.',
+        503,
+      );
+    }
+    return jira;
+  }
+
+  /** Credenciales, repositorio y escritura habilitada, en ese orden de error. */
+  function writable(id: number) {
+    const live = requireJira();
+    const change = store.require(id);
+    const { repo, config } = repoOf(change);
+    if (!config.jira?.writeEnabled) {
+      throw new AppError(
+        'WRITE_DISABLED',
+        `La escritura en Jira está deshabilitada para ${repo.owner}/${repo.name}: habilítela en la configuración del repositorio.`,
+        403,
+      );
+    }
+    return { live, change, config };
+  }
+
+  async function exclusive<T>(id: number, run: () => Promise<T>): Promise<T> {
+    if (running.has(id)) {
+      throw conflict('Este cambio ya se está aplicando o deshaciendo.', 'APPLY_IN_PROGRESS');
+    }
+    running.add(id);
+    try {
+      return await run();
+    } finally {
+      running.delete(id);
+    }
+  }
+
+  async function previewOf(change: BacklogChange, config: RepoConfig, live: BacklogJira) {
+    const state = await readJiraState(change.ops, config, live.reader);
+    return buildPreview(change, state);
+  }
+
+  return {
+    register(input) {
+      const repo = repos.get(input.repoId);
+      if (!repo) throw repoNotFound(input.repoId);
+      const projectKey = repo.config.jira?.projectKey;
+      if (!projectKey) {
+        throw new AppError(
+          'JIRA_NOT_LINKED',
+          `El repositorio ${repo.owner}/${repo.name} no tiene un proyecto de Jira vinculado.`,
+          400,
+        );
+      }
+      const invalid = (detail: string) =>
+        new AppError('INVALID_CHANGE_SET', `Cambio inválido: ${detail}`, 400);
+      for (const op of input.ops) {
+        for (const key of keysOf(op)) {
+          if (!ISSUE_KEY.test(key)) throw invalid(`la clave ${key} no es un issue.`);
+        }
+        const own = op.type === 'add_link' || op.type === 'remove_link' ? [op.key] : keysOf(op);
+        for (const key of own) {
+          if (!key.startsWith(`${projectKey}-`)) throw invalid(`${key} no es de ${projectKey}.`);
+        }
+        if (op.type === 'move_to_sprint' && !SPRINT_ID.test(op.sprintId)) {
+          throw invalid('el sprint no es válido.');
+        }
+        if (
+          (op.type === 'move_to_sprint' || op.type === 'move_to_backlog') &&
+          op.before.some((placement) => placement.sprintId && !SPRINT_ID.test(placement.sprintId))
+        ) {
+          throw invalid('un sprint de origen no es válido.');
+        }
+      }
+      return store.create(input, now());
+    },
+
+    async preview(id) {
+      const live = requireJira();
+      const change = store.require(id);
+      const { config } = repoOf(change);
+      const body = await previewOf(change, config, live);
+      return {
+        id: change.id,
+        repoId: change.repoId,
+        originTool: change.originTool,
+        title: change.title,
+        summary: change.summary,
+        status: change.status,
+        ops: body.ops,
+        hasConflicts: body.hasConflicts,
+        writeEnabled: config.jira?.writeEnabled === true,
+        previewHash: body.previewHash,
+      };
+    },
+
+    async apply(id, previewHash) {
+      const { live, change, config } = writable(id);
+      return exclusive(id, async () => {
+        if (change.status !== 'pending') {
+          throw conflict(
+            'Este cambio ya no está pendiente: no se puede aplicar de nuevo.',
+            'CHANGE_NOT_PENDING',
+          );
+        }
+        const body = await previewOf(change, config, live);
+        if (body.previewHash !== previewHash) {
+          throw conflict(
+            'Jira o el cambio ya no coinciden con la vista previa: vuélvala a abrir.',
+            'PREVIEW_MISMATCH',
+          );
+        }
+        if (body.hasConflicts) {
+          const conflicts: ChangeConflict[] = body.ops
+            .filter((op) => op.conflictFields.length > 0)
+            .map((op) => ({ opIndex: op.index, key: op.keys[0] ?? '', fields: op.conflictFields }));
+          throw new AppError(
+            'CONFLICT',
+            'Algo cambió en Jira después de proponer el cambio: revise los campos marcados.',
+            409,
+            { conflicts },
+          );
+        }
+        const results: OpResult[] = change.ops.map(() => ({ status: 'skipped' }));
+        let failed = false;
+        let appliedCount = 0;
+        for (const [index, op] of change.ops.entries()) {
+          if (failed) break;
+          try {
+            results[index] = { status: 'applied', ...(await execute(op, config, live.tasks)) };
+            appliedCount += 1;
+          } catch (error) {
+            results[index] = { status: 'failed', ...failureOf(error) };
+            failed = true;
+          }
+        }
+        // Aunque haya fallado, lo aplicado pudo cambiar issues que la caché todavía conserva.
+        live.reader.invalidate(config);
+        const status: ChangeStatus = !failed
+          ? 'applied'
+          : appliedCount > 0
+            ? 'partially_applied'
+            : 'failed';
+        const appliedAt = appliedCount > 0 ? now().toISOString() : null;
+        if (!store.save(id, ['pending'], { status, results, appliedAt })) {
+          throw conflict('El cambio se modificó mientras se aplicaba.', 'CHANGE_NOT_PENDING');
+        }
+        return store.require(id);
+      });
+    },
+
+    async discard(id) {
+      const change = store.require(id);
+      return exclusive(id, async () => {
+        if (change.status !== 'pending') {
+          throw conflict(
+            'Este cambio ya no está pendiente: no se puede descartar.',
+            'CHANGE_NOT_PENDING',
+          );
+        }
+        const outcome = { status: 'discarded' as const, results: change.results };
+        if (!store.save(id, ['pending'], outcome)) {
+          throw conflict('El cambio se modificó mientras se descartaba.', 'CHANGE_NOT_PENDING');
+        }
+        return store.require(id);
+      });
+    },
+
+    async undo(id) {
+      const { live, change, config } = writable(id);
+      return exclusive(id, async () => {
+        if (change.status !== 'applied' && change.status !== 'partially_applied') {
+          throw conflict('Solo se puede deshacer un cambio aplicado.', 'CHANGE_NOT_UNDOABLE');
+        }
+        const results = change.results.map((result): OpResult => ({ ...result }));
+        const undoable = (index: number) =>
+          ['applied', 'undo_failed'].includes(results[index]?.status ?? '');
+        const indexes = [...change.ops.keys()].reverse().filter(undoable);
+        if (indexes.every((index) => change.ops[index]!.type === 'create_issue')) {
+          throw conflict(
+            'Este cambio solo creó issues y eso no se deshace: bórrelos en Jira.',
+            'NOTHING_TO_UNDO',
+          );
+        }
+        let stopped = false;
+        for (const index of indexes) {
+          const op = change.ops[index]!;
+          if (op.type === 'create_issue') {
+            results[index] = { ...results[index]!, status: 'not_undoable' };
+            continue;
+          }
+          if (stopped) break;
+          try {
+            await revert(op, config, live);
+            results[index] = { status: 'undone' };
+          } catch (error) {
+            results[index] = { ...results[index]!, status: 'undo_failed', ...failureOf(error) };
+            stopped = true;
+          }
+        }
+        live.reader.invalidate(config);
+        const pendingUndo = results.some(
+          (result) => result.status === 'applied' || result.status === 'undo_failed',
+        );
+        const status: ChangeStatus = pendingUndo ? change.status : 'undone';
+        const outcome = {
+          status,
+          results,
+          ...(status === 'undone' ? { undoneAt: now().toISOString() } : {}),
+        };
+        if (!store.save(id, [change.status], outcome)) {
+          throw conflict('El cambio se modificó mientras se deshacía.', 'CHANGE_NOT_UNDOABLE');
+        }
+        return store.require(id);
+      });
+    },
+  };
+}

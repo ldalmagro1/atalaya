@@ -31,13 +31,7 @@ export function RequestModal({
 }) {
   const detail = useAsync((signal) => reviewerApi.pull(repo, pull.number, signal), [pull.number]);
   return (
-    <Modal
-      open
-      wide
-      hideScrollbar
-      title={`Pedir revisión del PR #${pull.number}`}
-      onClose={onClose}
-    >
+    <Modal open wide title={`Pedir revisión del PR #${pull.number}`} onClose={onClose}>
       <div className="space-y-4">
         <p className="break-words text-text-600">{pull.title}</p>
         {detail.error ? (
