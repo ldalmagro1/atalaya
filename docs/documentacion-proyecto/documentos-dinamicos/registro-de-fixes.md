@@ -145,3 +145,23 @@ Poner `SECRETS_BACKEND=env` y los tres valores en el `.env` (los del almacén va
 ### Verificación
 
 Tests del almacén de equipo (archivo cifrado, entropía, archivo dañado, respaldo del entorno con aviso sin valor, errores sin filtrar), de DPAPI con un ejecutor falso y con el real en Windows, de la selección del backend y de los comandos `secretos`. Corrida real de extremo a extremo (guardar, leer, listar, borrar, nada en claro en el archivo) y análisis de sintaxis de `tareas.ps1`. Sin probar en un equipo real: la carpeta con sus permisos y la lectura por la cuenta del servicio.
+
+## FIX-06: `secretos:servicio` fallaba al calcular la carpeta de secretos
+
+**Fecha:** 2026-12-06 · **Rama:** `fix-06-carpeta-de-secretos-sin-cortar-el-pipeline`
+
+### Síntoma
+
+Con FIX-05 instalado, `npm run secretos:servicio -- -Operacion migrar` (y `list`, `set`, `delete`) terminaba en PowerShell con «No se pudo calcular la carpeta de secretos.» antes de tocar nada.
+
+### Causa
+
+`tareas.ps1` leía la ruta con `& $node ... ruta-equipo | Select-Object -First 1`. `Select-Object -First 1` corta la tubería apenas llega la primera línea, y PowerShell 5.1 deja entonces `$LASTEXITCODE` en `-1` aunque `node` haya impreso la ruta bien. La condición `$LASTEXITCODE -ne 0` hacía fallar siempre.
+
+### Cambios
+
+- **`scripts/windows/tareas.ps1`:** se junta toda la salida del comando (`@(& $node ...)`), se comprueba el código de salida real y se toma la última línea como ruta.
+
+### Verificación
+
+Se cargó `Invoke-SecretosDelServicio` desde `tareas.ps1` en una sesión de PowerShell con un `ProgramData` temporal: `list` termina con código 0 y crea la carpeta con administradores y SYSTEM en control total y `atalaya-servicios` solo `(RX)`. Un `migrar` real con DPAPI de equipo guarda los tres valores, `list` los muestra y no queda ningún valor en claro en el disco. Sin probar con la cuenta `atalaya-servicios` en un equipo real.
