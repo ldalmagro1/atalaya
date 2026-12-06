@@ -6,6 +6,7 @@ import {
   ErrorDeUso,
   secretosDelEnv,
   vaciarEnv,
+  type Almacen,
   type Contexto,
 } from './comandos.ts';
 
@@ -35,7 +36,9 @@ function almacenFalso() {
   return { almacen: createOsSecretStore({ keyring, installation: 'prueba' }), datos };
 }
 
-function contexto(opciones: { env?: string | null; valor?: string; acepta?: boolean } = {}) {
+function contexto(
+  opciones: { env?: string | null; valor?: string; acepta?: boolean; backend?: Almacen } = {},
+) {
   const { almacen, datos } = almacenFalso();
   let env = opciones.env === undefined ? null : opciones.env;
   const salida: string[] = [];
@@ -43,6 +46,7 @@ function contexto(opciones: { env?: string | null; valor?: string; acepta?: bool
   const leerOculto = vi.fn(async () => opciones.valor ?? '');
   const ctx: Contexto = {
     almacen,
+    backend: opciones.backend ?? 'os',
     leerOculto,
     confirmar,
     env: { leer: () => env, escribir: (texto) => void (env = texto) },
@@ -69,12 +73,7 @@ describe('set', () => {
     expect(salida.join('\n')).not.toContain(CENTINELA_GH);
   });
 
-  it('acepta el valor de un archivo y rechaza vacío, nombres ajenos y argumentos de más', async () => {
-    const a = contexto();
-    await ejecutar(a.ctx, 'set', ['INTERNAL_TOKEN'], { valor: CENTINELA_INTERNO });
-    expect(a.leerOculto).not.toHaveBeenCalled();
-    expect([...a.datos.values()]).toEqual([CENTINELA_INTERNO]);
-
+  it('rechaza vacío, nombres ajenos y argumentos de más', async () => {
     const b = contexto({ valor: '   ' });
     await expect(ejecutar(b.ctx, 'set', ['GITHUB_TOKEN'])).rejects.toThrow(/vacío/);
     await expect(ejecutar(b.ctx, 'set', ['PATH'])).rejects.toThrow(/Nombre de secreto/);
@@ -97,11 +96,12 @@ describe('set', () => {
 
 describe('delete y list', () => {
   it('borra, avisa si no estaba y list no muestra valores', async () => {
-    const { ctx, salida } = contexto();
+    const { ctx, salida, leerOculto } = contexto();
     await ejecutar(ctx, 'list', []);
     expect(salida).toEqual(['(el almacén no tiene secretos)']);
-    await ejecutar(ctx, 'set', ['GITHUB_TOKEN'], { valor: CENTINELA_GH });
-    await ejecutar(ctx, 'set', ['JIRA_API_TOKEN'], { valor: CENTINELA_JIRA });
+    leerOculto.mockResolvedValueOnce(CENTINELA_GH).mockResolvedValueOnce(CENTINELA_JIRA);
+    await ejecutar(ctx, 'set', ['GITHUB_TOKEN']);
+    await ejecutar(ctx, 'set', ['JIRA_API_TOKEN']);
     salida.length = 0;
     await ejecutar(ctx, 'list', []);
     expect(salida).toEqual(['GITHUB_TOKEN', 'JIRA_API_TOKEN']);
@@ -144,25 +144,11 @@ describe('migrar', () => {
     expect(env()).toBe(ENV_CON_SECRETOS);
   });
 
-  it('con --sin-vaciar solo copia, y vaciar-env deja el .env sin valores', async () => {
-    const { ctx, datos, env } = contexto({ env: ENV_CON_SECRETOS });
-    await ejecutar(ctx, 'migrar', [], { sinVaciar: true, confirmado: true });
-    expect(datos.size).toBe(3);
-    expect(env()).toBe(ENV_CON_SECRETOS);
-    await ejecutar(ctx, 'vaciar-env', ['GITHUB_TOKEN', 'JIRA_API_TOKEN'], { confirmado: true });
-    expect(env()).not.toContain(CENTINELA_GH);
-    expect(env()).not.toContain(CENTINELA_JIRA);
-    expect(env()).toContain(CENTINELA_INTERNO);
-  });
-
-  it('vaciar-env pide confirmación y valida sus argumentos', async () => {
-    const { ctx, env } = contexto({ env: ENV_CON_SECRETOS, acepta: false });
-    expect(await ejecutar(ctx, 'vaciar-env', ['GITHUB_TOKEN'])).toBe(1);
-    expect(env()).toBe(ENV_CON_SECRETOS);
-    await expect(ejecutar(ctx, 'vaciar-env', [])).rejects.toThrow(ErrorDeUso);
-    await expect(ejecutar(ctx, 'vaciar-env', ['PATH'])).rejects.toThrow(/Nombre de secreto/);
-    const sinEnv = contexto();
-    await expect(ejecutar(sinEnv.ctx, 'vaciar-env', ['GITHUB_TOKEN'])).rejects.toThrow(/No hay/);
+  it('con el almacén de equipo deja SECRETS_BACKEND=machine', async () => {
+    const { ctx, env, salida } = contexto({ env: ENV_CON_SECRETOS, backend: 'machine' });
+    await ejecutar(ctx, 'migrar', []);
+    expect(env()).toMatch(/^SECRETS_BACKEND=machine$/m);
+    expect(salida.at(-1)).toMatch(/SECRETS_BACKEND=machine/);
   });
 
   it('no toca el .env si el almacén no devuelve lo guardado', async () => {
@@ -207,9 +193,9 @@ describe('texto del .env', () => {
   });
 
   it('activarAlmacen cambia, agrega o crea SECRETS_BACKEND', () => {
-    expect(activarAlmacen('A=1\nSECRETS_BACKEND=env\n')).toBe('A=1\nSECRETS_BACKEND=os\n');
-    expect(activarAlmacen('A=1\n')).toBe('A=1\nSECRETS_BACKEND=os\n');
-    expect(activarAlmacen('A=1')).toBe('A=1\nSECRETS_BACKEND=os\n');
-    expect(activarAlmacen('')).toBe('SECRETS_BACKEND=os\n');
+    expect(activarAlmacen('A=1\nSECRETS_BACKEND=env\n', 'os')).toBe('A=1\nSECRETS_BACKEND=os\n');
+    expect(activarAlmacen('A=1\n', 'machine')).toBe('A=1\nSECRETS_BACKEND=machine\n');
+    expect(activarAlmacen('A=1', 'os')).toBe('A=1\nSECRETS_BACKEND=os\n');
+    expect(activarAlmacen('', 'machine')).toBe('SECRETS_BACKEND=machine\n');
   });
 });

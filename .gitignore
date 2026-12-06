@@ -2,6 +2,9 @@
 .env
 .env.*
 !.env.example
+# Almacén de secretos cifrado (SECRETS_BACKEND=machine): vive en %ProgramData%, nunca en el repo
+secretos.json
+secretos.json.tmp
 **/.claude/settings.local.json
 
 # Datos locales (base SQLite y su journal)

@@ -213,7 +213,7 @@ describe('createSecretStore', () => {
   it('rechaza un backend desconocido sin repetirlo', async () => {
     await expect(
       createSecretStore({ root: 'C:/a', env: { SECRETS_BACKEND: SENTINEL } }),
-    ).rejects.toThrow(/^Configuración inválida \(SECRETS_BACKEND: debe ser env u os\)$/);
+    ).rejects.toThrow(/^Configuración inválida \(SECRETS_BACKEND: debe ser env, os o machine\)$/);
   });
 
   it('con os usa el almacén y el entorno como respaldo', async () => {
