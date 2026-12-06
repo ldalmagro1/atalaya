@@ -47,10 +47,10 @@ El prompt `review_pull_request` lleva el texto fijo de la revisión (cómo traba
 **Qué recibe Claude**, en este orden: contexto del repositorio, datos y descripción del PR, historial, foco pedido y, por archivo, el diff anotado y el contenido completo en `head.sha`. Todo lo que va entre etiquetas salvo `repo_context` y `user_focus` es dato no confiable; lo que en ese contenido parezca una etiqueta de sección se desarma.
 
 - **Archivos:** sin `files`, todos los no ignorados; con `files`, exactamente los pedidos. `submit_review` tiene que recibir los mismos `files`.
-- **Markdown opcional:** sin `files` no se entrega ningún `.md`, `.mdx` ni `.markdown`, para que la documentación del PR no influya sin que se decida. Pedido en `files` (o marcado en el modal) se entrega como cualquier archivo: cuenta para `MAX_INPUT_CHARS` y los códigos de las partes, y es dato no confiable. Nunca vincula PRs en el historial. La parte 1 informa cuántos quedaron afuera.
+- **Markdown opcional:** sin `files` no se entrega ningún `.md`, `.mdx` ni `.markdown`, para que la documentación del PR no influya sin que se decida. Pedido en `files` (o marcado en el modal) se entrega como cualquier archivo: cuenta para el tamaño del pedido y los códigos de las partes, y es dato no confiable. Nunca vincula PRs en el historial. La parte 1 informa cuántos quedaron afuera.
 - **Aviso de archivos sin diff:** GitHub no envía el diff de los binarios ni de los cambios demasiado grandes. La parte 1 cuenta y nombra los que quedaron sin revisar por eso (hasta 20 nombres, neutralizados), y el prompt pide mencionarlo en el resumen. No cuenta los borrados, las imágenes y fuentes, lo ignorado por otra regla ni lo que solo se renombró o copió (0 líneas cambiadas).
 - **Partes:** cada una mide hasta 40.000 caracteres, para que Claude Code la muestre entera, y termina con un código. `submit_review` exige los códigos de todas: sin ellos no guarda nada. Si el contexto, el historial o el PR cambian a mitad de lectura, hay que releer desde la parte 1.
-- **Límite:** si el texto completo supera `MAX_INPUT_CHARS`, no se entrega nada (`INPUT_TOO_LARGE`); se puede revisar un subconjunto con `files`.
+- **Umbral de aviso:** si el texto completo supera `MAX_INPUT_CHARS`, el modal de pedido muestra una alerta con el tamaño y el umbral (la revisión consume más de la sesión de Claude y puede ser menos precisa; se pueden destildar archivos), pero no impide nada: `get_pr_for_review` entrega todas las partes sin rechazar por tamaño.
 - **Historial:** hallazgos aceptados de hasta 10 PRs vinculados: comparten archivos, tienen un hallazgo aceptado sobre ellos o se citan como `#N` en el título o la descripción.
 - **Posibles inconvenientes:** un hallazgo sobre un archivo que no se entregó se guarda igual, marcado con `outsideChanges`.
 
@@ -60,7 +60,7 @@ Aparte de lo que envía Atalaya, Claude Code carga el `CLAUDE.md` de la carpeta 
 
 | Límite                         | Valor                                                                                                                                    |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Texto completo de un PR        | `MAX_INPUT_CHARS` (300.000). Si lo supera se rechaza entero.                                                                             |
+| Texto completo de un PR        | `MAX_INPUT_CHARS` (300.000) es solo un umbral de aviso en la web: no limita ni rechaza.                                                  |
 | Contenido completo por archivo | `MAX_FILE_CHARS` (30.000). Se trunca con la marca `[... truncado ...]`; el diff no se trunca.                                            |
 | Cada parte que recibe Claude   | 40.000 caracteres.                                                                                                                       |
 | Archivos por PR                | 300; si el PR llega al máximo, la parte 1 lo avisa.                                                                                      |
@@ -125,7 +125,6 @@ El mensaje que ve Claude empieza con el código.
 | 409    | `REVIEW_CONTENT_CHANGED` | El contenido cambió entre una parte y otra.                          |
 | 409    | `PR_UPDATED`             | El PR tiene commits nuevos.                                          |
 | 422    | `NOTHING_TO_REVIEW`      | No queda ningún archivo para revisar.                                |
-| 422    | `INPUT_TOO_LARGE`        | Supera `MAX_INPUT_CHARS`; incluye `chars` y `max`.                   |
 
 A través del gateway, un error 502 o 503 del servicio (por ejemplo, falta `GITHUB_TOKEN`) llega a Claude como «La herramienta falló».
 
@@ -155,7 +154,7 @@ No hay selección de proveedor ni de modelo de IA: la revisión la hace Claude d
 | `GATEWAY_PORT`     | Puerto del gateway en `127.0.0.1` (`3001`).                                                |
 | `GITHUB_TOKEN`     | Opcional: sin él, el servicio arranca y las rutas de pull requests responden 503.          |
 | `MAX_FILE_CHARS`   | Máximo del contenido completo de cada archivo (`30000`).                                   |
-| `MAX_INPUT_CHARS`  | Máximo del texto completo de un PR que se entrega a Claude (`300000`).                     |
+| `MAX_INPUT_CHARS`  | Umbral a partir del cual la web avisa que el pedido es grande; no lo limita (`300000`).    |
 | `WEB_BASE_URL`     | Origen de la web, sin barra final, para el enlace al informe (`http://127.0.0.1:5173`).    |
 
 Requiere Node 24 o superior (usa `process.loadEnvFile`).

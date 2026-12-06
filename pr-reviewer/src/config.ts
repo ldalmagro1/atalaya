@@ -44,7 +44,7 @@ export interface PrReviewerConfig {
   /** Máximo del contenido completo de cada archivo que se entrega para revisar. */
   maxFileChars: number;
   /** Máximo del texto completo de un PR; si lo supera no se entrega nada. */
-  maxInputChars: number;
+  warnInputChars: number;
   /** Base de la URL del informe de una revisión, sin barra final. */
   webBaseUrl: string;
 }
@@ -79,7 +79,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): PrReviewerConf
     gatewayUrl: `http://127.0.0.1:${GATEWAY_PORT}`,
     githubToken: GITHUB_TOKEN || null,
     maxFileChars: MAX_FILE_CHARS,
-    maxInputChars: MAX_INPUT_CHARS,
+    warnInputChars: MAX_INPUT_CHARS,
     webBaseUrl: WEB_BASE_URL,
   };
 }

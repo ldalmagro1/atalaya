@@ -70,7 +70,7 @@ describe('medición del pedido de revisión', () => {
       repoProvider: provider,
       db,
       maxFileChars: 30_000,
-      maxInputChars: 5_000,
+      warnInputChars: 5_000,
       webBaseUrl: 'https://atalaya.ejemplo.test',
     });
   });
@@ -97,7 +97,7 @@ describe('medición del pedido de revisión', () => {
     const res = await measure({});
     const size = PullInputSizeResponse.parse(res.json());
     expect(size.files.map((entry) => entry.filename)).toEqual(['src/a.ts', 'src/b.ts']);
-    expect(size).toMatchObject({ headSha: PULL.headSha, maxChars: 5_000 });
+    expect(size).toMatchObject({ headSha: PULL.headSha, warnChars: 5_000 });
     expect(res.body).not.toContain('contenido de');
   });
 

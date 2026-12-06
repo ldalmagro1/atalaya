@@ -3,7 +3,7 @@ import { reviewerApi, type RepoRef } from './api';
 
 export interface InputSize {
   headSha: string;
-  maxChars: number;
+  warnChars: number;
   baseChars: number;
   /** Tamaño de cada archivo ya medido. */
   files: ReadonlyMap<string, number>;
@@ -44,7 +44,7 @@ export function useInputSize(repo: RepoRef, number: number, selected: string[]):
           for (const file of result.files) measured.set(file.filename, file.chars);
           return {
             headSha: current?.headSha ?? result.headSha,
-            maxChars: result.maxChars,
+            warnChars: result.warnChars,
             baseChars: current?.baseChars ?? result.baseChars,
             files: measured,
           };

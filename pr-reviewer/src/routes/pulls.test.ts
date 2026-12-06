@@ -95,7 +95,7 @@ describe('rutas de pull requests', () => {
       repoProvider: provider,
       db: testDb(),
       maxFileChars: 30_000,
-      maxInputChars: 300_000,
+      warnInputChars: 300_000,
       webBaseUrl: 'http://127.0.0.1:5173',
     });
     return { fetchFn, provider };

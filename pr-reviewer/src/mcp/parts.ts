@@ -103,7 +103,7 @@ export function splitIntoParts(blocks: Block[], maxChars: number): string[] {
   return parts;
 }
 
-/** Largo del texto entero: lo que se compara con `MAX_INPUT_CHARS`. */
+/** Largo del texto entero: lo que se compara con el umbral de aviso `MAX_INPUT_CHARS`. */
 export function documentChars(blocks: Block[]): number {
   return splitIntoParts(blocks, Infinity)[0]?.length ?? 0;
 }

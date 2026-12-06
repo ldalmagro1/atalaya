@@ -123,7 +123,7 @@ El `.env` va en la raíz, nunca se sube a Git y cada servicio lee una sola vez, 
 | `GITHUB_TOKEN`                                                               | gateway y `pr-reviewer` | Leer repositorios y PRs, y publicar comentarios                               |
 | `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`                              | gateway                 | Opcionales: vincular un proyecto de Jira                                      |
 | `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ACCESS_MCP_AUD`, `ACCESS_ALLOWED_EMAIL` | gateway                 | Solo en la instalación publicada (ADR-004)                                    |
-| `MAX_INPUT_CHARS`, `MAX_FILE_CHARS`                                          | `pr-reviewer`           | Límites de lo que recibe Claude                                               |
+| `MAX_INPUT_CHARS`, `MAX_FILE_CHARS`                                          | `pr-reviewer`           | Umbral de aviso de tamaño y tope por archivo                                  |
 | `WEB_BASE_URL`                                                               | `pr-reviewer`           | Origen de la web, para el enlace al informe                                   |
 | `BACKUP_DIR`                                                                 | comandos de producción  | Carpeta de las copias de la base                                              |
 

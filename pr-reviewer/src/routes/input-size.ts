@@ -23,7 +23,7 @@ const PullParams = z.object({
 export interface InputSizeRoutesOptions extends RepoAccessOptions {
   store: ReviewStore;
   maxFileChars: number;
-  maxInputChars: number;
+  warnInputChars: number;
 }
 
 /**
@@ -31,7 +31,7 @@ export interface InputSizeRoutesOptions extends RepoAccessOptions {
  * revisión ni devuelve contenido del PR.
  */
 export const inputSizeRoutes: FastifyPluginAsync<InputSizeRoutesOptions> = async (app, options) => {
-  const { store, maxFileChars, maxInputChars } = options;
+  const { store, maxFileChars, warnInputChars } = options;
 
   app.post(
     '/repos/:owner/:name/pulls/:number/input-size',
@@ -67,7 +67,7 @@ export const inputSizeRoutes: FastifyPluginAsync<InputSizeRoutesOptions> = async
       });
       return {
         headSha: pull.headSha,
-        maxChars: maxInputChars,
+        warnChars: warnInputChars,
         baseChars: documentChars(base),
         files: measured.map((file, index) => ({
           filename: file.filename,

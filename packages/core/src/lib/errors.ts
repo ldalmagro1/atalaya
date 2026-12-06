@@ -5,7 +5,7 @@ import { ZodError } from 'zod';
 export interface ErrorDetails {
   /** Cuándo se reinicia un límite de uso, en ISO 8601. */
   resetAt?: string;
-  /** Tamaño de una entrada que supera el límite, y el límite. */
+  /** Tamaño de un texto que supera el límite de GitHub al publicar, y el límite. */
   chars?: number;
   max?: number;
 }
