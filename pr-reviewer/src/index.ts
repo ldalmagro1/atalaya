@@ -1,11 +1,20 @@
-import { createGitHubClient, GitHubRepoProvider, listenLocal, openDatabase } from '@atalaya/core';
+import {
+  createGitHubClient,
+  GitHubRepoProvider,
+  listenLocal,
+  openDatabase,
+  resolveSecretEnv,
+} from '@atalaya/core';
 import { buildApp } from './app.js';
-import { loadConfig, loadEnvFile } from './config.js';
+import { REPO_ROOT, loadConfig, loadEnvFile } from './config.js';
 import { migrate } from './db.js';
 import { createGatewayClient } from './gateway-client.js';
 
 loadEnvFile();
-const config = loadConfig();
+// Solo los secretos de este servicio, del almacén elegido con SECRETS_BACKEND (ATAL-94).
+const config = loadConfig(
+  await resolveSecretEnv(['INTERNAL_TOKEN', 'GITHUB_TOKEN'], { root: REPO_ROOT }),
+);
 
 const db = openDatabase({ path: config.dbPath });
 migrate(db);

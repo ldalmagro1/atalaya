@@ -2,6 +2,15 @@
 
 Librería compartida por el gateway y los servicios (no es un servicio). Contiene el acceso a GitHub (`src/github/`), el acceso a Jira (`src/jira/`), la base de datos y los errores comunes. Ninguna herramienta importa código de Jira: usan `TaskProvider` (`createTaskProvider`).
 
+## Secretos (`src/secrets/`)
+
+`SecretStore` (`get`, `set`, `delete`, `list`) guarda los secretos de la plataforma. Los nombres salen de la lista cerrada `SECRET_NAMES` (`GITHUB_TOKEN`, `JIRA_API_TOKEN`, `INTERNAL_TOKEN`); otro nombre se rechaza sin repetirlo. `list` devuelve solo nombres. Dos backends, elegidos con `SECRETS_BACKEND`:
+
+- `env` (por defecto, CI y tests): lee de las variables de entorno, de solo lectura.
+- `os`: Windows Credential Manager mediante `@napi-rs/keyring`, que se carga solo con este backend. Entradas `atalaya/<installationId(raíz del clon)>` + nombre del secreto. Si falta en el almacén pero está en el entorno, se usa y se avisa (sin el valor).
+
+Cada servicio llama a `resolveSecretEnv(nombres, { root })` antes de `loadConfig(env)`: devuelve el entorno del proceso sin ningún secreto salvo los suyos. `loadConfig` sigue siendo síncrono. Los tests usan un doble de `Keyring` (ver `secrets.test.ts`).
+
 ## Historial de sprints de Jira
 
 `TaskProvider.getSprintHistory(config, { lastClosed?, onCalls? })` devuelve un `SprintHistory` por cada uno de los últimos `lastClosed` sprints cerrados (por defecto 10, los de `completeDate` más reciente). Necesita `boardId` configurado: sin él responde `JIRA_BOARD_NOT_CONFIGURED`, igual que `listSprints`. `onCalls` recibe al terminar cuántos pedidos se hicieron a Jira (los reintentos de un 429 no se cuentan).
