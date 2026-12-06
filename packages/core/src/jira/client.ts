@@ -2,10 +2,12 @@ import { z } from 'zod';
 import { JiraProjectKey, type JiraConfig, type RepoConfig } from '@atalaya/contracts';
 import { AppError } from '../lib/errors.js';
 import { translateJiraStatus } from './errors.js';
+import { createHistoryReader } from './history.js';
 import { createIssueReader, DEFAULT_MAX_PAGES } from './issues.js';
 import { getProjectOptions, listProjectBoards } from './options.js';
 import { pendingOperations } from './pending.js';
-import { createJiraRequest, type JiraFetch } from './request.js';
+import { createJiraRequest, type JiraFetch, type JiraRequest } from './request.js';
+import { listBoardSprints } from './sprints.js';
 import type { JiraProject, JiraProvider } from './types.js';
 
 export type { JiraFetch };
@@ -60,8 +62,22 @@ export function createJiraProvider(options: CreateJiraProviderOptions): JiraProv
   } = options;
   if (!email || !apiToken || !baseUrl) throw new Error('Faltan credenciales de Jira');
   const authorization = `Basic ${Buffer.from(`${email}:${apiToken}`).toString('base64')}`;
-  const request = createJiraRequest({ baseUrl, authorization, fetchFn, timeoutMs, sleep });
+  const inner = createJiraRequest({ baseUrl, authorization, fetchFn, timeoutMs, sleep });
+  // Cuenta los pedidos a la API (sin sus reintentos de 429) para informar el costo del historial.
+  let calls = 0;
+  const request: JiraRequest = {
+    error: inner.error,
+    send(...args) {
+      calls += 1;
+      return inner.send(...args);
+    },
+    get(...args) {
+      calls += 1;
+      return inner.get(...args);
+    },
+  };
   const issues = createIssueReader({ request, baseUrl, maxPages });
+  const history = createHistoryReader({ request, issues, calls: () => calls });
 
   async function getProject(key: string): Promise<JiraProject> {
     const path = `/rest/api/3/project/${encodeURIComponent(validKey(key))}`;
@@ -85,6 +101,19 @@ export function createJiraProvider(options: CreateJiraProviderOptions): JiraProv
     },
     async getIssue(config, key) {
       return issues.getIssue(linkedJira(config), key);
+    },
+    async listSprints(config, listOptions) {
+      return listBoardSprints(request, linkedJira(config), listOptions?.state);
+    },
+    async getSprintIssues(config, sprintId) {
+      const { issues: found } = await issues.searchIssues(linkedJira(config), {
+        scope: 'sprint',
+        sprintId,
+      });
+      return found;
+    },
+    async getSprintHistory(config, historyOptions) {
+      return history.getSprintHistory(linkedJira(config), historyOptions);
     },
   };
 }

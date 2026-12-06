@@ -80,7 +80,9 @@ describe('informe de una revisión', () => {
     await userEvent.click(button('Descartar: Menores'));
     await findButton('Vista previa de publicación - (1 hallazgo)');
 
-    await userEvent.click(button('Descartar todo'));
+    // Descartar de una vez se hace por sección o con «Descartar revisión»: no hay «Descartar todo».
+    expect(screen.queryByRole('button', { name: 'Descartar todo' })).toBeNull();
+    await userEvent.click(button('Descartar: Críticos'));
     await findButton('Vista previa de publicación');
     expect(statuses()).toEqual(['discarded', 'discarded', 'discarded']);
   });

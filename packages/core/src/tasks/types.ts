@@ -17,8 +17,8 @@ import type {
  * Única puerta de las herramientas al backlog: no saben si detrás hay Jira u otro proveedor.
  * Cada operación recibe la configuración del repositorio y falla con `AppError`.
  *
- * La interfaz está completa desde ATAL-45, pero solo `listBoards` funciona: el resto responde
- * 501 `TASK_OPERATION_NOT_AVAILABLE` hasta su historia.
+ * La interfaz está completa desde ATAL-45; las operaciones de escritura (ATAL-49) responden 501
+ * `TASK_OPERATION_NOT_AVAILABLE` hasta su historia.
  */
 export interface TaskProvider {
   // Lectura de issues (ATAL-46).
@@ -33,7 +33,14 @@ export interface TaskProvider {
   listBoards(config: RepoConfig): Promise<TaskBoard[]>;
   listSprints(config: RepoConfig, options?: { state?: TaskSprintState }): Promise<TaskSprint[]>;
   getSprintIssues(config: RepoConfig, sprintId: string): Promise<TaskIssue[]>;
-  getSprintHistory(config: RepoConfig, options?: { lastClosed?: number }): Promise<SprintHistory[]>;
+  /**
+   * Los últimos `lastClosed` sprints cerrados (por defecto 10). `onCalls` recibe al terminar
+   * cuántos pedidos se hicieron a Jira.
+   */
+  getSprintHistory(
+    config: RepoConfig,
+    options?: { lastClosed?: number; onCalls?: (calls: number) => void },
+  ): Promise<SprintHistory[]>;
 
   // Escritura (ATAL-49): solo desde la web, con vista previa y confirmación.
   createIssue(config: RepoConfig, draft: TaskIssueDraft): Promise<TaskIssue>;

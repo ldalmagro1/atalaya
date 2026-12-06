@@ -277,7 +277,7 @@ El repositorio guarda además dos textos en Markdown: `context` (hasta 50000 car
 
 `GET /api/repos/:id/jira/options` devuelve lo que se puede elegir para el proyecto vinculado: `boards`, `pointsField`, `linkTypes` y `statuses`. Solo lee de Jira. Responde con los errores de `jira/check` (`JIRA_AUTH`, `JIRA_PROJECT_NOT_FOUND`, 503 sin credenciales) y 400 `JIRA_NOT_LINKED` sin vínculo.
 
-Las herramientas no conocen Jira: usan `TaskProvider` (`createTaskProvider` de `@atalaya/core`) y el modelo neutral de `packages/contracts/src/tasks.ts`. Por ahora solo funciona `listBoards`; las demás operaciones responden 501 `TASK_OPERATION_NOT_AVAILABLE` hasta ATAL-46, ATAL-47 y ATAL-49.
+Las herramientas no conocen Jira: usan `TaskProvider` (`createTaskProvider` de `@atalaya/core`) y el modelo neutral de `packages/contracts/src/tasks.ts`. Funcionan la lectura de issues, `listBoards`, `listSprints`, `getSprintIssues` y `getSprintHistory` (con `boardId`; sin él responden `JIRA_BOARD_NOT_CONFIGURED`; las reglas del historial están en `packages/core/README.md`). Las operaciones de escritura responden 501 `TASK_OPERATION_NOT_AVAILABLE` hasta ATAL-49.
 
 ## Lectura de GitHub
 

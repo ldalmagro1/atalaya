@@ -15,6 +15,15 @@ export async function jiraQueryMessage(response: Response): Promise<string> {
   }
 }
 
+/** Operaciones que necesitan un tablero cuando el repositorio no tiene uno elegido. */
+export function boardNotConfigured(): AppError {
+  return new AppError(
+    'JIRA_BOARD_NOT_CONFIGURED',
+    'El repositorio no tiene un tablero de Jira configurado: elíjalo en su configuración.',
+    400,
+  );
+}
+
 /**
  * Errores de la lectura de issues: 401 `JIRA_AUTH`, 403 `JIRA_FORBIDDEN`, 404 de un issue
  * `JIRA_ISSUE_NOT_FOUND`, 400 `JIRA_QUERY_INVALID` con el mensaje de Jira; el resto como
