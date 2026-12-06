@@ -226,7 +226,7 @@ describe('historial', () => {
     await act(() => vi.advanceTimersByTimeAsync(5_000));
     const link = await screen.findByRole('link', { name: '#7 Cambio de ejemplo' });
     expect(link.getAttribute('href')).toBe('/repos/1?tool=pr_reviewer&tab=historial&review=1');
-    expect(screen.getByText('Borrador')).toBeTruthy();
+    expect(screen.getByText('No publicada')).toBeTruthy();
     expect(screen.getByText('Descartada')).toBeTruthy();
   });
 

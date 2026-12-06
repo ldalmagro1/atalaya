@@ -19,6 +19,15 @@ export const POLL_MS = 5000;
 
 const cell = 'border-b border-background-200 px-3 py-2 align-middle';
 
+/** Estado, riesgo y aceptados van centrados, cabecera y celdas, para que queden alineados. */
+const COLUMNS = [
+  { title: 'Pull request', centered: false },
+  { title: 'Estado', centered: true },
+  { title: 'Riesgo', centered: true },
+  { title: 'Aceptados', centered: true },
+  { title: 'Fecha', centered: false },
+];
+
 /** El historial del repositorio o, con `?review=`, el informe elegido. */
 export function HistoryTab({ repo }: RepoTabProps) {
   const [searchParams] = useSearchParams();
@@ -87,8 +96,12 @@ function ReviewTable({ repoId, reviews }: { repoId: number; reviews: ReviewSumma
       <table className="w-full border-collapse text-left">
         <thead>
           <tr>
-            {['Pull request', 'Estado', 'Riesgo', 'Aceptados', 'Fecha'].map((title) => (
-              <th key={title} scope="col" className={`${cell} font-bold`}>
+            {COLUMNS.map(({ title, centered }) => (
+              <th
+                key={title}
+                scope="col"
+                className={`${cell} font-bold ${centered ? 'text-center' : ''}`}
+              >
                 {title}
               </th>
             ))}
@@ -106,13 +119,13 @@ function ReviewTable({ repoId, reviews }: { repoId: number; reviews: ReviewSumma
                   #{review.prNumber} {review.prTitle}
                 </Link>
               </td>
-              <td className={cell}>
+              <td className={`${cell} text-center`}>
                 <Badge variant={STATUS[review.status].variant}>{STATUS[review.status].text}</Badge>
               </td>
-              <td className={cell}>
+              <td className={`${cell} text-center`}>
                 <Badge variant={RISK[review.risk].variant}>{RISK[review.risk].text}</Badge>
               </td>
-              <td className={cell}>
+              <td className={`${cell} text-center`}>
                 {review.acceptedCount}/{review.findingCount}
               </td>
               <td className={`${cell} text-text-600`}>{formatDate(review.createdAt)}</td>
