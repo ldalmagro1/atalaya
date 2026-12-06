@@ -94,7 +94,9 @@ describe('captureJiraFixtures', () => {
       'http://x.atlassian.net',
       'https://x.atlassian.net.evil.com',
     ]) {
-      await expect(captureJiraFixtures({ ...base, baseUrl })).rejects.toThrow(/atlassian\.net/);
+      await expect(captureJiraFixtures({ ...base, baseUrl })).rejects.toThrow(
+        'La URL de Jira debe tener la forma https://<sitio>.atlassian.net.',
+      );
     }
     expect(fetchFn).not.toHaveBeenCalled();
   });
