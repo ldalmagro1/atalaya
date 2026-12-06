@@ -119,9 +119,18 @@ export const TaskQuery = z
   });
 export type TaskQuery = z.infer<typeof TaskQuery>;
 
+/** Opciones de una búsqueda. */
+export const TaskSearchOptions = z.strictObject({
+  /** Tope de issues a devolver; sin él se lee hasta el tope de páginas del proveedor. */
+  maxResults: z.number().int().positive().optional(),
+});
+export type TaskSearchOptions = z.infer<typeof TaskSearchOptions>;
+
 export const TaskSearchResult = z.object({
   issues: z.array(TaskIssue),
   total: z.number().int().nonnegative().optional(),
+  /** Códigos estables de lo que quedó incompleto, como `STORY_POINTS_FIELD_NOT_CONFIGURED`. */
+  warnings: z.array(z.string()).optional(),
 });
 export type TaskSearchResult = z.infer<typeof TaskSearchResult>;
 

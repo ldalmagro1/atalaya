@@ -1,7 +1,8 @@
 import { z } from 'zod';
-import { JiraProjectKey, type RepoConfig } from '@atalaya/contracts';
+import { JiraProjectKey, type JiraConfig, type RepoConfig } from '@atalaya/contracts';
 import { AppError } from '../lib/errors.js';
 import { translateJiraStatus } from './errors.js';
+import { createIssueReader, DEFAULT_MAX_PAGES } from './issues.js';
 import { getProjectOptions, listProjectBoards } from './options.js';
 import { pendingOperations } from './pending.js';
 import { createJiraRequest, type JiraFetch } from './request.js';
@@ -17,6 +18,10 @@ export interface CreateJiraProviderOptions {
   /** Para inyectar un cliente falso en los tests; por defecto, `fetch` de Node. */
   fetchFn?: JiraFetch;
   timeoutMs?: number;
+  /** Tope de páginas por búsqueda (`JIRA_MAX_PAGES`); por defecto 20. */
+  maxPages?: number;
+  /** Para los tests: espera entre reintentos de un 429. */
+  sleep?: (ms: number) => Promise<void>;
 }
 
 const projectSchema = z.object({ key: z.string(), name: z.string() });
@@ -27,7 +32,7 @@ function validKey(key: string): string {
   return key;
 }
 
-function linkedProjectKey(config: RepoConfig): string {
+function linkedJira(config: RepoConfig): JiraConfig {
   if (!config.jira) {
     throw new AppError(
       'JIRA_NOT_LINKED',
@@ -35,7 +40,8 @@ function linkedProjectKey(config: RepoConfig): string {
       400,
     );
   }
-  return validKey(config.jira.projectKey);
+  validKey(config.jira.projectKey);
+  return config.jira;
 }
 
 /**
@@ -43,10 +49,19 @@ function linkedProjectKey(config: RepoConfig): string {
  * construye URLs de la API.
  */
 export function createJiraProvider(options: CreateJiraProviderOptions): JiraProvider {
-  const { baseUrl, email, apiToken, fetchFn = fetch, timeoutMs = 10_000 } = options;
+  const {
+    baseUrl,
+    email,
+    apiToken,
+    fetchFn = fetch,
+    timeoutMs = 10_000,
+    maxPages = DEFAULT_MAX_PAGES,
+    sleep,
+  } = options;
   if (!email || !apiToken || !baseUrl) throw new Error('Faltan credenciales de Jira');
   const authorization = `Basic ${Buffer.from(`${email}:${apiToken}`).toString('base64')}`;
-  const request = createJiraRequest({ baseUrl, authorization, fetchFn, timeoutMs });
+  const request = createJiraRequest({ baseUrl, authorization, fetchFn, timeoutMs, sleep });
+  const issues = createIssueReader({ request, baseUrl, maxPages });
 
   async function getProject(key: string): Promise<JiraProject> {
     const path = `/rest/api/3/project/${encodeURIComponent(validKey(key))}`;
@@ -63,7 +78,13 @@ export function createJiraProvider(options: CreateJiraProviderOptions): JiraProv
       return getProjectOptions(request, projectKey);
     },
     async listBoards(config) {
-      return listProjectBoards(request, linkedProjectKey(config));
+      return listProjectBoards(request, linkedJira(config).projectKey);
+    },
+    async searchIssues(config, query, searchOptions) {
+      return issues.searchIssues(linkedJira(config), query, searchOptions);
+    },
+    async getIssue(config, key) {
+      return issues.getIssue(linkedJira(config), key);
     },
   };
 }

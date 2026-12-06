@@ -479,3 +479,21 @@ En producción, con el servicio corriendo, `npm run actualizar` fallaba siempre 
 - **Otros límites revisados:** no hay tope de cantidad de partes ni de códigos, y la respuesta de cada parte sigue en 40.000 caracteres. Queda el tiempo máximo del gateway (30 s por llamada): cada llamada relee los archivos de a 5, así que un PR cerca de los 300 archivos puede acercarse a ese tiempo; no se cambió y no es un rechazo por tamaño. Si ocurriera, se revisa un subconjunto con `files`.
 - **Las entradas de ATAL-8 y ATAL-10 sobre el rechazo por tamaño quedan reemplazadas por esta.** ATAL-87 y ATAL-55 dan por hecho ese rechazo y hay que revisarlas.
 - **Sin dependencias nuevas.**
+
+## ATAL-46
+
+- **`opts` de `searchIssues` es `TaskSearchOptions` con `maxResults` (supuesto de la historia).** Sin él se lee hasta el tope de páginas.
+- **Advertencias como códigos en `warnings?: string[]` de `TaskSearchResult` (elegido por Lucas).** Hoy: `STORY_POINTS_FIELD_NOT_CONFIGURED` y `JIRA_MAX_PAGES_REACHED`. `getIssue` devuelve un `TaskIssue` y no lleva advertencias.
+- **El campo de sprint se detecta por nombre (elegido por Lucas):** un `GET /field` por proveedor, recordado en memoria, que busca `schema.custom = gh-sprint` o un campo personalizado llamado «Sprint». Sin él, `sprintIds` queda vacío y no se pide. No se suma nada a `JiraConfig`.
+- **`total` no se informa:** `POST /search/jql` no lo devuelve y una segunda llamada solo para contar no lo justifica.
+- **Tope de páginas:** `JIRA_MAX_PAGES` (por defecto 20, de 1 a 1000) se lee en el `config.ts` del gateway y llega al proveedor como `maxPages`. Páginas de 100 issues. Al llegar al tope se devuelve lo leído con `JIRA_MAX_PAGES_REACHED`, no un error.
+- **Consulta neutral a JQL:** siempre acotada a `project = "KEY"` y ordenada por `Rank`. `backlog` es `statusCategory != Done` y sin sprint abierto (`sprint is EMPTY OR sprint not in openSprints()`); `sprint` y `keys` validan sus valores con regex y `text` se escapa entre comillas, así nada del llamador se interpreta como JQL.
+- **Épica y padre:** un padre de nivel 1 (o llamado «Epic») va en `epicKey`; cualquier otro, en `parentKey`. Los tipos se reconocen por nombre en inglés o español; lo demás es `other`.
+- **Vínculos:** `blockLinkType` da `blocks` (saliente) e `is_blocked_by` (entrante); `Relates` y `Duplicate` (nombres fijos) dan `relates`, `duplicates` e `is_duplicated_by`. El resto se descarta.
+- **Fechas:** Jira da el huso como `-0300`; se normaliza a `-03:00` para ISO 8601.
+- **Errores:** 401 `JIRA_AUTH`; 403 `JIRA_FORBIDDEN`; 404 de un issue `JIRA_ISSUE_NOT_FOUND`; 400 `JIRA_QUERY_INVALID` con el mensaje de Jira (máximo 300 caracteres, solo `errorMessages` y `errors`). El resto sigue como en ATAL-17 (`translateJiraStatus`), que conserva 403 y 404 como `JIRA_PROJECT_NOT_FOUND` para `jira/check`. Ningún mensaje propio lleva credenciales ni la URL.
+- **429:** solo las lecturas de issues lo reintentan (hasta 3 veces); espera `Retry-After` (segundos o fecha, máximo 60 s) o, sin él, 1, 2 y 4 s. Tras el tercero responde `JIRA_UNAVAILABLE`. Los pedidos de ATAL-17 y ATAL-45 no cambian.
+- **ADF:** el texto se escapa y solo se aceptan enlaces `http`, `https` y `mailto`; imágenes y archivos adjuntos se marcan `[contenido no soportado]`, igual que cualquier nodo desconocido. La anidación se corta a 30 niveles.
+- **Las filas de ATAL-46 de `TASK_OPERATION_NOT_AVAILABLE` se quitan** de los tests de ATAL-45: las operaciones ya existen.
+- **Fix de frontend en este mismo PR (pedido por Lucas, se aparta de la regla de un PR por historia y de `fix-NN`).** En el historial del revisor de PRs, Estado, Riesgo y Aceptados se centran bajo su cabecera, y el estado `draft` pasa a decir «No publicada» en lugar de «Borrador», también en el informe. No hay entrada en el registro de fixes.
+- **Sin dependencias nuevas.**

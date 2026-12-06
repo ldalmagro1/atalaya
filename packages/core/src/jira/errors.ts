@@ -1,5 +1,51 @@
 import { AppError } from '../lib/errors.js';
 
+const MAX_JIRA_MESSAGE_CHARS = 300;
+
+/** Mensaje de un 400 de Jira, acotado: nunca se copia nada más de la respuesta. */
+export async function jiraQueryMessage(response: Response): Promise<string> {
+  try {
+    const body = (await response.json()) as { errorMessages?: unknown; errors?: unknown };
+    const messages = Array.isArray(body.errorMessages) ? body.errorMessages : [];
+    const fields = body.errors && typeof body.errors === 'object' ? Object.values(body.errors) : [];
+    const text = [...messages, ...fields].filter((m) => typeof m === 'string').join(' ');
+    return text.slice(0, MAX_JIRA_MESSAGE_CHARS);
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Errores de la lectura de issues: 401 `JIRA_AUTH`, 403 `JIRA_FORBIDDEN`, 404 de un issue
+ * `JIRA_ISSUE_NOT_FOUND`, 400 `JIRA_QUERY_INVALID` con el mensaje de Jira; el resto como
+ * `translateJiraStatus`. Los mensajes propios son fijos y nunca llevan la URL ni las credenciales.
+ */
+export function translateIssueStatus(
+  status: number | null,
+  projectKey: string,
+  options: { issueKey?: string; jiraMessage?: string } = {},
+): AppError {
+  if (status === 403) {
+    return new AppError(
+      'JIRA_FORBIDDEN',
+      'La cuenta de Jira no tiene permiso para ver estos issues.',
+      403,
+    );
+  }
+  if (status === 404 && options.issueKey) {
+    return new AppError(
+      'JIRA_ISSUE_NOT_FOUND',
+      `El issue ${options.issueKey} no existe en Jira o la cuenta no tiene permiso para verlo.`,
+      404,
+    );
+  }
+  if (status === 400) {
+    const detail = options.jiraMessage ? `: ${options.jiraMessage}` : '.';
+    return new AppError('JIRA_QUERY_INVALID', `Jira rechazó la consulta${detail}`, 400);
+  }
+  return translateJiraStatus(status, projectKey);
+}
+
 /**
  * Traduce un estado HTTP de Jira a `AppError`. Los mensajes son fijos: nunca se copia el cuerpo
  * ni las cabeceras de la respuesta, para que las credenciales no puedan filtrarse. Jira responde

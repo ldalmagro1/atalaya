@@ -177,7 +177,13 @@ describe('loadConfig', () => {
         baseUrl: 'https://ejemplo.atlassian.net',
         email: 'persona@ejemplo.test',
         apiToken: 'jira-token-de-prueba',
+        maxPages: 20,
       });
+    });
+
+    it('JIRA_MAX_PAGES fija el tope de páginas y rechaza valores inválidos', () => {
+      expect(loadConfig({ ...jiraEnv, JIRA_MAX_PAGES: '5' }).jira?.maxPages).toBe(5);
+      expect(() => loadConfig({ ...jiraEnv, JIRA_MAX_PAGES: '0' })).toThrow(/JIRA_MAX_PAGES/);
     });
 
     it('si falta alguna de las tres, jira es null', () => {

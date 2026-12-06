@@ -38,6 +38,8 @@ const schema = z.object({
   ),
   JIRA_EMAIL: optional(z.string().trim()),
   JIRA_API_TOKEN: optional(z.string().trim()),
+  /** Tope de páginas de una búsqueda en Jira (ATAL-46), para no recorrer backlogs enormes. */
+  JIRA_MAX_PAGES: optional(z.coerce.number().int().min(1).max(1000)),
   /** Cloudflare Access (ADR-004): las dos activan el acceso público; sin ninguna, es solo local. */
   ACCESS_TEAM_DOMAIN: optional(
     z
@@ -70,6 +72,8 @@ export interface JiraCredentials {
   readonly baseUrl: string;
   readonly email: string;
   readonly apiToken: string;
+  /** Tope de páginas por búsqueda (`JIRA_MAX_PAGES`). */
+  readonly maxPages?: number;
 }
 
 export interface GatewayConfig {
@@ -112,6 +116,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
     JIRA_BASE_URL,
     JIRA_EMAIL,
     JIRA_API_TOKEN,
+    JIRA_MAX_PAGES,
     ACCESS_TEAM_DOMAIN,
     ACCESS_AUD,
     ACCESS_MCP_AUD,
@@ -154,6 +159,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
           baseUrl: JIRA_BASE_URL.replace(/\/$/, ''),
           email: JIRA_EMAIL,
           apiToken: JIRA_API_TOKEN,
+          maxPages: JIRA_MAX_PAGES ?? 20,
         })
       : null;
   return Object.freeze({

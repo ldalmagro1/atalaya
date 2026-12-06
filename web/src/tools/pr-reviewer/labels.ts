@@ -27,7 +27,7 @@ export const RISK: Record<Risk, Label> = {
 };
 
 export const STATUS: Record<ReviewStatus, Label> = {
-  draft: { text: 'Borrador', variant: 'minor' },
+  draft: { text: 'No publicada', variant: 'minor' },
   published: { text: 'Publicada', variant: 'success' },
   discarded: { text: 'Descartada', variant: 'neutral' },
 };
