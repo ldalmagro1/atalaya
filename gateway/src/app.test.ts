@@ -2,7 +2,8 @@ import type { AddressInfo } from 'node:net';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createServiceApp, listenLocal } from '@atalaya/core';
-import { ALLOWED_ORIGINS, buildApp } from './app.js';
+import { buildApp } from './app.js';
+import { DEFAULT_ALLOWED_ORIGINS } from './config.js';
 import { createTestDb } from './test-db.js';
 
 const TOKEN = 'tok-' + 'a1b2c3d4'.repeat(5);
@@ -156,7 +157,7 @@ describe('gateway', () => {
   });
 
   describe('CORS', () => {
-    it.each(ALLOWED_ORIGINS)('permite el origen %s', async (origin) => {
+    it.each([...DEFAULT_ALLOWED_ORIGINS])('permite el origen %s', async (origin) => {
       const res = await gateway.inject({ method: 'GET', url: '/api/health', headers: { origin } });
       expect(res.headers['access-control-allow-origin']).toBe(origin);
     });

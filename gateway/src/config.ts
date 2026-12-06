@@ -1,7 +1,19 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { z } from 'zod';
+import {
+  DEFAULT_UPDATE_TIME,
+  publicHostnameSchema,
+  updateRepoSchema,
+  updateTimeSchema,
+} from '@atalaya/contracts';
 import type { AccessConfig } from './access.js';
+
+/** Orígenes con CORS por defecto: la web en desarrollo (ADR-001). */
+export const DEFAULT_ALLOWED_ORIGINS: readonly string[] = [
+  'http://127.0.0.1:5173',
+  'http://localhost:5173',
+];
 
 /** Raíz del repositorio: `gateway/src` → `..` → `..`. */
 export const REPO_ROOT = resolve(import.meta.dirname, '..', '..');
@@ -67,7 +79,42 @@ const schema = z.object({
   ),
   /** Único correo que admite el acceso público; sin él queda cerrado. */
   ACCESS_ALLOWED_EMAIL: optional(z.string().trim().pipe(z.email('debe ser un correo'))),
+  /** Dominio publicado (ADR-004). Obligatorio con Access; sin Access no se usa. */
+  PUBLIC_HOSTNAME: optional(z.string().trim().toLowerCase().pipe(publicHostnameSchema)),
+  /** Orígenes con CORS, separados por comas. Vacía usa los de desarrollo. */
+  ALLOWED_ORIGINS: optional(z.string().transform((value, ctx) => parseOrigins(value, ctx))),
+  /** Repositorio `owner/name` contra cuyo `main` se compara la versión instalada. */
+  UPDATE_REPO: optional(z.string().trim().pipe(updateRepoSchema)),
+  /** Hora de la corrida diaria del actualizador. */
+  UPDATE_TIME: optional(z.string().trim().pipe(updateTimeSchema)),
 });
+
+/** Cada origen es `http(s)://host[:puerto]`, sin ruta ni barra final. */
+function parseOrigins(value: string, ctx: z.RefinementCtx): string[] {
+  const origins: string[] = [];
+  for (const raw of value.split(',')) {
+    const item = raw.trim();
+    if (item === '') continue;
+    let origin: string | null = null;
+    try {
+      const url = new URL(item);
+      if ((url.protocol === 'http:' || url.protocol === 'https:') && url.origin === item) {
+        origin = url.origin;
+      }
+    } catch {
+      // Cae al mensaje de abajo.
+    }
+    if (origin === null) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'cada origen debe tener la forma https://dominio o http://host:puerto, sin ruta',
+      });
+      return z.NEVER;
+    }
+    origins.push(origin);
+  }
+  return origins;
+}
 
 /** Credenciales de Jira del gateway. */
 export interface JiraCredentials {
@@ -95,6 +142,12 @@ export interface GatewayConfig {
   readonly jira: JiraCredentials | null;
   /** Datos de Cloudflare Access o `null` si la instalación es solo local. */
   readonly access: AccessConfig | null;
+  /** Orígenes con CORS (los de desarrollo por defecto); con Access se suma el publicado. */
+  readonly allowedOrigins: readonly string[];
+  /** Repositorio `{ owner, name }` de la comparación de versión, o `null` si no está configurado. */
+  readonly updateRepo: { readonly owner: string; readonly name: string } | null;
+  /** Hora de la corrida diaria del actualizador (HH:MM). */
+  readonly updateTime: string;
 }
 
 /**
@@ -126,11 +179,25 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
     ACCESS_AUD,
     ACCESS_MCP_AUD,
     ACCESS_ALLOWED_EMAIL,
+    PUBLIC_HOSTNAME,
+    ALLOWED_ORIGINS,
+    UPDATE_REPO,
+    UPDATE_TIME,
   } = result.data;
   // Con una sola, alguien creyó publicar con control de acceso: mejor no arrancar.
   if (Boolean(ACCESS_TEAM_DOMAIN) !== Boolean(ACCESS_AUD)) {
     throw new Error(
       'Configuración inválida del gateway (ACCESS_TEAM_DOMAIN y ACCESS_AUD: van las dos o ninguna)',
+    );
+  }
+  if (ACCESS_AUD && !PUBLIC_HOSTNAME) {
+    throw new Error(
+      'Configuración inválida del gateway (PUBLIC_HOSTNAME: es obligatorio con ACCESS_TEAM_DOMAIN y ACCESS_AUD)',
+    );
+  }
+  if (PUBLIC_HOSTNAME && !ACCESS_AUD) {
+    throw new Error(
+      'Configuración inválida del gateway (PUBLIC_HOSTNAME: exige ACCESS_TEAM_DOMAIN y ACCESS_AUD)',
     );
   }
   if (ACCESS_MCP_AUD && !ACCESS_AUD) {
@@ -150,8 +217,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
     );
   }
   const access =
-    ACCESS_TEAM_DOMAIN && ACCESS_AUD
+    ACCESS_TEAM_DOMAIN && ACCESS_AUD && PUBLIC_HOSTNAME
       ? Object.freeze({
+          publicHostname: PUBLIC_HOSTNAME,
           teamDomain: ACCESS_TEAM_DOMAIN,
           audience: ACCESS_AUD,
           mcpAudience: ACCESS_MCP_AUD ?? null,
@@ -177,6 +245,18 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
     githubToken: GITHUB_TOKEN?.trim() ? GITHUB_TOKEN.trim() : null,
     jira,
     access,
+    allowedOrigins: Object.freeze(
+      ALLOWED_ORIGINS && ALLOWED_ORIGINS.length > 0
+        ? ALLOWED_ORIGINS
+        : [...DEFAULT_ALLOWED_ORIGINS],
+    ),
+    updateRepo: UPDATE_REPO
+      ? Object.freeze({
+          owner: UPDATE_REPO.slice(0, UPDATE_REPO.indexOf('/')),
+          name: UPDATE_REPO.slice(UPDATE_REPO.indexOf('/') + 1),
+        })
+      : null,
+    updateTime: UPDATE_TIME ?? DEFAULT_UPDATE_TIME,
   });
 }
 

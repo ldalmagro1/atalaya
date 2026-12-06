@@ -4,14 +4,17 @@ import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { SignJWT, createLocalJWKSet, errors, exportJWK, generateKeyPair } from 'jose';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { PUBLIC_HOSTNAME, PUBLIC_ORIGIN, SESSION_ERROR_CODES } from '@atalaya/contracts';
+import { SESSION_ERROR_CODES, publicOrigin } from '@atalaya/contracts';
 import { PUBLIC_REQUESTS_PER_MINUTE, accessCertsUrl } from './access.js';
 import { allowedHosts, buildApp, type BuildAppOptions } from './app.js';
 import { startMcpService, TOKEN as SERVICE_TOKEN } from './mcp-test-service.js';
 import { createTestDb } from './test-db.js';
 
 const TOKEN = 'tok-' + '0a1b2c3d'.repeat(5);
+const PUBLIC_HOSTNAME = 'atalaya.ejemplo.test';
+const PUBLIC_ORIGIN = publicOrigin(PUBLIC_HOSTNAME);
 const ACCESS = {
+  publicHostname: PUBLIC_HOSTNAME,
   teamDomain: 'equipo-falso.cloudflareaccess.com',
   audience: 'a'.repeat(64),
   allowedEmail: 'persona@ejemplo.test',

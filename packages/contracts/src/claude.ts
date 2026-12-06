@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PUBLIC_ORIGIN } from './access.js';
+import { PUBLIC_HOSTNAME_PLACEHOLDER, publicOrigin } from './access.js';
 import { mcpAccessSchema, mcpPromptDefSchema, mcpToolDefSchema } from './mcp.js';
 import { ToolId } from './repoConfig.js';
 
@@ -12,13 +12,18 @@ export const MCP_REGISTER_COMMAND = `claude mcp add --scope user --transport std
 
 /** Ruta del MCP por HTTP en el gateway, la única de MCP que se ofrece por el dominio publicado. */
 export const MCP_HTTP_PATH = '/mcp';
-export const MCP_REMOTE_URL = `${PUBLIC_ORIGIN}${MCP_HTTP_PATH}`;
+/** Con el marcador del dominio: cada instalación pone el suyo (`PUBLIC_HOSTNAME`). */
+export const MCP_REMOTE_URL = `${publicOrigin(PUBLIC_HOSTNAME_PLACEHOLDER)}${MCP_HTTP_PATH}`;
 
 /**
  * Comando para registrar el MCP en otra computadora. La sesión (Managed OAuth de Cloudflare Access)
  * se inicia después desde `/mcp`. No lleva ningún secreto; lo comparten la web y los documentos.
  */
 export const MCP_REMOTE_REGISTER_COMMAND = `claude mcp add --scope user --transport http atalaya ${MCP_REMOTE_URL}`;
+
+/** El comando remoto con el dominio de la instalación en lugar del marcador. */
+export const mcpRemoteRegisterCommand = (hostname: string): string =>
+  MCP_REMOTE_REGISTER_COMMAND.replace(PUBLIC_HOSTNAME_PLACEHOLDER, hostname);
 
 /** Una herramienta MCP tal como la muestra la web: sin el esquema de su entrada. */
 export const claudeToolSchema = mcpToolDefSchema.pick({ name: true, description: true }).extend({

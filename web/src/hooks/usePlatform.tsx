@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useLocation, useMatch } from 'react-router-dom';
 import type {
   HealthResponse,
+  InstanceInfo,
   RepoDetailView,
   RepoListResponse,
   ToolsResponse,
@@ -22,6 +23,8 @@ export interface SelectedRepo {
 export interface PlatformState {
   health: AsyncState<HealthResponse>;
   tools: AsyncState<ToolsResponse>;
+  /** Lo propio de esta instalación (dominio publicado, hora de actualización); no cambia en la sesión. */
+  instance: AsyncState<InstanceInfo>;
   repos: AsyncState<RepoListResponse>;
   selected: SelectedRepo;
 }
@@ -61,10 +64,11 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
   const health = useAsync((signal) => api.health(signal), [pathname]);
   const tools = useAsync((signal) => api.tools(signal), [pathname]);
   const repos = useAsync((signal) => api.repos(signal), [pathname]);
+  const instance = useAsync((signal) => api.instanceInfo(signal));
   const selected = useSelectedRepo();
 
   return (
-    <PlatformContext.Provider value={{ health, tools, repos, selected }}>
+    <PlatformContext.Provider value={{ health, tools, instance, repos, selected }}>
       {children}
     </PlatformContext.Provider>
   );

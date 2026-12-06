@@ -149,7 +149,7 @@ describe('ToolId', () => {
 
 describe('CreateRepoBody', () => {
   it('acepta owner y name de GitHub', () => {
-    expect(CreateRepoBody.safeParse({ owner: 'ldalmagro1', name: 'atalaya.v2_x-y' }).success).toBe(
+    expect(CreateRepoBody.safeParse({ owner: 'ejemplo-org', name: 'atalaya.v2_x-y' }).success).toBe(
       true,
     );
   });

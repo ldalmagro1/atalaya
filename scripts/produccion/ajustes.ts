@@ -40,6 +40,8 @@ export interface Ajustes {
   pedidoCopia: string;
   /** Cómo va esa restauración; lo escribe el servicio. */
   restauracion: string;
+  /** Hora (HH:MM) de la corrida diaria de la actualización (`UPDATE_TIME`, por defecto 04:00). */
+  horaActualizacion: string;
 }
 
 /** ¿`ruta` es `carpeta` o está adentro? */
@@ -49,7 +51,7 @@ function dentro(carpeta: string, ruta: string): boolean {
 }
 
 /**
- * Lee solo `DB_PATH`, `GATEWAY_PORT` y `BACKUP_DIR`, con la misma precedencia que los servicios (el entorno
+ * Lee solo `DB_PATH`, `GATEWAY_PORT`, `BACKUP_DIR` y `UPDATE_TIME`, con la misma precedencia que los servicios (el entorno
  * gana sobre el `.env`). No carga el `.env` en `process.env`: los secretos no pasan por aquí.
  */
 export function leerAjustes(raiz = RAIZ, env: NodeJS.ProcessEnv = process.env): Ajustes {
@@ -66,6 +68,9 @@ export function leerAjustes(raiz = RAIZ, env: NodeJS.ProcessEnv = process.env): 
   if (dentro(raiz, copias) || dentro(copias, raiz)) {
     throw new Error('BACKUP_DIR: debe ser una carpeta fuera del clon y que no lo contenga');
   }
+  // Sin validar acá: solo la usa `actualizar.ts` (`ultimoHorario` la comprueba) y un valor mal
+  // escrito no tiene que impedir iniciar el servicio ni restaurar una copia.
+  const horaActualizacion = (leer('UPDATE_TIME') || '04:00').trim();
   const datos = join(raiz, 'data');
   const actualizador = join(raiz, 'operacion', 'actualizador');
   const control = join(raiz, 'operacion', 'control');
@@ -87,5 +92,6 @@ export function leerAjustes(raiz = RAIZ, env: NodeJS.ProcessEnv = process.env): 
     copias,
     pedidoCopia: join(control, 'restauracion.json'),
     restauracion: join(datos, 'restauracion.json'),
+    horaActualizacion,
   };
 }

@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MCP_REGISTER_COMMAND, MCP_REMOTE_REGISTER_COMMAND } from '@atalaya/contracts';
+import { MCP_REGISTER_COMMAND, mcpRemoteRegisterCommand } from '@atalaya/contracts';
 import { apiError, fakeGateway, healthyBody, jsonResponse, renderApp } from '../test-gateway';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -19,8 +19,14 @@ const manifest = {
   ],
 };
 
-const withManifest = (body: unknown = manifest) =>
-  fakeGateway({ 'GET /api/claude/manifest': () => jsonResponse(body) });
+const HOSTNAME = 'atalaya.ejemplo.test';
+const published = { accessEnabled: true, publicHostname: HOSTNAME, updateTime: '04:00' };
+
+const withManifest = (body: unknown = manifest, instance: unknown = published) =>
+  fakeGateway({
+    'GET /api/claude/manifest': () => jsonResponse(body),
+    'GET /api/system/instance': () => jsonResponse(instance),
+  });
 
 const copyButtons = () => screen.getAllByRole('button', { name: 'Copiar' });
 
@@ -86,12 +92,33 @@ describe('Conectar con Claude', () => {
     const writeText = vi.fn(async () => undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     renderApp('/claude');
+    const command = mcpRemoteRegisterCommand(HOSTNAME);
+    expect(await screen.findByText(command)).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Desde otra computadora' })).toBeTruthy();
-    expect(screen.getByText(MCP_REMOTE_REGISTER_COMMAND)).toBeTruthy();
     await userEvent.click(copyButtons()[1]!);
-    expect(writeText).toHaveBeenLastCalledWith(MCP_REMOTE_REGISTER_COMMAND);
+    expect(writeText).toHaveBeenLastCalledWith(command);
     expect(screen.getByText('Authenticate')).toBeTruthy();
     expect(screen.getByText(/No hay claves que copiar ni pegar/)).toBeTruthy();
+  });
+
+  it('en una instalación solo local explica qué falta para publicarla, sin comando', async () => {
+    withManifest(manifest, { accessEnabled: false, publicHostname: null, updateTime: '04:00' });
+    renderApp('/claude');
+    expect(await screen.findByText(/Esta instalación no está publicada/)).toBeTruthy();
+    expect(screen.queryByText('Authenticate')).toBeNull();
+    expect(copyButtons()).toHaveLength(1);
+  });
+
+  it('no muestra un comando con el marcador mientras carga ni si falla el dominio', async () => {
+    fakeGateway({
+      'GET /api/claude/manifest': () => jsonResponse(manifest),
+      'GET /api/system/instance': () => apiError(500, 'INTERNAL_ERROR'),
+    });
+    renderApp('/claude');
+    expect(await screen.findByText('No se pudo saber el dominio publicado.')).toBeTruthy();
+    expect(screen.queryByText(/<su-dominio>/)).toBeNull();
+    expect(screen.queryByText('Authenticate')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Reintentar' })).toBeTruthy();
   });
 
   it('explica qué hacer con la ruta del repositorio', async () => {
@@ -109,10 +136,11 @@ describe('Conectar con Claude', () => {
     // La barra de arriba tiene un aviso parecido: se mira solo el contenido de la página.
     const page = within(screen.getByRole('main'));
     expect(await page.findByText('No se pudo cargar la lista.')).toBeTruthy();
-    expect(page.getByText(/No se pudo conectar con el gateway/)).toBeTruthy();
-    // El comando sigue disponible aunque falle la lista.
-    expect(page.getAllByRole('button', { name: 'Copiar' })).toHaveLength(2);
-    expect(page.getByRole('button', { name: 'Reintentar' })).toBeTruthy();
+    // Fallan la lista y el dominio publicado: cada tarjeta lo avisa y deja reintentar.
+    expect(page.getAllByText(/No se pudo conectar con el gateway/)).toHaveLength(2);
+    expect(page.getAllByRole('button', { name: 'Reintentar' })).toHaveLength(2);
+    // El comando local sigue disponible; el remoto no, porque no se sabe el dominio.
+    expect(page.getAllByRole('button', { name: 'Copiar' })).toHaveLength(1);
   });
 
   it('con un error del gateway muestra su mensaje', async () => {

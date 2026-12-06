@@ -72,18 +72,21 @@ describe('loadConfig', () => {
       INTERNAL_TOKEN: TOKEN,
       ACCESS_TEAM_DOMAIN: 'equipo-falso.cloudflareaccess.com',
       ACCESS_AUD: 'f'.repeat(64),
+      PUBLIC_HOSTNAME: 'atalaya.ejemplo.test',
     };
 
     it('sin las variables (o vacías), access es null', () => {
       expect(loadConfig({ INTERNAL_TOKEN: TOKEN }).access).toBeNull();
       expect(
-        loadConfig({ ...accessEnv, ACCESS_TEAM_DOMAIN: '', ACCESS_AUD: ' ' }).access,
+        loadConfig({ ...accessEnv, ACCESS_TEAM_DOMAIN: '', ACCESS_AUD: ' ', PUBLIC_HOSTNAME: '' })
+          .access,
       ).toBeNull();
     });
 
     it('con las dos, las lee en un objeto inmutable', () => {
       const { access } = loadConfig(accessEnv);
       expect(access).toEqual({
+        publicHostname: 'atalaya.ejemplo.test',
         teamDomain: 'equipo-falso.cloudflareaccess.com',
         audience: 'f'.repeat(64),
         mcpAudience: null,
@@ -94,6 +97,25 @@ describe('loadConfig', () => {
 
     it.each(['ACCESS_TEAM_DOMAIN', 'ACCESS_AUD'])('no arranca si falta %s', (name) => {
       expect(() => loadConfig({ ...accessEnv, [name]: undefined })).toThrow(/las dos o ninguna/);
+    });
+
+    it('exige PUBLIC_HOSTNAME con Access y no arranca sin él, diciendo qué falta', () => {
+      expect(() => loadConfig({ ...accessEnv, PUBLIC_HOSTNAME: undefined })).toThrow(
+        /PUBLIC_HOSTNAME: es obligatorio con ACCESS_TEAM_DOMAIN y ACCESS_AUD/,
+      );
+      expect(() =>
+        loadConfig({ INTERNAL_TOKEN: TOKEN, PUBLIC_HOSTNAME: 'a.ejemplo.test' }),
+      ).toThrow(/PUBLIC_HOSTNAME: exige/);
+    });
+
+    it('normaliza el dominio a minúsculas y rechaza uno mal formado', () => {
+      const env = { ...accessEnv, PUBLIC_HOSTNAME: ' Atalaya.Ejemplo.Test ' };
+      expect(loadConfig(env).access?.publicHostname).toBe('atalaya.ejemplo.test');
+      for (const value of ['https://atalaya.ejemplo.test', 'sin-punto', 'a b.ejemplo.test']) {
+        expect(() => loadConfig({ ...accessEnv, PUBLIC_HOSTNAME: value })).toThrow(
+          /PUBLIC_HOSTNAME/,
+        );
+      }
     });
 
     it('lee el correo autorizado y exige las otras dos', () => {
@@ -211,6 +233,51 @@ describe('loadConfig', () => {
       }
       expect(message).toMatch(/JIRA_BASE_URL/);
       expect(message).not.toContain(bad);
+    });
+  });
+
+  describe('valores propios de la instalación', () => {
+    it('por defecto: orígenes de desarrollo, sin repositorio de actualización y a las 04:00', () => {
+      const config = loadConfig({ INTERNAL_TOKEN: TOKEN });
+      expect(config.allowedOrigins).toEqual(['http://127.0.0.1:5173', 'http://localhost:5173']);
+      expect(config.updateRepo).toBeNull();
+      expect(config.updateTime).toBe('04:00');
+    });
+
+    it('lee ALLOWED_ORIGINS, UPDATE_REPO y UPDATE_TIME', () => {
+      const config = loadConfig({
+        INTERNAL_TOKEN: TOKEN,
+        ALLOWED_ORIGINS: 'https://uno.ejemplo.test, http://127.0.0.1:5199',
+        UPDATE_REPO: 'organizacion/proyecto',
+        UPDATE_TIME: '23:30',
+      });
+      expect(config.allowedOrigins).toEqual(['https://uno.ejemplo.test', 'http://127.0.0.1:5199']);
+      expect(config.updateRepo).toEqual({ owner: 'organizacion', name: 'proyecto' });
+      expect(config.updateTime).toBe('23:30');
+    });
+
+    it.each([
+      ['ALLOWED_ORIGINS', 'https://uno.ejemplo.test/ruta'],
+      ['ALLOWED_ORIGINS', 'uno.ejemplo.test'],
+      ['UPDATE_REPO', 'sin-barra'],
+      ['UPDATE_TIME', '25:00'],
+      ['UPDATE_TIME', '4:00'],
+    ])('rechaza %s con «%s», nombrando la variable', (name, value) => {
+      expect(() => loadConfig({ INTERNAL_TOKEN: TOKEN, [name]: value })).toThrow(
+        new RegExp(`${name}:`),
+      );
+    });
+
+    it('las variables vacías cuentan como no definidas', () => {
+      const config = loadConfig({
+        INTERNAL_TOKEN: TOKEN,
+        ALLOWED_ORIGINS: '',
+        UPDATE_REPO: ' ',
+        UPDATE_TIME: '',
+      });
+      expect(config.allowedOrigins).toHaveLength(2);
+      expect(config.updateRepo).toBeNull();
+      expect(config.updateTime).toBe('04:00');
     });
   });
 });

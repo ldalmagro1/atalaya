@@ -44,6 +44,9 @@ const app = await buildApp({
   webDir: config.webDir,
   allowedHosts: allowedHosts(config.port),
   access: config.access,
+  allowedOrigins: config.allowedOrigins,
+  updateRepo: config.updateRepo,
+  updateTime: config.updateTime,
 });
 app.addHook('onClose', async () => {
   db.close();

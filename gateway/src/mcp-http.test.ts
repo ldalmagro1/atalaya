@@ -7,13 +7,16 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import type { FastifyInstance } from 'fastify';
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from 'jose';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { PUBLIC_HOSTNAME, PUBLIC_ORIGIN } from '@atalaya/contracts';
+import { publicOrigin } from '@atalaya/contracts';
 import { listenLocal } from '@atalaya/core';
 import { buildApp, type BuildAppOptions } from './app.js';
 import { startMcpService, TOKEN, type McpTestService } from './mcp-test-service.js';
 import { createTestDb } from './test-db.js';
 
+const PUBLIC_HOSTNAME = 'atalaya.ejemplo.test';
+const PUBLIC_ORIGIN = publicOrigin(PUBLIC_HOSTNAME);
 const ACCESS = {
+  publicHostname: PUBLIC_HOSTNAME,
   teamDomain: 'equipo-falso.cloudflareaccess.com',
   audience: 'a'.repeat(64),
   mcpAudience: 'c'.repeat(64),

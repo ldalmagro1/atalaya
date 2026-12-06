@@ -11,11 +11,11 @@ import {
   type GitHubApi,
   type JiraSetup,
 } from '@atalaya/core';
-import { PUBLIC_ORIGIN } from '@atalaya/contracts';
+import { DEFAULT_UPDATE_TIME, publicOrigin } from '@atalaya/contracts';
 import type { JWTVerifyGetKey } from 'jose';
 import {
   ACCESS_JWT_HEADER,
-  PUBLIC_HOSTS,
+  publicHosts,
   createAccessVerifiers,
   registerAccessGuard,
   type AccessConfig,
@@ -23,7 +23,7 @@ import {
 import { AccessAlertStore } from './access-alerts.js';
 import { createBacklogEngine, type BacklogJira } from './backlog/engine.js';
 import { BacklogChangeStore } from './backlog/store.js';
-import type { JiraCredentials } from './config.js';
+import { DEFAULT_ALLOWED_ORIGINS, type JiraCredentials } from './config.js';
 import { RepoStore } from './repos/repo-store.js';
 import { backlogChangeRoutes, internalBacklogRoutes } from './routes/backlog-changes.js';
 import { repoToolRoutes } from './routes/repo-tools.js';
@@ -40,9 +40,6 @@ import { proxyRoutes } from './routes/proxy.js';
 import { serveWeb } from './routes/web.js';
 import type { ToolEntry } from './tools.config.js';
 import { INTERNAL_TOKEN_HEADER, type FetchFn } from './upstream.js';
-
-/** Orígenes con CORS en local: la web en desarrollo (ADR-001). Con Access se suma el publicado. */
-export const ALLOWED_ORIGINS = ['http://127.0.0.1:5173', 'http://localhost:5173'];
 
 /**
  * Valores de `Host` que acepta el gateway: el suyo y el de la web de desarrollo (el proxy de Vite
@@ -79,6 +76,12 @@ export interface BuildAppOptions {
   allowedHosts?: readonly string[] | null;
   /** Cloudflare Access (ADR-004); sin él se rechaza todo pedido que venga de afuera. */
   access?: AccessConfig | null;
+  /** Orígenes con CORS (`ALLOWED_ORIGINS`); por defecto los de desarrollo. Con Access se suma el publicado. */
+  allowedOrigins?: readonly string[];
+  /** Repositorio `{ owner, name }` contra cuyo `main` se compara la versión (`UPDATE_REPO`). */
+  updateRepo?: { readonly owner: string; readonly name: string } | null;
+  /** Hora de la corrida diaria del actualizador (`UPDATE_TIME`). */
+  updateTime?: string;
   /** Claves falsas para los tests; sin ellas se descargan las del equipo de Access. */
   accessKeys?: JWTVerifyGetKey;
   /** Raíz de la instalación cuya versión se informa. */
@@ -142,7 +145,10 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   registerErrorHandling(app);
   const access = options.access ?? null;
   if (options.allowedHosts) {
-    const accepted = [...options.allowedHosts, ...(access ? PUBLIC_HOSTS : [])];
+    const accepted = [
+      ...options.allowedHosts,
+      ...(access ? publicHosts(access.publicHostname) : []),
+    ];
     const hosts = new Set(accepted.map((host) => host.toLowerCase()));
     app.addHook('onRequest', async (request) => {
       if (!hosts.has(request.headers.host?.toLowerCase() ?? '')) {
@@ -150,6 +156,10 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
       }
     });
   }
+  const corsOrigins = [
+    ...(options.allowedOrigins ?? DEFAULT_ALLOWED_ORIGINS),
+    ...(access ? [publicOrigin(access.publicHostname)] : []),
+  ];
   const alerts = new AccessAlertStore(db);
   if (access && !access.allowedEmail) {
     app.log.warn('Falta ACCESS_ALLOWED_EMAIL: el acceso público queda cerrado.');
@@ -164,7 +174,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   // CORS solo en el contexto de `/api`: la ruta interna no lleva cabeceras CORS.
   await app.register(async (web) => {
     await web.register(cors, {
-      origin: access ? [...ALLOWED_ORIGINS, PUBLIC_ORIGIN] : ALLOWED_ORIGINS,
+      origin: corsOrigins,
     });
     await web.register(
       async (api) => {
@@ -195,9 +205,15 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
           engine: backlogEngine,
           store: backlogStore,
           repos: store,
-          allowedOrigins: access ? [...ALLOWED_ORIGINS, PUBLIC_ORIGIN] : ALLOWED_ORIGINS,
+          allowedOrigins: corsOrigins,
         });
-        await api.register(systemRoutes, { github, installDir: options.installDir ?? null });
+        await api.register(systemRoutes, {
+          github,
+          installDir: options.installDir ?? null,
+          updateRepo: options.updateRepo ?? null,
+          updateTime: options.updateTime ?? DEFAULT_UPDATE_TIME,
+          publicHostname: access?.publicHostname ?? null,
+        });
         await api.register(mcpRoutes, mcpOptions);
         await api.register(claudeRoutes, mcpOptions);
         await api.register(proxyRoutes, {

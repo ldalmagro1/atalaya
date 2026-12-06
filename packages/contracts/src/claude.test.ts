@@ -6,6 +6,7 @@ import {
   MCP_REMOTE_REGISTER_COMMAND,
   MCP_REMOTE_URL,
   MCP_REPO_PLACEHOLDER,
+  mcpRemoteRegisterCommand,
   claudeManifestSchema,
   claudeToolGroupSchema,
 } from './claude.js';
@@ -31,9 +32,15 @@ describe('MCP_REGISTER_COMMAND', () => {
 
 describe('comandos del MCP remoto', () => {
   it('apunta por HTTP al dominio publicado y no lleva credenciales', () => {
-    expect(MCP_REMOTE_URL).toBe('https://atalaya.lucasdalmagro.com/mcp');
+    expect(MCP_REMOTE_URL).toBe('https://<su-dominio>/mcp');
     expect(MCP_REMOTE_REGISTER_COMMAND).toContain(`--transport http atalaya ${MCP_REMOTE_URL}`);
     expect(MCP_REMOTE_REGISTER_COMMAND).not.toMatch(/--header|-H |--client-secret|Authorization/);
+  });
+
+  it('con el dominio de la instalación reemplaza el marcador', () => {
+    expect(mcpRemoteRegisterCommand('atalaya.ejemplo.test')).toBe(
+      'claude mcp add --scope user --transport http atalaya https://atalaya.ejemplo.test/mcp',
+    );
   });
 
   it.each([

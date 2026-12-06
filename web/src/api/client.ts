@@ -17,12 +17,14 @@ import {
   claudeManifestSchema,
   healthResponseSchema,
   toolsResponseSchema,
+  instanceInfoSchema,
   versionStatusSchema,
   type AccessAlertsResponse,
   type ApiError,
   type ClaudeManifest,
   type CreateRepoBody,
   type HealthResponse,
+  type InstanceInfo,
   type RepoConfig,
   type SettingsError,
   type ToolsResponse,
@@ -206,6 +208,8 @@ export const api = {
     apiGet('/tools', toolsResponseSchema, signal),
   claudeManifest: (signal?: AbortSignal): Promise<ClaudeManifest> =>
     apiGet('/claude/manifest', claudeManifestSchema, signal),
+  instanceInfo: (signal?: AbortSignal): Promise<InstanceInfo> =>
+    apiGet('/system/instance', instanceInfoSchema, signal),
   versionStatus: (signal?: AbortSignal): Promise<VersionStatus> =>
     apiGet('/system/version', versionStatusSchema, signal),
   repos: (signal?: AbortSignal): Promise<RepoListResponse> =>

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import {
   MCP_REGISTER_COMMAND,
-  MCP_REMOTE_REGISTER_COMMAND,
   MCP_REPO_PLACEHOLDER,
+  mcpRemoteRegisterCommand,
   type ClaudeManifest,
   type ClaudeToolGroup,
   type ToolsResponse,
@@ -81,6 +81,48 @@ function Register() {
 }
 
 function RemoteRegister() {
+  const { instance } = usePlatform();
+  const hostname = instance.data?.publicHostname ?? null;
+  if (instance.error) {
+    return (
+      <Card className="space-y-2">
+        <h2 className="text-xl">Desde otra computadora</h2>
+        <Notice
+          variant="error"
+          action={
+            <Button variant="secondary" onClick={instance.reload}>
+              Reintentar
+            </Button>
+          }
+        >
+          <span className="font-bold">No se pudo saber el dominio publicado.</span>{' '}
+          {describeApiError(instance.error)}
+        </Notice>
+      </Card>
+    );
+  }
+  if (!instance.data) {
+    return (
+      <Card className="space-y-2">
+        <h2 className="text-xl">Desde otra computadora</h2>
+        <Spinner label="Cargando el dominio publicado…" />
+      </Card>
+    );
+  }
+  if (hostname === null) {
+    return (
+      <Card className="space-y-2">
+        <h2 className="text-xl">Desde otra computadora</h2>
+        <p className="text-text-600">
+          Esta instalación no está publicada, así que no se puede usar desde otro equipo. Para
+          publicarla hacen falta <span className={code}>PUBLIC_HOSTNAME</span> y los datos de
+          Cloudflare Access en el <span className={code}>.env</span> (están en la guía de
+          instalación).
+        </p>
+      </Card>
+    );
+  }
+  const command = mcpRemoteRegisterCommand(hostname);
   return (
     <Card className="space-y-4">
       <h2 className="text-xl">Desde otra computadora</h2>
@@ -89,7 +131,7 @@ function RemoteRegister() {
         hace falta clonar el repositorio; el equipo que aloja Atalaya tiene que estar encendido.
       </p>
       <p>1. Registra el servidor:</p>
-      <CopyCommand command={MCP_REMOTE_REGISTER_COMMAND} />
+      <CopyCommand command={command} />
       <p>
         2. Abre Claude Code, corre <span className={code}>/mcp</span>, elige{' '}
         <span className={code}>atalaya</span> y luego <span className={code}>Authenticate</span>.

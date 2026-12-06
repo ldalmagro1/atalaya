@@ -234,7 +234,7 @@ describe('cambios al backlog (rutas)', () => {
     it.each([
       ['sin Origin', null],
       ['de otro sitio', 'https://malo.example'],
-      ['de la web publicada sin Access', 'https://atalaya.lucasdalmagro.com'],
+      ['de la web publicada sin Access', 'https://atalaya.ejemplo.test'],
     ])('aplicar y deshacer %s: 403 ORIGIN_NOT_ALLOWED y no escribe', async (_name, origin) => {
       const repo = await createRepo();
       const { id } = (await register(repo.id)).json();
