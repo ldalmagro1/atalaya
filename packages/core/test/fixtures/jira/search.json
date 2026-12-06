@@ -1,0 +1,552 @@
+{
+  "issues": [
+    {
+      "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+      "id": "10004",
+      "self": "https://ejemplo.atlassian.net/rest/api/3/issue/10004",
+      "key": "DEMO-4",
+      "fields": {
+        "summary": "Resumen ficticio 1",
+        "description": {
+          "type": "doc",
+          "version": 1,
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Descripción ficticia 1"
+                }
+              ]
+            }
+          ]
+        },
+        "issuetype": {
+          "self": "https://ejemplo.atlassian.net/rest/api/3/issuetype/10004",
+          "id": "10004",
+          "description": "Stories track functionality or features expressed as user goals.",
+          "iconUrl": "https://ejemplo.test/imagen.png",
+          "name": "Story",
+          "subtask": false,
+          "avatarId": 10315,
+          "hierarchyLevel": 0
+        },
+        "project": {
+          "self": "https://ejemplo.atlassian.net/rest/api/3/project/10000",
+          "id": "10000",
+          "key": "DEMO",
+          "name": "Proyecto ficticio",
+          "projectTypeKey": "software",
+          "simplified": true,
+          "avatarUrls": {
+            "48x48": "https://ejemplo.test/imagen.png"
+          }
+        },
+        "status": {
+          "self": "https://ejemplo.atlassian.net/rest/api/3/status/1",
+          "description": "",
+          "iconUrl": "https://ejemplo.test/imagen.png",
+          "name": "To Do",
+          "id": "1",
+          "statusCategory": {
+            "self": "https://ejemplo.atlassian.net/rest/api/3/statuscategory/2",
+            "id": 2,
+            "key": "new",
+            "colorName": "blue-gray",
+            "name": "To Do"
+          }
+        },
+        "priority": {
+          "self": "https://ejemplo.atlassian.net/rest/api/3/priority/3",
+          "iconUrl": "https://ejemplo.test/imagen.png",
+          "name": "Medium",
+          "id": "3"
+        },
+        "labels": [],
+        "issuelinks": [],
+        "subtasks": [],
+        "assignee": null,
+        "reporter": {
+          "self": "https://ejemplo.atlassian.net/rest/api/3/user?accountId=ficticio-1",
+          "accountId": "ficticio-1",
+          "emailAddress": "persona1@ejemplo.test",
+          "avatarUrls": {
+            "48x48": "https://ejemplo.test/imagen.png",
+            "24x24": "https://ejemplo.test/imagen.png",
+            "16x16": "https://ejemplo.test/imagen.png",
+            "32x32": "https://ejemplo.test/imagen.png"
+          },
+          "displayName": "Persona ficticia 1",
+          "active": true,
+          "timeZone": "America/Buenos_Aires",
+          "accountType": "atlassian"
+        },
+        "creator": {
+          "self": "https://ejemplo.atlassian.net/rest/api/3/user?accountId=ficticio-1",
+          "accountId": "ficticio-1",
+          "emailAddress": "persona1@ejemplo.test",
+          "avatarUrls": {
+            "48x48": "https://ejemplo.test/imagen.png",
+            "24x24": "https://ejemplo.test/imagen.png",
+            "16x16": "https://ejemplo.test/imagen.png",
+            "32x32": "https://ejemplo.test/imagen.png"
+          },
+          "displayName": "Persona ficticia 1",
+          "active": true,
+          "timeZone": "America/Buenos_Aires",
+          "accountType": "atlassian"
+        },
+        "created": "2026-08-25T10:00:00.000-0300",
+        "updated": "2026-10-02T15:30:00.000-0300",
+        "resolutiondate": null,
+        "customfield_10016": 2,
+        "customfield_10020": [
+          {
+            "id": 3,
+            "name": "Sprint ficticio 3",
+            "state": "active",
+            "boardId": 1,
+            "goal": "",
+            "startDate": "2026-10-01T12:00:00.000Z",
+            "endDate": "2026-10-15T12:00:00.000Z"
+          }
+        ],
+        "watches": {
+          "self": "https://ejemplo.atlassian.net/rest/api/3/issue/DEMO-4/watchers",
+          "watchCount": 1,
+          "isWatching": true
+        },
+        "votes": {
+          "votes": 0,
+          "hasVoted": false
+        }
+      }
+    },
+    {
+      "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+      "id": "10003",
+      "self": "https://ejemplo.atlassian.net/rest/api/3/issue/10003",
+      "key": "DEMO-3",
+      "fields": {
+        "summary": "Resumen ficticio 2",
+        "description": {
+          "type": "doc",
+          "version": 1,
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Descripción ficticia 2"
+                }
+              ]
+            }
+          ]
+        },
+        "issuetype": {
+          "self": "https://ejemplo.atlassian.net/rest/api/3/issuetype/10004",
+          "id": "10004",
+          "description": "Stories track functionality or features expressed as user goals.",
+          "iconUrl": "https://ejemplo.test/imagen.png",
+          "name": "Story",
+          "subtask": false,
+          "avatarId": 10315,
+          "hierarchyLevel": 0
+        },
+        "project": {
+          "self": "https://ejemplo.atlassian.net/rest/api/3/project/10000",
+          "id": "10000",
+          "key": "DEMO",
+          "name": "Proyecto ficticio",
+          "projectTypeKey": "software",
+          "simplified": true,
+          "avatarUrls": {
+            "48x48": "https://ejemplo.test/imagen.png"
+          }
+        },
+        "status": {
+          "self": "https://ejemplo.atlassian.net/rest/api/3/status/1",
+          "description": "",
+          "iconUrl": "https://ejemplo.test/imagen.png",
+          "name": "Done",
+          "id": "1",
+          "statusCategory": {
+            "self": "https://ejemplo.atlassian.net/rest/api/3/statuscategory/2",
+            "id": 2,
+            "key": "done",
+            "colorName": "blue-gray",
+            "name": "Done"
+          }
+        },
+        "priority": {
+          "self": "https://ejemplo.atlassian.net/rest/api/3/priority/3",
+          "iconUrl": "https://ejemplo.test/imagen.png",
+          "name": "Medium",
+          "id": "3"
+        },
+        "labels": ["etiqueta-1"],
+        "issuelinks": [],
+        "subtasks": [],
+        "assignee": {
+          "self": "https://ejemplo.atlassian.net/rest/api/3/user?accountId=ficticio-2",
+          "accountId": "ficticio-2",
+          "emailAddress": "persona2@ejemplo.test",
+          "avatarUrls": {
+            "48x48": "https://ejemplo.test/imagen.png",
+            "24x24": "https://ejemplo.test/imagen.png",
+            "16x16": "https://ejemplo.test/imagen.png",
+            "32x32": "https://ejemplo.test/imagen.png"
+          },
+          "displayName": "Persona ficticia 2",
+          "active": true,
+          "timeZone": "America/Buenos_Aires",
+          "accountType": "atlassian"
+        },
+        "reporter": {
+          "self": "https://ejemplo.atlassian.net/rest/api/3/user?accountId=ficticio-1",
+          "accountId": "ficticio-1",
+          "emailAddress": "persona1@ejemplo.test",
+          "avatarUrls": {
+            "48x48": "https://ejemplo.test/imagen.png",
+            "24x24": "https://ejemplo.test/imagen.png",
+            "16x16": "https://ejemplo.test/imagen.png",
+            "32x32": "https://ejemplo.test/imagen.png"
+          },
+          "displayName": "Persona ficticia 1",
+          "active": true,
+          "timeZone": "America/Buenos_Aires",
+          "accountType": "atlassian"
+        },
+        "creator": {
+          "self": "https://ejemplo.atlassian.net/rest/api/3/user?accountId=ficticio-1",
+          "accountId": "ficticio-1",
+          "emailAddress": "persona1@ejemplo.test",
+          "avatarUrls": {
+            "48x48": "https://ejemplo.test/imagen.png",
+            "24x24": "https://ejemplo.test/imagen.png",
+            "16x16": "https://ejemplo.test/imagen.png",
+            "32x32": "https://ejemplo.test/imagen.png"
+          },
+          "displayName": "Persona ficticia 1",
+          "active": true,
+          "timeZone": "America/Buenos_Aires",
+          "accountType": "atlassian"
+        },
+        "created": "2026-08-25T10:00:00.000-0300",
+        "updated": "2026-10-02T15:30:00.000-0300",
+        "resolutiondate": "2026-09-28T17:00:00.000-0300",
+        "customfield_10016": 8,
+        "customfield_10020": [
+          {
+            "id": 2,
+            "name": "Sprint ficticio 2",
+            "state": "closed",
+            "boardId": 1,
+            "goal": "Objetivo ficticio",
+            "startDate": "2026-09-15T12:00:00.000Z",
+            "endDate": "2026-09-29T12:00:00.000Z",
+            "completeDate": "2026-09-29T12:00:00.000Z"
+          }
+        ],
+        "watches": {
+          "self": "https://ejemplo.atlassian.net/rest/api/3/issue/DEMO-3/watchers",
+          "watchCount": 1,
+          "isWatching": true
+        },
+        "votes": {
+          "votes": 0,
+          "hasVoted": false
+        }
+      }
+    },
+    {
+      "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+      "id": "10002",
+      "self": "https://ejemplo.atlassian.net/rest/api/3/issue/10002",
+      "key": "DEMO-2",
+      "fields": {
+        "summary": "Resumen ficticio 3",
+        "description": {
+          "type": "doc",
+          "version": 1,
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Descripción ficticia 3"
+                }
+              ]
+            }
+          ]
+        },
+        "issuetype": {
+          "self": "https://ejemplo.atlassian.net/rest/api/3/issuetype/10004",
+          "id": "10004",
+          "description": "Stories track functionality or features expressed as user goals.",
+          "iconUrl": "https://ejemplo.test/imagen.png",
+          "name": "Story",
+          "subtask": false,
+          "avatarId": 10315,
+          "hierarchyLevel": 0
+        },
+        "project": {
+          "self": "https://ejemplo.atlassian.net/rest/api/3/project/10000",
+          "id": "10000",
+          "key": "DEMO",
+          "name": "Proyecto ficticio",
+          "projectTypeKey": "software",
+          "simplified": true,
+          "avatarUrls": {
+            "48x48": "https://ejemplo.test/imagen.png"
+          }
+        },
+        "status": {
+          "self": "https://ejemplo.atlassian.net/rest/api/3/status/1",
+          "description": "",
+          "iconUrl": "https://ejemplo.test/imagen.png",
+          "name": "Done",
+          "id": "1",
+          "statusCategory": {
+            "self": "https://ejemplo.atlassian.net/rest/api/3/statuscategory/2",
+            "id": 2,
+            "key": "done",
+            "colorName": "blue-gray",
+            "name": "Done"
+          }
+        },
+        "priority": {
+          "self": "https://ejemplo.atlassian.net/rest/api/3/priority/3",
+          "iconUrl": "https://ejemplo.test/imagen.png",
+          "name": "Medium",
+          "id": "3"
+        },
+        "labels": ["etiqueta-2", "etiqueta-3"],
+        "issuelinks": [],
+        "subtasks": [],
+        "assignee": {
+          "self": "https://ejemplo.atlassian.net/rest/api/3/user?accountId=ficticio-1",
+          "accountId": "ficticio-1",
+          "emailAddress": "persona1@ejemplo.test",
+          "avatarUrls": {
+            "48x48": "https://ejemplo.test/imagen.png",
+            "24x24": "https://ejemplo.test/imagen.png",
+            "16x16": "https://ejemplo.test/imagen.png",
+            "32x32": "https://ejemplo.test/imagen.png"
+          },
+          "displayName": "Persona ficticia 1",
+          "active": true,
+          "timeZone": "America/Buenos_Aires",
+          "accountType": "atlassian"
+        },
+        "reporter": {
+          "self": "https://ejemplo.atlassian.net/rest/api/3/user?accountId=ficticio-1",
+          "accountId": "ficticio-1",
+          "emailAddress": "persona1@ejemplo.test",
+          "avatarUrls": {
+            "48x48": "https://ejemplo.test/imagen.png",
+            "24x24": "https://ejemplo.test/imagen.png",
+            "16x16": "https://ejemplo.test/imagen.png",
+            "32x32": "https://ejemplo.test/imagen.png"
+          },
+          "displayName": "Persona ficticia 1",
+          "active": true,
+          "timeZone": "America/Buenos_Aires",
+          "accountType": "atlassian"
+        },
+        "creator": {
+          "self": "https://ejemplo.atlassian.net/rest/api/3/user?accountId=ficticio-1",
+          "accountId": "ficticio-1",
+          "emailAddress": "persona1@ejemplo.test",
+          "avatarUrls": {
+            "48x48": "https://ejemplo.test/imagen.png",
+            "24x24": "https://ejemplo.test/imagen.png",
+            "16x16": "https://ejemplo.test/imagen.png",
+            "32x32": "https://ejemplo.test/imagen.png"
+          },
+          "displayName": "Persona ficticia 1",
+          "active": true,
+          "timeZone": "America/Buenos_Aires",
+          "accountType": "atlassian"
+        },
+        "created": "2026-08-25T10:00:00.000-0300",
+        "updated": "2026-10-02T15:30:00.000-0300",
+        "resolutiondate": "2026-09-22T11:00:00.000-0300",
+        "customfield_10016": 5,
+        "customfield_10020": [
+          {
+            "id": 1,
+            "name": "Sprint ficticio 1",
+            "state": "closed",
+            "boardId": 1,
+            "goal": "Objetivo ficticio",
+            "startDate": "2026-09-01T12:00:00.000Z",
+            "endDate": "2026-09-15T12:00:00.000Z",
+            "completeDate": "2026-09-15T12:00:00.000Z"
+          },
+          {
+            "id": 2,
+            "name": "Sprint ficticio 2",
+            "state": "closed",
+            "boardId": 1,
+            "goal": "Objetivo ficticio",
+            "startDate": "2026-09-15T12:00:00.000Z",
+            "endDate": "2026-09-29T12:00:00.000Z",
+            "completeDate": "2026-09-29T12:00:00.000Z"
+          }
+        ],
+        "watches": {
+          "self": "https://ejemplo.atlassian.net/rest/api/3/issue/DEMO-2/watchers",
+          "watchCount": 1,
+          "isWatching": true
+        },
+        "votes": {
+          "votes": 0,
+          "hasVoted": false
+        }
+      }
+    },
+    {
+      "expand": "operations,versionedRepresentations,editmeta,changelog,renderedFields",
+      "id": "10001",
+      "self": "https://ejemplo.atlassian.net/rest/api/3/issue/10001",
+      "key": "DEMO-1",
+      "fields": {
+        "summary": "Resumen ficticio 4",
+        "description": {
+          "type": "doc",
+          "version": 1,
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Descripción ficticia 4"
+                }
+              ]
+            }
+          ]
+        },
+        "issuetype": {
+          "self": "https://ejemplo.atlassian.net/rest/api/3/issuetype/10004",
+          "id": "10004",
+          "description": "Stories track functionality or features expressed as user goals.",
+          "iconUrl": "https://ejemplo.test/imagen.png",
+          "name": "Story",
+          "subtask": false,
+          "avatarId": 10315,
+          "hierarchyLevel": 0
+        },
+        "project": {
+          "self": "https://ejemplo.atlassian.net/rest/api/3/project/10000",
+          "id": "10000",
+          "key": "DEMO",
+          "name": "Proyecto ficticio",
+          "projectTypeKey": "software",
+          "simplified": true,
+          "avatarUrls": {
+            "48x48": "https://ejemplo.test/imagen.png"
+          }
+        },
+        "status": {
+          "self": "https://ejemplo.atlassian.net/rest/api/3/status/1",
+          "description": "",
+          "iconUrl": "https://ejemplo.test/imagen.png",
+          "name": "Done",
+          "id": "1",
+          "statusCategory": {
+            "self": "https://ejemplo.atlassian.net/rest/api/3/statuscategory/2",
+            "id": 2,
+            "key": "done",
+            "colorName": "blue-gray",
+            "name": "Done"
+          }
+        },
+        "priority": {
+          "self": "https://ejemplo.atlassian.net/rest/api/3/priority/3",
+          "iconUrl": "https://ejemplo.test/imagen.png",
+          "name": "Medium",
+          "id": "3"
+        },
+        "labels": [],
+        "issuelinks": [],
+        "subtasks": [],
+        "assignee": {
+          "self": "https://ejemplo.atlassian.net/rest/api/3/user?accountId=ficticio-1",
+          "accountId": "ficticio-1",
+          "emailAddress": "persona1@ejemplo.test",
+          "avatarUrls": {
+            "48x48": "https://ejemplo.test/imagen.png",
+            "24x24": "https://ejemplo.test/imagen.png",
+            "16x16": "https://ejemplo.test/imagen.png",
+            "32x32": "https://ejemplo.test/imagen.png"
+          },
+          "displayName": "Persona ficticia 1",
+          "active": true,
+          "timeZone": "America/Buenos_Aires",
+          "accountType": "atlassian"
+        },
+        "reporter": {
+          "self": "https://ejemplo.atlassian.net/rest/api/3/user?accountId=ficticio-1",
+          "accountId": "ficticio-1",
+          "emailAddress": "persona1@ejemplo.test",
+          "avatarUrls": {
+            "48x48": "https://ejemplo.test/imagen.png",
+            "24x24": "https://ejemplo.test/imagen.png",
+            "16x16": "https://ejemplo.test/imagen.png",
+            "32x32": "https://ejemplo.test/imagen.png"
+          },
+          "displayName": "Persona ficticia 1",
+          "active": true,
+          "timeZone": "America/Buenos_Aires",
+          "accountType": "atlassian"
+        },
+        "creator": {
+          "self": "https://ejemplo.atlassian.net/rest/api/3/user?accountId=ficticio-1",
+          "accountId": "ficticio-1",
+          "emailAddress": "persona1@ejemplo.test",
+          "avatarUrls": {
+            "48x48": "https://ejemplo.test/imagen.png",
+            "24x24": "https://ejemplo.test/imagen.png",
+            "16x16": "https://ejemplo.test/imagen.png",
+            "32x32": "https://ejemplo.test/imagen.png"
+          },
+          "displayName": "Persona ficticia 1",
+          "active": true,
+          "timeZone": "America/Buenos_Aires",
+          "accountType": "atlassian"
+        },
+        "created": "2026-08-25T10:00:00.000-0300",
+        "updated": "2026-10-02T15:30:00.000-0300",
+        "resolutiondate": "2026-09-10T16:00:00.000-0300",
+        "customfield_10016": 3,
+        "customfield_10020": [
+          {
+            "id": 1,
+            "name": "Sprint ficticio 1",
+            "state": "closed",
+            "boardId": 1,
+            "goal": "Objetivo ficticio",
+            "startDate": "2026-09-01T12:00:00.000Z",
+            "endDate": "2026-09-15T12:00:00.000Z",
+            "completeDate": "2026-09-15T12:00:00.000Z"
+          }
+        ],
+        "watches": {
+          "self": "https://ejemplo.atlassian.net/rest/api/3/issue/DEMO-1/watchers",
+          "watchCount": 1,
+          "isWatching": true
+        },
+        "votes": {
+          "votes": 0,
+          "hasVoted": false
+        }
+      }
+    }
+  ],
+  "isLast": true
+}

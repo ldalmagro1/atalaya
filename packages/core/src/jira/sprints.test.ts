@@ -345,6 +345,17 @@ describe('getSprintHistory', () => {
     expect(h.fetchFn).toHaveBeenCalledTimes(8);
   });
 
+  it('con sprintIds calcula solo esos sprints, sin importar lastClosed', async () => {
+    const h = harness(routes([on('DEMO-9/changelog', () => changelog([]))]));
+    const history = await h.provider.getSprintHistory(config(), {
+      lastClosed: 1,
+      sprintIds: ['1'],
+    });
+    expect(history.map((sprint) => sprint.sprintId)).toEqual(['1']);
+    // sprints + campo + estados + 1 búsqueda + 1 changelog.
+    expect(h.fetchFn).toHaveBeenCalledTimes(5);
+  });
+
   it('por defecto pide los 10 últimos y con 0 no pide nada más que los sprints', async () => {
     const h = harness(routes());
     expect(await h.provider.getSprintHistory(config(), { lastClosed: 0 })).toEqual([]);

@@ -1,0 +1,55 @@
+[
+  {
+    "self": "https://ejemplo.atlassian.net/rest/api/3/issuetype/10004",
+    "id": "10004",
+    "name": "Story",
+    "subtask": false,
+    "statuses": [
+      {
+        "self": "https://ejemplo.atlassian.net/rest/api/3/status/1",
+        "description": "",
+        "iconUrl": "https://ejemplo.test/imagen.png",
+        "name": "To Do",
+        "untranslatedName": "To Do",
+        "id": "1",
+        "statusCategory": {
+          "self": "https://ejemplo.atlassian.net/rest/api/3/statuscategory/2",
+          "id": 2,
+          "key": "new",
+          "colorName": "blue-gray",
+          "name": "To Do"
+        }
+      },
+      {
+        "self": "https://ejemplo.atlassian.net/rest/api/3/status/1",
+        "description": "",
+        "iconUrl": "https://ejemplo.test/imagen.png",
+        "name": "In Progress",
+        "untranslatedName": "In Progress",
+        "id": "1",
+        "statusCategory": {
+          "self": "https://ejemplo.atlassian.net/rest/api/3/statuscategory/2",
+          "id": 2,
+          "key": "indeterminate",
+          "colorName": "blue-gray",
+          "name": "In Progress"
+        }
+      },
+      {
+        "self": "https://ejemplo.atlassian.net/rest/api/3/status/1",
+        "description": "",
+        "iconUrl": "https://ejemplo.test/imagen.png",
+        "name": "Done",
+        "untranslatedName": "Done",
+        "id": "1",
+        "statusCategory": {
+          "self": "https://ejemplo.atlassian.net/rest/api/3/statuscategory/2",
+          "id": 2,
+          "key": "done",
+          "colorName": "blue-gray",
+          "name": "Done"
+        }
+      }
+    ]
+  }
+]

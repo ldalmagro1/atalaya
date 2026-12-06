@@ -7,7 +7,7 @@ import { runCoreMigrations } from './core-migrations.js';
 import { openDatabase, type Db } from './open.js';
 
 const WORKER = resolve(import.meta.dirname, 'core-migrations.worker.ts');
-const MIGRATIONS = [{ name: '001_gh_cache.sql' }];
+const MIGRATIONS = [{ name: '001_gh_cache.sql' }, { name: '002_jira_cache.sql' }];
 
 const temps: string[] = [];
 const dbs: Db[] = [];
@@ -55,15 +55,22 @@ function startWorker(path: string) {
 }
 
 describe('runCoreMigrations', () => {
-  it('crea core_gh_cache una sola vez y es idempotente', () => {
+  it('crea core_gh_cache y core_jira_cache una sola vez y es idempotente', () => {
     const db = open(':memory:');
-    expect(runCoreMigrations(db)).toEqual(['001_gh_cache.sql']);
+    expect(runCoreMigrations(db)).toEqual(['001_gh_cache.sql', '002_jira_cache.sql']);
     expect(runCoreMigrations(db)).toEqual([]);
     expect(registered(db)).toEqual(MIGRATIONS);
     const columns = db.prepare('SELECT name FROM pragma_table_info(?)').all('core_gh_cache');
     expect(columns).toEqual(
       ['key', 'etag', 'payload_json', 'fetched_at'].map((name) => ({ name })),
     );
+    const jira = db.prepare('SELECT name, pk FROM pragma_table_info(?)').all('core_jira_cache');
+    expect(jira).toEqual([
+      { name: 'scope', pk: 1 },
+      { name: 'cache_key', pk: 2 },
+      { name: 'payload_json', pk: 0 },
+      { name: 'fetched_at', pk: 0 },
+    ]);
   });
 
   it('no falla si otro proceso migra entre la lectura y la aplicación', () => {
@@ -80,7 +87,7 @@ describe('runCoreMigrations', () => {
         statement.all = (...params: unknown[]) => {
           const rows = all(...params);
           interleaved = true;
-          expect(runCoreMigrations(second)).toEqual(['001_gh_cache.sql']);
+          expect(runCoreMigrations(second)).toEqual(['001_gh_cache.sql', '002_jira_cache.sql']);
           return rows;
         };
       }
@@ -100,7 +107,7 @@ describe('runCoreMigrations', () => {
       for (const worker of workers) worker.go();
       const applied = await Promise.all(workers.map((worker) => worker.finished));
 
-      expect(applied.flat()).toEqual(['001_gh_cache.sql']);
+      expect(applied.flat()).toEqual(['001_gh_cache.sql', '002_jira_cache.sql']);
       expect(registered(open(path))).toEqual(MIGRATIONS);
     }
   }, 60_000);

@@ -1,0 +1,69 @@
+{
+  "self": "x",
+  "maxResults": 100,
+  "startAt": 0,
+  "total": 2,
+  "isLast": true,
+  "values": [
+    {
+      "id": "1",
+      "author": {
+        "self": "https://ejemplo.atlassian.net/rest/api/3/user?accountId=ficticio-1",
+        "accountId": "ficticio-1",
+        "emailAddress": "persona1@ejemplo.test",
+        "avatarUrls": {
+          "48x48": "https://ejemplo.test/imagen.png",
+          "24x24": "https://ejemplo.test/imagen.png",
+          "16x16": "https://ejemplo.test/imagen.png",
+          "32x32": "https://ejemplo.test/imagen.png"
+        },
+        "displayName": "Persona ficticia 1",
+        "active": true,
+        "timeZone": "America/Buenos_Aires",
+        "accountType": "atlassian"
+      },
+      "created": "2026-09-14T10:00:00.000-0300",
+      "items": [
+        {
+          "field": "Sprint",
+          "fieldtype": "custom",
+          "fieldId": "customfield_10020",
+          "from": "",
+          "fromString": "",
+          "to": "2",
+          "toString": "Sprint ficticio 2"
+        }
+      ]
+    },
+    {
+      "id": "2",
+      "author": {
+        "self": "https://ejemplo.atlassian.net/rest/api/3/user?accountId=ficticio-2",
+        "accountId": "ficticio-2",
+        "emailAddress": "persona2@ejemplo.test",
+        "avatarUrls": {
+          "48x48": "https://ejemplo.test/imagen.png",
+          "24x24": "https://ejemplo.test/imagen.png",
+          "16x16": "https://ejemplo.test/imagen.png",
+          "32x32": "https://ejemplo.test/imagen.png"
+        },
+        "displayName": "Persona ficticia 2",
+        "active": true,
+        "timeZone": "America/Buenos_Aires",
+        "accountType": "atlassian"
+      },
+      "created": "2026-09-28T17:00:00.000-0300",
+      "items": [
+        {
+          "field": "status",
+          "fieldtype": "jira",
+          "fieldId": "status",
+          "from": "1",
+          "fromString": "In Progress",
+          "to": "3",
+          "toString": "Done"
+        }
+      ]
+    }
+  ]
+}

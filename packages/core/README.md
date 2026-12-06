@@ -24,4 +24,25 @@ El cálculo es una función pura (`computeSprintHistory`, `src/jira/sprintHistor
 
 **Limitación de `removed`.** Los issues del sprint se leen con `sprint = <id>`, que no devuelve los que se quitaron y quedaron sin ningún sprint (en el backlog). `removed` cubre los quitados que siguen en algún otro sprint.
 
-**Costo.** Se pide el historial de cada issue de cada sprint cerrado, sin caché entre llamadas hasta ATAL-48 (dentro de una llamada, el historial de un issue que reaparece en varios sprints se pide una sola vez): con 10 sprints de unos 30 issues son unos 300 pedidos.
+**Costo.** Se pide el historial de cada issue de cada sprint cerrado (dentro de una llamada, el de un issue que reaparece en varios sprints se pide una sola vez): con 10 sprints de unos 30 issues son unos 300 pedidos. Con `CachedTaskReader` (abajo) eso se paga una sola vez por sprint.
+
+## Caché de Jira
+
+`createCachedTaskReader({ provider, db, baseUrl, ttlSeconds? })` envuelve un `TaskProvider` y guarda sus lecturas en `core_jira_cache (scope, cache_key, payload_json, fetched_at)`. `TaskProvider` no cambia: el lector tiene las mismas lecturas (`searchIssues`, `getIssue`, `listBoards`, `listSprints`, `getSprintIssues`, `getSprintHistory`), cada una con `{ refresh? }`, y devuelve `{ data, cachedAt, stale }`.
+
+- **Clave.** `scope` es `<sitio>/<projectKey>` (por ejemplo `ejemplo.atlassian.net/DEMO`). `cache_key` es `<operación>:<parámetros>@<huella>`, como `sprint-issues:42@3fa9…`. La huella resume la configuración de Jira del repositorio (tablero, campo de puntos, estados terminados, etc., sin `writeEnabled`): si cambia, es otra entrada, porque cambia lo que se calcula.
+- **Vencimiento.** Issues, tableros y sprints vencen a los `JIRA_CACHE_TTL_SECONDS` (por defecto 300; lo lee el gateway). El historial de un sprint **cerrado y completo** (`historyComplete: true`) no vence nunca y no se vuelve a pedir; uno incompleto vence como el resto.
+- **`refresh: true`** ignora la caché, consulta a Jira y actualiza `cachedAt`. En `getSprintHistory` vuelve a pedir también los historiales completos (es un pedido explícito y caro).
+- **`stale: true`.** Si Jira no responde (`JIRA_UNAVAILABLE`: red caída, 5xx, 429 agotado, formato inesperado) y hay un dato guardado, aun vencido, se devuelve ese con su `cachedAt` original. Los demás errores (credenciales, permisos, no encontrado) no se tapan con la caché. Si faltan historiales de sprints y Jira no responde, falla.
+- **`invalidate(config, prefixes?)`.** Borra las entradas del proyecto cuya clave empieza con alguno de los prefijos (`issue:DEMO-1`, `search:`, `sprints:`…); sin prefijos, todas menos el historial de sprints cerrados. Lo llamará el servicio de escritura (ATAL-49) tras aplicar un cambio.
+- `getSprintHistory` guarda cada sprint por separado: pedir 5 sprints después de 10 no repite pedidos. Al proveedor solo le pide los que faltan (`sprintIds`). `onCalls` cuenta los pedidos de esa parte; con todo en caché recibe 0.
+
+## Fixtures de Jira
+
+Los tests del adaptador corren contra respuestas grabadas en `test/fixtures/jira/` con un cliente falso (`src/jira/fixtures.test.ts`): sin red ni credenciales, también en CI. Para renovarlas:
+
+1. Fuera del repositorio: `node --env-file=.env scripts/capture-jira-fixture.ts <PROYECTO> <idTablero> <carpeta>` (solo lecturas).
+2. `node scripts/anonymize-jira-fixture.ts <carpeta> packages/core/test/fixtures/jira`: reemplaza nombres, correos, `accountId`, URL del sitio, avatares, resúmenes y descripciones por valores ficticios estables, y no escribe nada si queda algo identificable.
+3. Revisar el resultado a mano (etiquetas, versiones o campos personalizados con texto libre) y correr `npm test`: `scripts/anonymize-jira-fixture.test.ts` falla si algún fixture tiene correos, dominios `atlassian.net` reales, `accountId` con formato real o avatares de Atlassian o Gravatar.
+
+Los fixtures actuales están armados con la estructura de las respuestas reales (proyecto ficticio `DEMO`) y pasados por el anonimizador.
