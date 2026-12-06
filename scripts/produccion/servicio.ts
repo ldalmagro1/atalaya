@@ -12,7 +12,7 @@ import { barrerProcesos, puedeBarrer } from './barrido.ts';
 import { restaurarBase } from './base.ts';
 import { consultarServicio, Coordinador, escribirJson, leerSenal } from './coordinacion.ts';
 import { esElevado } from './cuenta.ts';
-import { leerEstado } from './estado.ts';
+import { bloqueoDe, leerEstado } from './estado.ts';
 import { Registro } from './registro.ts';
 import { Respaldador } from './respaldo.ts';
 import { leerPedidoDeCopia, Restaurador } from './restauracion.ts';
@@ -84,6 +84,7 @@ function salir(): void {
       latido: 0,
       pausa: null,
       restauracion: null,
+      bloqueo: null,
       ...supervisor.estado(),
     });
     process.exit(0);
@@ -120,6 +121,13 @@ const restaurador = new Restaurador({
 });
 const coordinador = new Coordinador(supervisor, avisar, {
   ocupado: () => respaldador.ocupado,
+  bloqueo: () => {
+    try {
+      return bloqueoDe(leerEstado(ajustes.estado));
+    } catch {
+      return null;
+    }
+  },
   // La base es de esta cuenta: la restaura el servicio y no la actualización (ver coordinacion.ts).
   // El nombre ya viene validado: no tiene separadores, así que no sale de `respaldos/`.
   restaurar: (respaldo) =>

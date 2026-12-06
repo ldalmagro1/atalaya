@@ -25,3 +25,6 @@ npm-debug.log*
 Thumbs.db
 
 .claude/
+
+# Documentación de comercialización: no se sube al repositorio público
+docs/comercializacion-producto/

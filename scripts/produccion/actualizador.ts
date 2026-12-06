@@ -1,5 +1,5 @@
 import type { Pausa } from './coordinacion.ts';
-import type { EnCurso, Estado } from './estado.ts';
+import { conFalloDeRecuperacion, type EnCurso, type Estado } from './estado.ts';
 
 /** Todo lo que toca el sistema; los tests lo reemplazan. */
 export interface Sistema {
@@ -90,6 +90,7 @@ export async function recuperar(opciones: Opciones): Promise<Resultado> {
     await revertir(opciones, estado.enCurso);
   } catch (error) {
     opciones.avisar(`No se pudo volver atrás: ${motivo(error)}`);
+    opciones.guardar(conFalloDeRecuperacion(estado, motivo(error)));
     return 'error';
   }
   opciones.guardar({ instalado: estado.enCurso.anterior, fallido: estado.fallido });
@@ -170,7 +171,9 @@ export async function actualizar(opciones: Opciones): Promise<Resultado> {
     } catch (fallo) {
       // `enCurso` queda guardado: la próxima corrida vuelve a intentar la vuelta atrás.
       avisar(`No se pudo volver atrás: ${motivo(fallo)}`);
-      opciones.guardar({ ...estado, fallido: nuevo, enCurso });
+      opciones.guardar(
+        conFalloDeRecuperacion({ ...estado, fallido: nuevo, enCurso }, motivo(fallo)),
+      );
       return 'error';
     }
     opciones.guardar({ instalado: enCurso.anterior, fallido: nuevo });

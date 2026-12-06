@@ -36,6 +36,7 @@ const informe = (extra: Partial<InformeServicio> = {}): InformeServicio => ({
   detenidoPorUsuario: false,
   pausa: null,
   restauracion: null,
+  bloqueo: null,
   servicios: [{ nombre: 'gateway', pid: 10, reinicios: 0 }],
   ...extra,
 });
@@ -118,6 +119,22 @@ describe('Coordinador', () => {
     latido: Date.now(),
     pausa,
     restaurar,
+  });
+
+  it('informa el bloqueo de la recuperación y lo avisa una sola vez en el log', () => {
+    let bloqueo: { fallos: number; error: string } | null = null;
+    const { coordinador, avisos } = preparar({ bloqueo: () => bloqueo });
+    expect(coordinador.revisar(null, true).bloqueo).toBeNull();
+
+    bloqueo = { fallos: 3, error: 'index file corrupt' };
+    expect(coordinador.revisar(null, true).bloqueo).toEqual(bloqueo);
+    coordinador.revisar(null, true);
+    const atencion = avisos.filter((aviso) => aviso.startsWith('ATENCIÓN: la plataforma sigue'));
+    expect(atencion).toHaveLength(1);
+    expect(atencion[0]).toContain('index file corrupt');
+
+    // Sin actualización a medias no hay bloqueo, aunque el estado guardado lo sugiera.
+    expect(coordinador.revisar(null, false).bloqueo).toBeNull();
   });
 
   it('confirma la pausa solo cuando no queda ningún proceso, y después relanza', async () => {
