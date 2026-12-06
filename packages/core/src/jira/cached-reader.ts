@@ -21,6 +21,10 @@ import { DEFAULT_LAST_CLOSED, latestClosed } from './history.js';
 
 export const DEFAULT_CACHE_TTL_SECONDS = 300;
 
+/** Pasado este tiempo, una entrada que vence se borra al crear el lector (no el historial cerrado). */
+const MAX_ENTRY_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+const HISTORY_PREFIX = 'sprint-history:';
+
 /** Operaciones cuyas entradas borra `invalidate` si no se le piden otras (no el historial). */
 const VOLATILE_PREFIXES = ['boards', 'sprints:', 'sprint-issues:', 'issue:', 'search:'];
 
@@ -103,6 +107,13 @@ export function createCachedTaskReader(options: CachedTaskReaderOptions): Cached
     now = () => new Date(),
   } = options;
   const cache = new JiraCache(options.db);
+  // Las entradas que nadie vuelve a pedir (otra configuración, otro issue) no se acumulan.
+  cache.prune(new Date(now().getTime() - MAX_ENTRY_AGE_MS).toISOString(), HISTORY_PREFIX);
+  /** Cuenta los `invalidate` de cada scope: una carga que empezó antes no guarda su resultado. */
+  const generations = new Map<string, number>();
+  /** Lecturas en vuelo por scope y clave: varias iguales a la vez comparten un solo pedido. */
+  const inflight = new Map<string, Promise<Cached<unknown>>>();
+  const generationOf = (scope: string) => generations.get(scope) ?? 0;
   const site = new URL(baseUrl).host;
   const scopeOf = (config: RepoConfig) => `${site}/${config.jira?.projectKey ?? ''}`;
   const keyOf = (config: RepoConfig, operation: string) => `${operation}@${fingerprint(config)}`;
@@ -135,22 +146,34 @@ export function createCachedTaskReader(options: CachedTaskReaderOptions): Cached
       spec.read?.refresh !== true &&
       (forever?.(entry.payload) === true || isFresh(entry.fetchedAt));
     if (entry && reusable) return { data: entry.payload, cachedAt: entry.fetchedAt, stale: false };
-    try {
-      const data = await load();
-      const fetchedAt = now().toISOString();
-      cache.write(scope, key, data, fetchedAt);
-      return { data, cachedAt: fetchedAt, stale: false };
-    } catch (error) {
-      if (entry && isUnavailable(error)) {
-        return { data: entry.payload, cachedAt: entry.fetchedAt, stale: true };
+    const flightKey = `${scope}\u0000${key}`;
+    const running = inflight.get(flightKey);
+    if (running) return running as Promise<Cached<T>>;
+    const generation = generationOf(scope);
+    async function fetchAndStore(): Promise<Cached<T>> {
+      try {
+        const data = await load();
+        const fetchedAt = now().toISOString();
+        // Si hubo un `invalidate` mientras se pedía, el dato puede ser anterior al cambio.
+        if (generationOf(scope) === generation) cache.write(scope, key, data, fetchedAt);
+        return { data, cachedAt: fetchedAt, stale: false };
+      } catch (error) {
+        if (entry && isUnavailable(error)) {
+          return { data: entry.payload, cachedAt: entry.fetchedAt, stale: true };
+        }
+        throw error;
       }
-      throw error;
     }
+    const promise: Promise<Cached<T>> = fetchAndStore().finally(() => {
+      if (inflight.get(flightKey) === promise) inflight.delete(flightKey);
+    });
+    inflight.set(flightKey, promise);
+    return promise;
   }
 
   const issues = z.array(TaskIssue);
   const historyKey = (config: RepoConfig, sprintId: string) =>
-    keyOf(config, `sprint-history:${sprintId}`);
+    keyOf(config, `${HISTORY_PREFIX}${sprintId}`);
 
   function listSprints(
     config: RepoConfig,
@@ -225,14 +248,33 @@ export function createCachedTaskReader(options: CachedTaskReaderOptions): Cached
           missing.push(sprint.id);
         }
       }
+      let stale = list.stale;
       if (missing.length > 0) {
         const fetchedAt = now().toISOString();
-        const loaded = await provider.getSprintHistory(config, {
-          sprintIds: missing,
-          ...(onCalls ? { onCalls } : {}),
-        });
+        const generation = generationOf(scope);
+        let loaded: SprintHistory[] = [];
+        try {
+          loaded = await provider.getSprintHistory(config, {
+            sprintIds: missing,
+            ...(onCalls ? { onCalls } : {}),
+          });
+        } catch (error) {
+          // Sin Jira se sirve lo guardado, aunque haya vencido o se haya pedido `refresh`; si a
+          // algún sprint no le queda nada guardado, no hay con qué responder.
+          const saved = missing.map((id) =>
+            cache.read(scope, historyKey(config, id), SprintHistory),
+          );
+          if (!isUnavailable(error) || saved.includes(null)) throw error;
+          missing.forEach((id, index) => {
+            const entry = saved[index]!;
+            found.set(id, { history: entry.payload, fetchedAt: entry.fetchedAt });
+          });
+          stale = true;
+        }
         for (const history of loaded) {
-          cache.write(scope, historyKey(config, history.sprintId), history, fetchedAt);
+          if (generationOf(scope) === generation) {
+            cache.write(scope, historyKey(config, history.sprintId), history, fetchedAt);
+          }
           found.set(history.sprintId, { history, fetchedAt });
         }
       } else {
@@ -240,10 +282,15 @@ export function createCachedTaskReader(options: CachedTaskReaderOptions): Cached
       }
       const parts = wanted.flatMap((sprint) => found.get(sprint.id) ?? []);
       const oldest = [list.cachedAt, ...parts.map((part) => part.fetchedAt)].sort()[0]!;
-      return { data: parts.map((part) => part.history), cachedAt: oldest, stale: list.stale };
+      return { data: parts.map((part) => part.history), cachedAt: oldest, stale };
     },
     invalidate(config, prefixes = VOLATILE_PREFIXES) {
       const scope = scopeOf(config);
+      generations.set(scope, generationOf(scope) + 1);
+      // Una lectura nueva no debe sumarse a una que empezó antes del cambio.
+      for (const flightKey of inflight.keys()) {
+        if (flightKey.startsWith(`${scope}\u0000`)) inflight.delete(flightKey);
+      }
       return prefixes.reduce((total, prefix) => total + cache.clear(scope, prefix), 0);
     },
   };

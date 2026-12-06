@@ -19,6 +19,8 @@ describe('findIdentifyingData', () => {
     ],
     ['un accountId con formato real', `{"accountId":"${ACCOUNT}"}`, 'accountId'],
     ['un accountId del formato anterior', `{"accountId":"${OLD_ACCOUNT}"}`, 'accountId'],
+    ['un host de api.atlassian.com', 'https://api.atlassian.com/ex/jira/abc', 'dominio-atlassian'],
+    ['un sitio de jira.com', 'https://acme.jira.com/browse/X-1', 'dominio-atlassian'],
     ['un avatar de Gravatar', 'https://secure.gravatar.com/avatar/abc', 'avatar'],
     ['un ícono de atl-paas.net', 'https://jira-prod.prod.atl-paas.net/images/x.png', 'avatar'],
   ])('detecta %s', (_name, text, kind) => {
@@ -85,6 +87,41 @@ describe('createAnonymizer', () => {
     const c = anonymizer.anonymize({ accountId: OLD_ACCOUNT, displayName: 'Ana' });
     expect(a).toEqual(b);
     expect(c).toMatchObject({ accountId: 'ficticio-2' });
+  });
+
+  it('de un issue conserva solo lo que lee el adaptador y descarta el resto', () => {
+    const issue = {
+      id: '1',
+      key: 'DEMO-1',
+      renderedFields: { description: '<p>Acme</p>' },
+      names: { customfield_10099: 'Cliente' },
+      fields: {
+        summary: 'Algo',
+        issuetype: { name: 'Story' },
+        status: { name: 'Done' },
+        labels: [],
+        components: [{ name: 'Pagos Acme' }],
+        fixVersions: [{ name: 'Release Acme' }],
+        comment: { comments: [{ body: 'Hablar con Ana' }] },
+        attachment: [{ filename: 'contrato-acme.pdf' }],
+        reporter: { accountId: ACCOUNT },
+        customfield_10016: 5,
+        customfield_10020: [{ id: 1, state: 'closed', name: 'Equipo' }],
+        customfield_10099: 'Cliente Acme SA',
+        customfield_10100: null,
+      },
+    };
+    const result = createAnonymizer().anonymize(issue) as typeof issue;
+    expect(Object.keys(result).sort()).toEqual(['fields', 'id', 'key']);
+    expect(Object.keys(result.fields).sort()).toEqual([
+      'customfield_10016',
+      'customfield_10020',
+      'issuetype',
+      'labels',
+      'status',
+      'summary',
+    ]);
+    expect(JSON.stringify(result)).not.toMatch(/acme|Ana|Pagos|contrato/i);
   });
 
   it('en el historial borra el texto libre y conserva estados y puntos', () => {

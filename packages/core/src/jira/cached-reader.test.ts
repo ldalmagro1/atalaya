@@ -7,6 +7,7 @@ import {
   type TaskIssue,
   type TaskSprint,
 } from '@atalaya/contracts';
+import { JiraCache } from './cache.js';
 import { runCoreMigrations } from '../db/core-migrations.js';
 import { openDatabase, type Db } from '../db/open.js';
 import { AppError } from '../lib/errors.js';
@@ -288,6 +289,35 @@ describe('createCachedTaskReader', () => {
       expect(result.cachedAt).toBe(T0.toISOString());
     });
 
+    it('con refresh o un historial incompleto vencido y Jira caído, devuelve lo guardado con stale: true', async () => {
+      const h = harness(60);
+      h.provider.getSprintHistory.mockResolvedValueOnce([history('2', false), history('1')]);
+      const first = await h.reader.getSprintHistory(config());
+      h.advance(61);
+      // El 2 (incompleto) venció y el 1 es permanente: falta pedir solo el 2.
+      h.provider.getSprintHistory.mockRejectedValueOnce(unavailable());
+      const expired = await h.reader.getSprintHistory(config());
+      expect(expired.stale).toBe(true);
+      expect(expired.data).toEqual(first.data);
+      h.provider.getSprintHistory.mockRejectedValueOnce(unavailable());
+      const forced = await h.reader.getSprintHistory(config(), { refresh: true });
+      expect(forced.stale).toBe(true);
+      expect(forced.data.map((item) => item.sprintId)).toEqual(['2', '1']);
+    });
+
+    it('si Jira falla por otra causa o a algún sprint no le queda nada guardado, falla', async () => {
+      const h = harness();
+      await h.reader.getSprintHistory(config(), { lastClosed: 1 });
+      h.provider.getSprintHistory.mockRejectedValueOnce(unavailable());
+      await expect(h.reader.getSprintHistory(config(), { lastClosed: 2 })).rejects.toMatchObject({
+        code: 'JIRA_UNAVAILABLE',
+      });
+      h.provider.getSprintHistory.mockRejectedValueOnce(new AppError('JIRA_AUTH', 'Auth.', 502));
+      await expect(h.reader.getSprintHistory(config(), { refresh: true })).rejects.toMatchObject({
+        code: 'JIRA_AUTH',
+      });
+    });
+
     it('si faltan historiales y Jira no responde, falla', async () => {
       const h = harness();
       h.provider.getSprintHistory.mockRejectedValueOnce(unavailable());
@@ -302,6 +332,94 @@ describe('createCachedTaskReader', () => {
       const result = await h.reader.getSprintHistory(config());
       expect(result.data).toEqual([]);
       expect(h.provider.getSprintHistory).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('lecturas simultáneas e invalidate', () => {
+    function deferred<T>() {
+      let resolve!: (value: T) => void;
+      const promise = new Promise<T>((done) => (resolve = done));
+      return { promise, resolve };
+    }
+
+    it('varias lecturas iguales a la vez comparten un solo pedido a Jira', async () => {
+      const h = harness();
+      const gate = deferred<TaskIssue>();
+      h.provider.getIssue.mockReturnValueOnce(gate.promise);
+      const reads = [1, 2, 3].map(() => h.reader.getIssue(config(), 'DEMO-1'));
+      gate.resolve(issue('DEMO-1'));
+      const results = await Promise.all(reads);
+      expect(h.provider.getIssue).toHaveBeenCalledTimes(1);
+      expect(results[0]).toEqual(results[2]);
+      // Terminada la carga, la siguiente lectura sale de la caché.
+      await h.reader.getIssue(config(), 'DEMO-1');
+      expect(h.provider.getIssue).toHaveBeenCalledTimes(1);
+    });
+
+    it('un invalidate durante una carga evita que se guarde el dato anterior al cambio', async () => {
+      const h = harness();
+      const gate = deferred<TaskIssue>();
+      h.provider.getIssue.mockReturnValueOnce(gate.promise);
+      const slow = h.reader.getIssue(config(), 'DEMO-1');
+      h.reader.invalidate(config());
+      // Una lectura posterior al cambio no se suma a la que empezó antes.
+      const fresh = await h.reader.getIssue(config(), 'DEMO-1');
+      expect(h.provider.getIssue).toHaveBeenCalledTimes(2);
+      gate.resolve(issue('DEMO-1'));
+      await slow;
+      // La lenta terminó después, pero no pisó lo guardado.
+      expect(await h.reader.getIssue(config(), 'DEMO-1')).toMatchObject({
+        cachedAt: fresh.cachedAt,
+      });
+      expect(h.provider.getIssue).toHaveBeenCalledTimes(2);
+    });
+
+    it('un invalidate durante la lectura del historial evita guardarlo', async () => {
+      const h = harness();
+      const gate = deferred<SprintHistory[]>();
+      h.provider.getSprintHistory.mockReturnValueOnce(gate.promise);
+      const slow = h.reader.getSprintHistory(config());
+      await vi.waitFor(() => expect(h.provider.getSprintHistory).toHaveBeenCalledTimes(1));
+      h.reader.invalidate(config());
+      gate.resolve([history('2'), history('1')]);
+      expect((await slow).data).toHaveLength(2);
+      await h.reader.getSprintHistory(config());
+      expect(h.provider.getSprintHistory).toHaveBeenCalledTimes(2);
+    });
+
+    it('un error compartido llega a todos y no deja la carga en vuelo', async () => {
+      const h = harness();
+      h.provider.getIssue.mockRejectedValueOnce(unavailable());
+      const outcomes = await Promise.allSettled([
+        h.reader.getIssue(config(), 'DEMO-1'),
+        h.reader.getIssue(config(), 'DEMO-1'),
+      ]);
+      expect(outcomes.map((outcome) => outcome.status)).toEqual(['rejected', 'rejected']);
+      expect(h.provider.getIssue).toHaveBeenCalledTimes(1);
+      await h.reader.getIssue(config(), 'DEMO-1');
+      expect(h.provider.getIssue).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('poda', () => {
+    it('al crear el lector borra lo pedido hace más de 30 días, salvo el historial', async () => {
+      const h = harness();
+      const cache = new JiraCache(h.db);
+      const old = '2026-10-01T00:00:00.000Z';
+      cache.write('x/DEMO', 'issue:DEMO-9@abc', issue('DEMO-9'), old);
+      cache.write('x/DEMO', 'sprint-history:1@abc', history('1'), old);
+      cache.write('x/DEMO', 'issue:DEMO-8@abc', issue('DEMO-8'), '2026-11-25T00:00:00.000Z');
+      createCachedTaskReader({
+        provider: h.provider as unknown as TaskProvider,
+        db: h.db,
+        baseUrl: BASE,
+        now: () => T0,
+      });
+      const keys = h.db.prepare('SELECT cache_key FROM core_jira_cache ORDER BY cache_key').all();
+      expect(keys).toEqual([
+        { cache_key: 'issue:DEMO-8@abc' },
+        { cache_key: 'sprint-history:1@abc' },
+      ]);
     });
   });
 

@@ -4,9 +4,9 @@
 // valores ficticios para todas, así una misma persona es la misma en cada archivo) y escribe
 // el resultado en la segunda. Falla, sin escribir nada, si algo identificable sobrevive.
 // Reemplaza nombres, correos, `accountId`, la URL del sitio, avatares y los textos de resumen y
-// descripción por valores ficticios estables, conservando la estructura. Revise igualmente el
-// resultado antes de commitearlo: etiquetas, nombres de versiones o campos personalizados con
-// texto libre pueden no estar cubiertos.
+// descripción por valores ficticios estables, conservando la estructura. De cada issue conserva solo
+// los campos que lee el adaptador (los demás, como comentarios, componentes, versiones o campos
+// personalizados de texto, se descartan). Revise igualmente el resultado antes de commitearlo.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -23,6 +23,9 @@ const ACCOUNT_ID =
 /** Imágenes de avatares e íconos: alojadas por Atlassian o por Gravatar. */
 const AVATAR_URL =
   /https?:\/\/[^\s"']*(?:atl-paas\.net|gravatar\.com|atlassian\.com\/[^\s"']*avatar)[^\s"']*/gi;
+
+/** Otros hosts de Atlassian o de Jira Cloud: tampoco pueden figurar en un fixture. */
+const OTHER_DOMAIN = /\b(?:[a-z0-9-]+\.)*(?:atlassian\.com|jira\.com)\b/gi;
 
 export type LeakKind = 'correo' | 'dominio-atlassian' | 'accountId' | 'avatar';
 
@@ -47,6 +50,9 @@ export function findIdentifyingData(text: string): Leak[] {
       leaks.push({ kind: 'dominio-atlassian', sample: mask(site[0]) });
     }
   }
+  for (const domain of text.matchAll(OTHER_DOMAIN)) {
+    leaks.push({ kind: 'dominio-atlassian', sample: mask(domain[0]) });
+  }
   for (const id of text.matchAll(ACCOUNT_ID))
     leaks.push({ kind: 'accountId', sample: mask(id[0]) });
   for (const url of text.matchAll(AVATAR_URL)) leaks.push({ kind: 'avatar', sample: mask(url[0]) });
@@ -61,6 +67,21 @@ const isObject = (value: Json | undefined): value is JsonObject =>
 
 /** Campos de un cambio del historial cuyo valor es un dato interno sin texto libre. */
 const KEEP_CHANGE_VALUES = new Set(['status', 'resolution', 'priority', 'issuetype', 'rank']);
+/** De un issue solo se conserva lo que lee el adaptador: el resto puede traer texto libre. */
+const ISSUE_ENVELOPE = new Set(['expand', 'id', 'self', 'key', 'fields']);
+const ISSUE_FIELDS = new Set([
+  'summary',
+  'description',
+  'issuetype',
+  'status',
+  'assignee',
+  'labels',
+  'parent',
+  'issuelinks',
+  'created',
+  'updated',
+  'resolutiondate',
+]);
 const POINTS_FIELDS = /^(story point estimate|story points)$/i;
 
 export interface Anonymizer {
@@ -86,7 +107,8 @@ export function createAnonymizer(): Anonymizer {
         EMAIL,
         (email) => `persona${number('correo', email.toLowerCase())}@${FIXTURE_EMAIL_DOMAIN}`,
       )
-      .replace(SITE, FIXTURE_SITE);
+      .replace(SITE, FIXTURE_SITE)
+      .replace(OTHER_DOMAIN, FIXTURE_SITE);
   }
 
   const adf = (text: string): Json => ({
@@ -95,9 +117,30 @@ export function createAnonymizer(): Anonymizer {
     content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
   });
 
+  /** Un campo personalizado se conserva si es un número (puntos) o una lista de sprints. */
+  const isKnownCustomField = (value: Json | undefined) =>
+    typeof value === 'number' ||
+    (Array.isArray(value) &&
+      value.length > 0 &&
+      value.every((item) => isObject(item) && 'id' in item && 'state' in item));
+
+  /** Descarta de un issue lo que el adaptador no lee, sin importar qué contenga. */
+  function keepOnlyKnown(object: JsonObject): JsonObject {
+    const isIssue = typeof object.key === 'string' && isObject(object.fields);
+    const isFields = typeof object.summary === 'string' && 'issuetype' in object;
+    if (!isIssue && !isFields) return object;
+    return Object.fromEntries(
+      Object.entries(object).filter(([key, value]) =>
+        isIssue
+          ? ISSUE_ENVELOPE.has(key)
+          : ISSUE_FIELDS.has(key) || (key.startsWith('customfield_') && isKnownCustomField(value)),
+      ),
+    );
+  }
+
   /** Reemplaza lo propio de cada tipo de objeto que se reconoce por sus claves. */
-  function replaceKnown(object: JsonObject): JsonObject {
-    const result: JsonObject = { ...object };
+  function replaceKnown(input: JsonObject): JsonObject {
+    const result: JsonObject = { ...keepOnlyKnown(input) };
     if (typeof result.accountId === 'string') {
       const person = number('persona', result.accountId);
       result.accountId = `ficticio-${person}`;

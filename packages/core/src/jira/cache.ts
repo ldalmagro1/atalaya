@@ -54,6 +54,18 @@ export class JiraCache {
   }
 
   /**
+   * Borra, en todos los scopes, las entradas pedidas a Jira antes de `before` (ISO 8601) cuya
+   * clave no empieza con `keepPrefix`. Devuelve cuántas borró.
+   */
+  prune(before: string, keepPrefix: string): number {
+    return this.#db
+      .prepare(
+        'DELETE FROM core_jira_cache WHERE fetched_at < ? AND substr(cache_key, 1, length(?)) <> ?',
+      )
+      .run(before, keepPrefix, keepPrefix).changes;
+  }
+
+  /**
    * Borra las entradas del `scope` cuya clave empieza con `prefix`; sin él, todas las del scope.
    * Devuelve cuántas borró.
    */

@@ -32,17 +32,6 @@
           "avatarId": 10315,
           "hierarchyLevel": 0
         },
-        "project": {
-          "self": "https://ejemplo.atlassian.net/rest/api/3/project/10000",
-          "id": "10000",
-          "key": "DEMO",
-          "name": "Proyecto ficticio",
-          "projectTypeKey": "software",
-          "simplified": true,
-          "avatarUrls": {
-            "48x48": "https://ejemplo.test/imagen.png"
-          }
-        },
         "status": {
           "self": "https://ejemplo.atlassian.net/rest/api/3/status/1",
           "description": "",
@@ -57,46 +46,9 @@
             "name": "To Do"
           }
         },
-        "priority": {
-          "self": "https://ejemplo.atlassian.net/rest/api/3/priority/3",
-          "iconUrl": "https://ejemplo.test/imagen.png",
-          "name": "Medium",
-          "id": "3"
-        },
         "labels": [],
         "issuelinks": [],
-        "subtasks": [],
         "assignee": null,
-        "reporter": {
-          "self": "https://ejemplo.atlassian.net/rest/api/3/user?accountId=ficticio-1",
-          "accountId": "ficticio-1",
-          "emailAddress": "persona1@ejemplo.test",
-          "avatarUrls": {
-            "48x48": "https://ejemplo.test/imagen.png",
-            "24x24": "https://ejemplo.test/imagen.png",
-            "16x16": "https://ejemplo.test/imagen.png",
-            "32x32": "https://ejemplo.test/imagen.png"
-          },
-          "displayName": "Persona ficticia 1",
-          "active": true,
-          "timeZone": "America/Buenos_Aires",
-          "accountType": "atlassian"
-        },
-        "creator": {
-          "self": "https://ejemplo.atlassian.net/rest/api/3/user?accountId=ficticio-1",
-          "accountId": "ficticio-1",
-          "emailAddress": "persona1@ejemplo.test",
-          "avatarUrls": {
-            "48x48": "https://ejemplo.test/imagen.png",
-            "24x24": "https://ejemplo.test/imagen.png",
-            "16x16": "https://ejemplo.test/imagen.png",
-            "32x32": "https://ejemplo.test/imagen.png"
-          },
-          "displayName": "Persona ficticia 1",
-          "active": true,
-          "timeZone": "America/Buenos_Aires",
-          "accountType": "atlassian"
-        },
         "created": "2026-08-25T10:00:00.000-0300",
         "updated": "2026-10-02T15:30:00.000-0300",
         "resolutiondate": null,
@@ -111,16 +63,7 @@
             "startDate": "2026-10-01T12:00:00.000Z",
             "endDate": "2026-10-15T12:00:00.000Z"
           }
-        ],
-        "watches": {
-          "self": "https://ejemplo.atlassian.net/rest/api/3/issue/DEMO-4/watchers",
-          "watchCount": 1,
-          "isWatching": true
-        },
-        "votes": {
-          "votes": 0,
-          "hasVoted": false
-        }
+        ]
       }
     },
     {
@@ -155,17 +98,6 @@
           "avatarId": 10315,
           "hierarchyLevel": 0
         },
-        "project": {
-          "self": "https://ejemplo.atlassian.net/rest/api/3/project/10000",
-          "id": "10000",
-          "key": "DEMO",
-          "name": "Proyecto ficticio",
-          "projectTypeKey": "software",
-          "simplified": true,
-          "avatarUrls": {
-            "48x48": "https://ejemplo.test/imagen.png"
-          }
-        },
         "status": {
           "self": "https://ejemplo.atlassian.net/rest/api/3/status/1",
           "description": "",
@@ -180,15 +112,8 @@
             "name": "Done"
           }
         },
-        "priority": {
-          "self": "https://ejemplo.atlassian.net/rest/api/3/priority/3",
-          "iconUrl": "https://ejemplo.test/imagen.png",
-          "name": "Medium",
-          "id": "3"
-        },
         "labels": ["etiqueta-1"],
         "issuelinks": [],
-        "subtasks": [],
         "assignee": {
           "self": "https://ejemplo.atlassian.net/rest/api/3/user?accountId=ficticio-2",
           "accountId": "ficticio-2",
@@ -200,36 +125,6 @@
             "32x32": "https://ejemplo.test/imagen.png"
           },
           "displayName": "Persona ficticia 2",
-          "active": true,
-          "timeZone": "America/Buenos_Aires",
-          "accountType": "atlassian"
-        },
-        "reporter": {
-          "self": "https://ejemplo.atlassian.net/rest/api/3/user?accountId=ficticio-1",
-          "accountId": "ficticio-1",
-          "emailAddress": "persona1@ejemplo.test",
-          "avatarUrls": {
-            "48x48": "https://ejemplo.test/imagen.png",
-            "24x24": "https://ejemplo.test/imagen.png",
-            "16x16": "https://ejemplo.test/imagen.png",
-            "32x32": "https://ejemplo.test/imagen.png"
-          },
-          "displayName": "Persona ficticia 1",
-          "active": true,
-          "timeZone": "America/Buenos_Aires",
-          "accountType": "atlassian"
-        },
-        "creator": {
-          "self": "https://ejemplo.atlassian.net/rest/api/3/user?accountId=ficticio-1",
-          "accountId": "ficticio-1",
-          "emailAddress": "persona1@ejemplo.test",
-          "avatarUrls": {
-            "48x48": "https://ejemplo.test/imagen.png",
-            "24x24": "https://ejemplo.test/imagen.png",
-            "16x16": "https://ejemplo.test/imagen.png",
-            "32x32": "https://ejemplo.test/imagen.png"
-          },
-          "displayName": "Persona ficticia 1",
           "active": true,
           "timeZone": "America/Buenos_Aires",
           "accountType": "atlassian"
@@ -249,16 +144,7 @@
             "endDate": "2026-09-29T12:00:00.000Z",
             "completeDate": "2026-09-29T12:00:00.000Z"
           }
-        ],
-        "watches": {
-          "self": "https://ejemplo.atlassian.net/rest/api/3/issue/DEMO-3/watchers",
-          "watchCount": 1,
-          "isWatching": true
-        },
-        "votes": {
-          "votes": 0,
-          "hasVoted": false
-        }
+        ]
       }
     },
     {
@@ -293,17 +179,6 @@
           "avatarId": 10315,
           "hierarchyLevel": 0
         },
-        "project": {
-          "self": "https://ejemplo.atlassian.net/rest/api/3/project/10000",
-          "id": "10000",
-          "key": "DEMO",
-          "name": "Proyecto ficticio",
-          "projectTypeKey": "software",
-          "simplified": true,
-          "avatarUrls": {
-            "48x48": "https://ejemplo.test/imagen.png"
-          }
-        },
         "status": {
           "self": "https://ejemplo.atlassian.net/rest/api/3/status/1",
           "description": "",
@@ -318,46 +193,9 @@
             "name": "Done"
           }
         },
-        "priority": {
-          "self": "https://ejemplo.atlassian.net/rest/api/3/priority/3",
-          "iconUrl": "https://ejemplo.test/imagen.png",
-          "name": "Medium",
-          "id": "3"
-        },
         "labels": ["etiqueta-2", "etiqueta-3"],
         "issuelinks": [],
-        "subtasks": [],
         "assignee": {
-          "self": "https://ejemplo.atlassian.net/rest/api/3/user?accountId=ficticio-1",
-          "accountId": "ficticio-1",
-          "emailAddress": "persona1@ejemplo.test",
-          "avatarUrls": {
-            "48x48": "https://ejemplo.test/imagen.png",
-            "24x24": "https://ejemplo.test/imagen.png",
-            "16x16": "https://ejemplo.test/imagen.png",
-            "32x32": "https://ejemplo.test/imagen.png"
-          },
-          "displayName": "Persona ficticia 1",
-          "active": true,
-          "timeZone": "America/Buenos_Aires",
-          "accountType": "atlassian"
-        },
-        "reporter": {
-          "self": "https://ejemplo.atlassian.net/rest/api/3/user?accountId=ficticio-1",
-          "accountId": "ficticio-1",
-          "emailAddress": "persona1@ejemplo.test",
-          "avatarUrls": {
-            "48x48": "https://ejemplo.test/imagen.png",
-            "24x24": "https://ejemplo.test/imagen.png",
-            "16x16": "https://ejemplo.test/imagen.png",
-            "32x32": "https://ejemplo.test/imagen.png"
-          },
-          "displayName": "Persona ficticia 1",
-          "active": true,
-          "timeZone": "America/Buenos_Aires",
-          "accountType": "atlassian"
-        },
-        "creator": {
           "self": "https://ejemplo.atlassian.net/rest/api/3/user?accountId=ficticio-1",
           "accountId": "ficticio-1",
           "emailAddress": "persona1@ejemplo.test",
@@ -397,16 +235,7 @@
             "endDate": "2026-09-29T12:00:00.000Z",
             "completeDate": "2026-09-29T12:00:00.000Z"
           }
-        ],
-        "watches": {
-          "self": "https://ejemplo.atlassian.net/rest/api/3/issue/DEMO-2/watchers",
-          "watchCount": 1,
-          "isWatching": true
-        },
-        "votes": {
-          "votes": 0,
-          "hasVoted": false
-        }
+        ]
       }
     },
     {
@@ -441,17 +270,6 @@
           "avatarId": 10315,
           "hierarchyLevel": 0
         },
-        "project": {
-          "self": "https://ejemplo.atlassian.net/rest/api/3/project/10000",
-          "id": "10000",
-          "key": "DEMO",
-          "name": "Proyecto ficticio",
-          "projectTypeKey": "software",
-          "simplified": true,
-          "avatarUrls": {
-            "48x48": "https://ejemplo.test/imagen.png"
-          }
-        },
         "status": {
           "self": "https://ejemplo.atlassian.net/rest/api/3/status/1",
           "description": "",
@@ -466,46 +284,9 @@
             "name": "Done"
           }
         },
-        "priority": {
-          "self": "https://ejemplo.atlassian.net/rest/api/3/priority/3",
-          "iconUrl": "https://ejemplo.test/imagen.png",
-          "name": "Medium",
-          "id": "3"
-        },
         "labels": [],
         "issuelinks": [],
-        "subtasks": [],
         "assignee": {
-          "self": "https://ejemplo.atlassian.net/rest/api/3/user?accountId=ficticio-1",
-          "accountId": "ficticio-1",
-          "emailAddress": "persona1@ejemplo.test",
-          "avatarUrls": {
-            "48x48": "https://ejemplo.test/imagen.png",
-            "24x24": "https://ejemplo.test/imagen.png",
-            "16x16": "https://ejemplo.test/imagen.png",
-            "32x32": "https://ejemplo.test/imagen.png"
-          },
-          "displayName": "Persona ficticia 1",
-          "active": true,
-          "timeZone": "America/Buenos_Aires",
-          "accountType": "atlassian"
-        },
-        "reporter": {
-          "self": "https://ejemplo.atlassian.net/rest/api/3/user?accountId=ficticio-1",
-          "accountId": "ficticio-1",
-          "emailAddress": "persona1@ejemplo.test",
-          "avatarUrls": {
-            "48x48": "https://ejemplo.test/imagen.png",
-            "24x24": "https://ejemplo.test/imagen.png",
-            "16x16": "https://ejemplo.test/imagen.png",
-            "32x32": "https://ejemplo.test/imagen.png"
-          },
-          "displayName": "Persona ficticia 1",
-          "active": true,
-          "timeZone": "America/Buenos_Aires",
-          "accountType": "atlassian"
-        },
-        "creator": {
           "self": "https://ejemplo.atlassian.net/rest/api/3/user?accountId=ficticio-1",
           "accountId": "ficticio-1",
           "emailAddress": "persona1@ejemplo.test",
@@ -535,16 +316,7 @@
             "endDate": "2026-09-15T12:00:00.000Z",
             "completeDate": "2026-09-15T12:00:00.000Z"
           }
-        ],
-        "watches": {
-          "self": "https://ejemplo.atlassian.net/rest/api/3/issue/DEMO-1/watchers",
-          "watchCount": 1,
-          "isWatching": true
-        },
-        "votes": {
-          "votes": 0,
-          "hasVoted": false
-        }
+        ]
       }
     }
   ],

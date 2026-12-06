@@ -21,7 +21,7 @@ export const WARNING_POINTS_NOT_CONFIGURED = 'STORY_POINTS_FIELD_NOT_CONFIGURED'
 export const WARNING_MAX_PAGES = 'JIRA_MAX_PAGES_REACHED';
 
 /** Campos que se piden a Jira; el de sprint y el de puntos se suman según la instancia. */
-const BASE_FIELDS = [
+export const BASE_FIELDS = [
   'summary',
   'description',
   'issuetype',

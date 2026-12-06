@@ -43,6 +43,19 @@ describe('JiraCache', () => {
     expect(cache.read('s/DEMO', 'roto', Payload)).toBeNull();
   });
 
+  it('prune borra lo pedido antes de la fecha, salvo las claves con el prefijo a conservar', () => {
+    const { cache } = newCache();
+    cache.write('s/DEMO', 'issue:A-1', { n: 1 }, '2026-01-01T00:00:00.000Z');
+    cache.write('s/OTRO', 'issue:B-1', { n: 1 }, '2026-01-02T00:00:00.000Z');
+    cache.write('s/DEMO', 'sprint-history:1', { n: 1 }, '2026-01-01T00:00:00.000Z');
+    cache.write('s/DEMO', 'issue:A-2', { n: 1 }, '2026-03-01T00:00:00.000Z');
+    expect(cache.prune('2026-02-01T00:00:00.000Z', 'sprint-history:')).toBe(2);
+    expect(cache.read('s/DEMO', 'issue:A-1', Payload)).toBeNull();
+    expect(cache.read('s/OTRO', 'issue:B-1', Payload)).toBeNull();
+    expect(cache.read('s/DEMO', 'sprint-history:1', Payload)).not.toBeNull();
+    expect(cache.read('s/DEMO', 'issue:A-2', Payload)).not.toBeNull();
+  });
+
   it('delete borra una entrada y clear las del scope con ese prefijo, sin comodines', () => {
     const { cache } = newCache();
     for (const key of ['issue:A-1', 'issue:A-2', 'issue_X', 'sprints:all']) {
