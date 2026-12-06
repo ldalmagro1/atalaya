@@ -126,7 +126,7 @@ En una consola de PowerShell **como administrador**, dentro del clon:
 npm run servicio:instalar
 ```
 
-Crea las dos cuentas y la carpeta de respaldos, ajusta los permisos y, antes de registrar las tareas, corre una comprobación con cada cuenta. Cada línea debe empezar con `bien`; con alguna `FALLA` no se instala nada que quede corriendo. Para otra hora, pon `UPDATE_TIME=05:00` en el `.env`: la tarea la lee en cada revisión, sin reinstalar.
+Crea las dos cuentas y la carpeta de respaldos, ajusta los permisos y, antes de registrar las tareas, corre una comprobación con cada cuenta. Cada línea debe empezar con `bien`; con alguna `FALLA` no se instala nada que quede corriendo. Para otra hora, pon `UPDATE_TIME=05:00` en el `.env`: la tarea la lee en cada revisión, sin reinstalar. Si instalaste las tareas antes de ATAL-95, llevan la hora fija `--hora 04:00`: reinstálalas una vez (`npm run servicio:instalar`) para que sigan `UPDATE_TIME`; hasta entonces la web muestra la hora del `.env`, pero la corrida real sigue siendo a las 04:00.
 
 Cada cuenta recibe una contraseña aleatoria nueva en cada instalación y en cada `servicio:comprobar`. No se muestra ni se escribe en ningún archivo: la guarda solo el Programador de tareas, en el almacén protegido de Windows, que únicamente leen SYSTEM y los administradores. Windows no deja registrar tareas sin contraseña (S4U) para otra cuenta, ni siquiera a un administrador. Aunque alguien la conociera, las cuentas no pueden iniciar sesión en pantalla, por escritorio remoto ni por la red.
 

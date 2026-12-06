@@ -68,10 +68,9 @@ export function leerAjustes(raiz = RAIZ, env: NodeJS.ProcessEnv = process.env): 
   if (dentro(raiz, copias) || dentro(copias, raiz)) {
     throw new Error('BACKUP_DIR: debe ser una carpeta fuera del clon y que no lo contenga');
   }
+  // Sin validar acá: solo la usa `actualizar.ts` (`ultimoHorario` la comprueba) y un valor mal
+  // escrito no tiene que impedir iniciar el servicio ni restaurar una copia.
   const horaActualizacion = (leer('UPDATE_TIME') || '04:00').trim();
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(horaActualizacion)) {
-    throw new Error('UPDATE_TIME: debe tener la forma HH:MM (24 horas)');
-  }
   const datos = join(raiz, 'data');
   const actualizador = join(raiz, 'operacion', 'actualizador');
   const control = join(raiz, 'operacion', 'control');

@@ -109,6 +109,18 @@ describe('Conectar con Claude', () => {
     expect(copyButtons()).toHaveLength(1);
   });
 
+  it('no muestra un comando con el marcador mientras carga ni si falla el dominio', async () => {
+    fakeGateway({
+      'GET /api/claude/manifest': () => jsonResponse(manifest),
+      'GET /api/system/instance': () => apiError(500, 'INTERNAL_ERROR'),
+    });
+    renderApp('/claude');
+    expect(await screen.findByText('No se pudo saber el dominio publicado.')).toBeTruthy();
+    expect(screen.queryByText(/<su-dominio>/)).toBeNull();
+    expect(screen.queryByText('Authenticate')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Reintentar' })).toBeTruthy();
+  });
+
   it('explica qué hacer con la ruta del repositorio', async () => {
     withManifest();
     renderApp('/claude');
@@ -124,10 +136,11 @@ describe('Conectar con Claude', () => {
     // La barra de arriba tiene un aviso parecido: se mira solo el contenido de la página.
     const page = within(screen.getByRole('main'));
     expect(await page.findByText('No se pudo cargar la lista.')).toBeTruthy();
-    expect(page.getByText(/No se pudo conectar con el gateway/)).toBeTruthy();
-    // El comando sigue disponible aunque falle la lista.
-    expect(page.getAllByRole('button', { name: 'Copiar' })).toHaveLength(2);
-    expect(page.getByRole('button', { name: 'Reintentar' })).toBeTruthy();
+    // Fallan la lista y el dominio publicado: cada tarjeta lo avisa y deja reintentar.
+    expect(page.getAllByText(/No se pudo conectar con el gateway/)).toHaveLength(2);
+    expect(page.getAllByRole('button', { name: 'Reintentar' })).toHaveLength(2);
+    // El comando local sigue disponible; el remoto no, porque no se sabe el dominio.
+    expect(page.getAllByRole('button', { name: 'Copiar' })).toHaveLength(1);
   });
 
   it('con un error del gateway muestra su mensaje', async () => {

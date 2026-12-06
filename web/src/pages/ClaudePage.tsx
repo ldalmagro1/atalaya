@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   MCP_REGISTER_COMMAND,
-  MCP_REMOTE_REGISTER_COMMAND,
   MCP_REPO_PLACEHOLDER,
   mcpRemoteRegisterCommand,
   type ClaudeManifest,
@@ -84,7 +83,33 @@ function Register() {
 function RemoteRegister() {
   const { instance } = usePlatform();
   const hostname = instance.data?.publicHostname ?? null;
-  if (instance.data && hostname === null) {
+  if (instance.error) {
+    return (
+      <Card className="space-y-2">
+        <h2 className="text-xl">Desde otra computadora</h2>
+        <Notice
+          variant="error"
+          action={
+            <Button variant="secondary" onClick={instance.reload}>
+              Reintentar
+            </Button>
+          }
+        >
+          <span className="font-bold">No se pudo saber el dominio publicado.</span>{' '}
+          {describeApiError(instance.error)}
+        </Notice>
+      </Card>
+    );
+  }
+  if (!instance.data) {
+    return (
+      <Card className="space-y-2">
+        <h2 className="text-xl">Desde otra computadora</h2>
+        <Spinner label="Cargando el dominio publicado…" />
+      </Card>
+    );
+  }
+  if (hostname === null) {
     return (
       <Card className="space-y-2">
         <h2 className="text-xl">Desde otra computadora</h2>
@@ -97,7 +122,7 @@ function RemoteRegister() {
       </Card>
     );
   }
-  const command = hostname ? mcpRemoteRegisterCommand(hostname) : MCP_REMOTE_REGISTER_COMMAND;
+  const command = mcpRemoteRegisterCommand(hostname);
   return (
     <Card className="space-y-4">
       <h2 className="text-xl">Desde otra computadora</h2>

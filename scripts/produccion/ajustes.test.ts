@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { ultimoHorario } from './agenda.ts';
 import { leerAjustes } from './ajustes.ts';
 
 describe('hora de la actualización (UPDATE_TIME)', () => {
@@ -26,10 +27,10 @@ describe('hora de la actualización (UPDATE_TIME)', () => {
     expect(leerAjustes(clon, { UPDATE_TIME: '23:30' }).horaActualizacion).toBe('23:30');
   });
 
-  it.each(['25:00', '4:00', '04:60', 'a las cuatro'])(
-    'rechaza «%s» nombrando la variable',
-    (valor) => {
-      expect(() => leerAjustes(clon, { UPDATE_TIME: valor })).toThrow(/UPDATE_TIME/);
-    },
-  );
+  it('un valor mal escrito no impide leer los demás ajustes (lo rechaza quien usa la hora)', () => {
+    const ajustes = leerAjustes(clon, { UPDATE_TIME: '25:00' });
+    expect(ajustes.horaActualizacion).toBe('25:00');
+    expect(ajustes.puertoGateway).toBe(3001);
+    expect(() => ultimoHorario(ajustes.horaActualizacion, Date.now())).toThrow(/Hora inválida/);
+  });
 });

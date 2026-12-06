@@ -101,8 +101,14 @@ describe('check-instance-values', () => {
     expect(hallazgo?.muestra).not.toContain('empresa-real');
   });
 
-  it('el repositorio y la web compilada (si existe) están limpios', () => {
+  it('con webDist: false no mira la web compilada', () => {
+    escribir('web/dist/assets/index-abc.js', 'atalaya.lucasdalmagro.com');
+    expect(buscarValoresPropios(raiz, { webDist: false })).toEqual([]);
+    expect(buscarValoresPropios(raiz)).toHaveLength(1);
+  });
+
+  it('el repositorio está limpio (la web compilada la revisa `npm run check:instance` en CI)', () => {
     const repo = resolve(import.meta.dirname, '..');
-    expect(buscarValoresPropios(repo)).toEqual([]);
+    expect(buscarValoresPropios(repo, { webDist: false })).toEqual([]);
   });
 });

@@ -117,11 +117,11 @@ export interface Hallazgo {
 
 const tapar = (valor: string) => `${valor.slice(0, 3)}…(${valor.length} caracteres)`;
 
-function omitida(ruta: string): boolean {
+function omitida(ruta: string, webDist: boolean): boolean {
   const partes = ruta.split('/');
   if (partes.some((parte) => CARPETAS_OMITIDAS.has(parte))) return true;
   // `dist` es código compilado (se revisa solo el de la web, lo que llega al navegador).
-  if (partes.includes('dist') && !ruta.startsWith('web/dist')) return true;
+  if (partes.includes('dist') && !(webDist && ruta.startsWith('web/dist'))) return true;
   // El `.env` real de cada instalación es local; solo se revisa `.env.example`.
   if (/(^|\/)\.env(\.(?!example$).+)?$/.test(ruta)) return true;
   return EXCEPCIONES.some(({ prefijo }) => ruta.startsWith(prefijo));
@@ -130,18 +130,25 @@ function omitida(ruta: string): boolean {
 const BINARIOS = /\.(woff2?|ttf|otf|eot|png|jpe?g|gif|webp|avif|ico)$/i;
 
 /** Archivos de texto bajo `carpeta` que no están omitidos; poda las carpetas sin entrar. */
-function recorrer(raiz: string, carpeta = raiz): string[] {
+function recorrer(raiz: string, webDist: boolean, carpeta = raiz): string[] {
   return readdirSync(carpeta, { withFileTypes: true }).flatMap((entrada) => {
     const ruta = join(carpeta, entrada.name);
     const relativa = relative(raiz, ruta).replaceAll('\\', '/');
-    if (entrada.isDirectory()) return omitida(`${relativa}/`) ? [] : recorrer(raiz, ruta);
-    return entrada.isFile() && !BINARIOS.test(entrada.name) && !omitida(relativa) ? [ruta] : [];
+    if (entrada.isDirectory()) {
+      return omitida(`${relativa}/`, webDist) ? [] : recorrer(raiz, webDist, ruta);
+    }
+    const revisable =
+      entrada.isFile() && !BINARIOS.test(entrada.name) && !omitida(relativa, webDist);
+    return revisable ? [ruta] : [];
   });
 }
 
-/** Busca valores propios de una instalación en los archivos de texto de `raiz`. */
-export function buscarValoresPropios(raiz: string): Hallazgo[] {
-  return recorrer(raiz).flatMap((ruta) => {
+/**
+ * Busca valores propios de una instalación en los archivos de texto de `raiz`. Con
+ * `webDist: false` no mira la web compilada (depende de cómo se compiló en cada máquina).
+ */
+export function buscarValoresPropios(raiz: string, { webDist = true } = {}): Hallazgo[] {
+  return recorrer(raiz, webDist).flatMap((ruta) => {
     const archivo = relative(raiz, ruta).replaceAll('\\', '/');
     const texto = readFileSync(ruta, 'utf8');
     return PATRONES.flatMap(({ nombre, buscar }) =>
