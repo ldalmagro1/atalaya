@@ -2,6 +2,7 @@ import cors from '@fastify/cors';
 import Fastify, { type FastifyInstance } from 'fastify';
 import {
   AppError,
+  createCachedTaskReader,
   createGitHubClient,
   createJiraProvider,
   GitHubRepoProvider,
@@ -20,8 +21,11 @@ import {
   type AccessConfig,
 } from './access.js';
 import { AccessAlertStore } from './access-alerts.js';
+import { createBacklogEngine, type BacklogJira } from './backlog/engine.js';
+import { BacklogChangeStore } from './backlog/store.js';
 import type { JiraCredentials } from './config.js';
 import { RepoStore } from './repos/repo-store.js';
+import { backlogChangeRoutes, internalBacklogRoutes } from './routes/backlog-changes.js';
 import { repoToolRoutes } from './routes/repo-tools.js';
 import { internalRepoRoutes, repoRoutes } from './routes/repos.js';
 import { accessAlertRoutes } from './routes/access-alerts.js';
@@ -64,6 +68,11 @@ export interface BuildAppOptions {
   jira?: JiraCredentials | null;
   /** Proveedor de Jira falso para los tests (evita la red). */
   jiraProvider?: JiraSetup;
+  /**
+   * Lecturas y escrituras de Jira del servicio de cambios al backlog (ATAL-49). Por defecto se
+   * arman con `jira`; `null` fuerza «sin credenciales». Los tests inyectan uno falso.
+   */
+  backlogJira?: BacklogJira | null;
   healthTimeoutMs?: number;
   proxyTimeoutMs?: number;
   /** Valores de `Host` aceptados (ver `allowedHosts`); sin ellos no se comprueba (tests). */
@@ -88,7 +97,28 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     options.octokit ??
     (options.githubToken ? createGitHubClient({ token: options.githubToken }) : null);
   const repoProvider = github ? new GitHubRepoProvider(github, db) : null;
-  const jira = options.jiraProvider ?? (options.jira ? createJiraProvider(options.jira) : null);
+  const liveJira = options.jira ? createJiraProvider(options.jira) : null;
+  const jira = options.jiraProvider ?? liveJira;
+  const backlogJira: BacklogJira | null =
+    options.backlogJira !== undefined
+      ? options.backlogJira
+      : liveJira && options.jira
+        ? {
+            tasks: liveJira,
+            reader: createCachedTaskReader({
+              provider: liveJira,
+              db,
+              baseUrl: options.jira.baseUrl,
+              ...(options.jira.cacheTtlSeconds ? { ttlSeconds: options.jira.cacheTtlSeconds } : {}),
+            }),
+          }
+        : null;
+  const backlogStore = new BacklogChangeStore(db);
+  const backlogEngine = createBacklogEngine({
+    store: backlogStore,
+    repos: store,
+    jira: backlogJira,
+  });
   if (internalToken.length === 0) throw new Error('internalToken no puede estar vacío');
   const upstream = { fetchFn: options.fetchFn ?? fetch, internalToken };
 
@@ -161,6 +191,12 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
         });
         await api.register(githubRoutes, { store, github });
         await api.register(jiraRoutes, { store, jira });
+        await api.register(backlogChangeRoutes, {
+          engine: backlogEngine,
+          store: backlogStore,
+          repos: store,
+          allowedOrigins: access ? [...ALLOWED_ORIGINS, PUBLIC_ORIGIN] : ALLOWED_ORIGINS,
+        });
         await api.register(systemRoutes, { github, installDir: options.installDir ?? null });
         await api.register(mcpRoutes, mcpOptions);
         await api.register(claudeRoutes, mcpOptions);
@@ -175,6 +211,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   });
 
   await app.register(internalRepoRoutes, { store, internalToken });
+  await app.register(internalBacklogRoutes, { engine: backlogEngine, internalToken });
   // Fuera de `/api` y sin CORS: lo usa Claude Code, no la web.
   await app.register(mcpHttpRoutes, mcpOptions);
   if (options.webDir) await serveWeb(app, options.webDir);

@@ -13,6 +13,9 @@ const date = z.iso.datetime({ offset: true });
 /** Tope de operaciones por `ChangeSet`: una vista previa y un aplicado manejables. */
 export const MAX_CHANGE_OPS = 50;
 
+/** Largo máximo del resumen que redacta quien propone el cambio. */
+export const MAX_SUMMARY_CHARS = 1000;
+
 /** Sprint en el que está un issue (`null`: en el backlog). Lo usa `before` para poder deshacer. */
 const SprintPlacement = z.strictObject({ key: id, sprintId: id.nullable() });
 
@@ -80,6 +83,8 @@ export const ChangeSetInput = z.strictObject({
     .max(60)
     .regex(/^[a-z][a-z0-9_-]*$/),
   title: z.string().min(1).max(200),
+  /** Párrafo corto, redactado por quien propone (la IA o la herramienta), que explica el cambio. */
+  summary: z.string().trim().min(1).max(MAX_SUMMARY_CHARS).optional(),
   ops: z.array(ValidOp).min(1).max(MAX_CHANGE_OPS),
 });
 export type ChangeSetInput = z.infer<typeof ChangeSetInput>;
@@ -127,6 +132,8 @@ export const BacklogChange = z.strictObject({
   repoId: z.number().int().positive(),
   originTool: z.string(),
   title: z.string(),
+  /** El párrafo que redactó quien propuso el cambio; `null` si no mandó ninguno. */
+  summary: z.string().nullable(),
   status: ChangeStatus,
   ops: z.array(ChangeOp),
   /** Una por operación, en el mismo orden. */
@@ -180,6 +187,8 @@ export const ChangePreview = z.strictObject({
   repoId: z.number().int().positive(),
   originTool: z.string(),
   title: z.string(),
+  /** El párrafo que redactó quien propuso el cambio; `null` si no mandó ninguno. */
+  summary: z.string().nullable(),
   status: ChangeStatus,
   ops: z.array(PreviewOp),
   /** Hay algún conflicto: aplicar daría 409 `CONFLICT`. */

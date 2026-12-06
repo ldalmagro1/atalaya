@@ -5,6 +5,7 @@ CREATE TABLE gateway_backlog_changes (
   repo_id INTEGER NOT NULL REFERENCES gateway_repos (id) ON DELETE CASCADE,
   origin_tool TEXT NOT NULL,
   title TEXT NOT NULL,
+  summary TEXT,
   status TEXT NOT NULL DEFAULT 'pending'
     CHECK (status IN ('pending', 'applied', 'partially_applied', 'failed', 'undone', 'discarded')),
   ops_json TEXT NOT NULL,

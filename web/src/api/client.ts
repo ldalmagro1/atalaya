@@ -1,4 +1,7 @@
 import {
+  BacklogChange,
+  BacklogChangeListResponse,
+  ChangePreview,
   GitHubStatus,
   InvalidSettingsResponse,
   JiraCheckResult,
@@ -35,6 +38,8 @@ export class ApiRequestError extends Error {
   readonly resetAt?: string;
   /** Solo en `INVALID_SETTINGS`: qué campos rechazó el servicio de la herramienta. */
   readonly settingsErrors?: SettingsError[];
+  /** Solo en `CONFLICT` al aplicar un cambio al backlog: qué cambió en Jira. */
+  readonly conflicts?: ApiError['conflicts'];
 
   constructor(error: ApiError, status: number, settingsErrors?: SettingsError[]) {
     super(error.message);
@@ -43,6 +48,7 @@ export class ApiRequestError extends Error {
     this.status = status;
     this.resetAt = error.resetAt;
     this.settingsErrors = settingsErrors;
+    this.conflicts = error.conflicts;
   }
 }
 
@@ -209,6 +215,16 @@ export const api = {
   repoReadme: (id: number, signal?: AbortSignal): Promise<RepoReadme> =>
     apiGet(`/repos/${id}/readme`, RepoReadme, signal),
   createRepo: (body: CreateRepoBody): Promise<Repo> => apiPost('/repos', Repo, body),
+  backlogChanges: (repoId: number, signal?: AbortSignal): Promise<BacklogChangeListResponse> =>
+    apiGet(`/backlog-changes?repo=${repoId}`, BacklogChangeListResponse, signal),
+  backlogPreview: (id: number, signal?: AbortSignal): Promise<ChangePreview> =>
+    apiGet(`/backlog-changes/${id}/preview`, ChangePreview, signal),
+  applyBacklogChange: (id: number, previewHash: string): Promise<BacklogChange> =>
+    apiPost(`/backlog-changes/${id}/apply`, BacklogChange, { previewHash }),
+  discardBacklogChange: (id: number): Promise<BacklogChange> =>
+    apiPost(`/backlog-changes/${id}/discard`, BacklogChange),
+  undoBacklogChange: (id: number): Promise<BacklogChange> =>
+    apiPost(`/backlog-changes/${id}/undo`, BacklogChange),
   githubStatus: (signal?: AbortSignal): Promise<GitHubStatus> =>
     apiGet('/github/status', GitHubStatus, signal),
   checkGitHub: (id: number): Promise<RepoCheckResult> =>

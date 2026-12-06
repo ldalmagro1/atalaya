@@ -94,6 +94,7 @@ describe('registros y respuestas', () => {
     repoId: 1,
     originTool: 'linter',
     title: 'Reescribir títulos',
+    summary: 'Corrige el título de DEMO-1 para que diga lo que entrega.',
     status: 'partially_applied',
     ops: [update],
     results: [{ status: 'failed', code: 'JIRA_FORBIDDEN', message: 'Sin permiso.' }],
@@ -101,6 +102,15 @@ describe('registros y respuestas', () => {
     appliedAt: '2026-12-06T12:05:00-03:00',
     undoneAt: null,
   };
+
+  it('el resumen de quien propone es opcional, no vacío y acotado', () => {
+    expect(ChangeSetInput.safeParse({ ...input, summary: 'Corrige el título.' }).success).toBe(
+      true,
+    );
+    expect(ChangeSetInput.safeParse(input).success).toBe(true);
+    expect(ChangeSetInput.safeParse({ ...input, summary: '   ' }).success).toBe(false);
+    expect(ChangeSetInput.safeParse({ ...input, summary: 'x'.repeat(1001) }).success).toBe(false);
+  });
 
   it('BacklogChange acepta un registro y rechaza un estado desconocido', () => {
     expect(BacklogChange.safeParse(record).success).toBe(true);
@@ -128,6 +138,7 @@ describe('registros y respuestas', () => {
       repoId: 1,
       originTool: 'linter',
       title: 'Reescribir títulos',
+      summary: null,
       status: 'pending',
       ops: [
         {

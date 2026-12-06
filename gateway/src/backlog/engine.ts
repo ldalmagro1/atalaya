@@ -36,6 +36,8 @@ export interface BacklogEngine {
   preview(id: number): Promise<ChangePreview>;
   apply(id: number, previewHash: string): Promise<BacklogChange>;
   undo(id: number): Promise<BacklogChange>;
+  /** Descarta un cambio pendiente sin tocar Jira: es solo local y no exige la escritura. */
+  discard(id: number): Promise<BacklogChange>;
 }
 
 const conflict = (message: string, code: string) => new AppError(code, message, 409);
@@ -250,6 +252,7 @@ export function createBacklogEngine(options: BacklogEngineOptions): BacklogEngin
         repoId: change.repoId,
         originTool: change.originTool,
         title: change.title,
+        summary: change.summary,
         status: change.status,
         ops: body.ops,
         hasConflicts: body.hasConflicts,
@@ -308,6 +311,23 @@ export function createBacklogEngine(options: BacklogEngineOptions): BacklogEngin
         const appliedAt = appliedCount > 0 ? now().toISOString() : null;
         if (!store.save(id, ['pending'], { status, results, appliedAt })) {
           throw conflict('El cambio se modificó mientras se aplicaba.', 'CHANGE_NOT_PENDING');
+        }
+        return store.require(id);
+      });
+    },
+
+    async discard(id) {
+      const change = store.require(id);
+      return exclusive(id, async () => {
+        if (change.status !== 'pending') {
+          throw conflict(
+            'Este cambio ya no está pendiente: no se puede descartar.',
+            'CHANGE_NOT_PENDING',
+          );
+        }
+        const outcome = { status: 'discarded' as const, results: change.results };
+        if (!store.save(id, ['pending'], outcome)) {
+          throw conflict('El cambio se modificó mientras se descartaba.', 'CHANGE_NOT_PENDING');
         }
         return store.require(id);
       });

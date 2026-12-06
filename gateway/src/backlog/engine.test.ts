@@ -209,6 +209,15 @@ describe('motor de cambios al backlog', () => {
     return { change, preview };
   }
 
+  it('guarda el resumen de quien propone y lo devuelve en la vista previa; sin él, null', async () => {
+    const summary = 'Corrige el título de DEMO-1 para que diga lo que entrega.';
+    const withSummary = engine.register(input([rename], { summary }));
+    expect(store.require(withSummary.id).summary).toBe(summary);
+    expect((await engine.preview(withSummary.id)).summary).toBe(summary);
+    const without = engine.register(input([rename]));
+    expect((await engine.preview(without.id)).summary).toBeNull();
+  });
+
   it('recorre el flujo: registrar, vista previa, aplicar, historial y deshacer', async () => {
     const { change, preview } = await propose([rename, label, link]);
     expect(preview).toMatchObject({ status: 'pending', hasConflicts: false, writeEnabled: true });
@@ -288,6 +297,27 @@ describe('motor de cambios al backlog', () => {
       const error = await errorOf(engine.apply(change.id, preview.previewHash));
       expect(error.code).toBe('CHANGE_NOT_PENDING');
       expect(jira.writes).toHaveLength(1);
+    });
+
+    it('descarta un cambio pendiente con conflicto sin tocar Jira', async () => {
+      const { change } = await propose([rename]);
+      jira.issues.get('DEMO-1')!.summary = 'Editado en Jira por otra persona';
+      const discarded = await engine.discard(change.id);
+      expect(discarded.status).toBe('discarded');
+      expect(jira.writes).toEqual([]);
+      expect(store.require(change.id).status).toBe('discarded');
+      const again = await errorOf(engine.discard(change.id));
+      expect(again.code).toBe('CHANGE_NOT_PENDING');
+      const apply = await errorOf(engine.apply(change.id, 'a'.repeat(64)));
+      expect(apply.code).toBe('CHANGE_NOT_PENDING');
+    });
+
+    it('no descarta un cambio ya aplicado', async () => {
+      const { change, preview } = await propose([rename]);
+      await engine.apply(change.id, preview.previewHash);
+      const error = await errorOf(engine.discard(change.id));
+      expect(error.code).toBe('CHANGE_NOT_PENDING');
+      expect(store.require(change.id).status).toBe('applied');
     });
 
     it('APPLY_IN_PROGRESS si ya se está aplicando', async () => {

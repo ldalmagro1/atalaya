@@ -13,6 +13,7 @@ interface Row {
   repo_id: number;
   origin_tool: string;
   title: string;
+  summary: string | null;
   status: ChangeStatus;
   ops_json: string;
   results_json: string;
@@ -21,7 +22,7 @@ interface Row {
   undone_at: string | null;
 }
 
-const COLUMNS = `id, repo_id, origin_tool, title, status, ops_json, results_json,
+const COLUMNS = `id, repo_id, origin_tool, title, summary, status, ops_json, results_json,
   created_at, applied_at, undone_at`;
 
 /** Tope del historial que devuelve el listado. */
@@ -49,6 +50,7 @@ function toChange(row: Row): BacklogChange {
       repoId: row.repo_id,
       originTool: row.origin_tool,
       title: row.title,
+      summary: row.summary,
       status: row.status,
       ops: z.array(ChangeOp).parse(JSON.parse(row.ops_json)),
       results: z.array(OpResult).parse(JSON.parse(row.results_json)),
@@ -74,13 +76,14 @@ export class BacklogChangeStore {
     const info = this.db
       .prepare(
         `INSERT INTO gateway_backlog_changes
-           (repo_id, origin_tool, title, ops_json, results_json, created_at)
-         VALUES (?, ?, ?, ?, ?, ?)`,
+           (repo_id, origin_tool, title, summary, ops_json, results_json, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         input.repoId,
         input.originTool,
         input.title,
+        input.summary ?? null,
         JSON.stringify(input.ops),
         JSON.stringify(results),
         now.toISOString(),

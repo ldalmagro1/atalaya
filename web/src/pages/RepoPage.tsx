@@ -2,6 +2,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import type { RepoDetailView } from '@atalaya/contracts';
 import { GitHubIcon } from '../components/GitHub';
 import { GitHubAccessCheck } from '../components/GitHubAccessCheck';
+import { PendingBacklogChanges } from '../components/PendingBacklogChanges';
 import { RepoReadmeCard } from '../components/RepoReadmeCard';
 import { Spinner } from '../components/Spinner';
 import { Tabs } from '../components/Tabs';
@@ -50,6 +51,7 @@ export function RepoPage() {
         <ToolContent repo={repo} toolId={toolId} />
       ) : (
         <>
+          <PendingBacklogChanges repo={repo} />
           {noneEnabled && (
             <p className="text-text-600">No hay herramientas habilitadas en este repositorio.</p>
           )}
