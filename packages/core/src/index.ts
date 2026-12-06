@@ -46,6 +46,13 @@ export {
   type CreateJiraProviderOptions,
   type JiraFetch,
 } from './jira/client.js';
+export {
+  createCachedTaskReader,
+  DEFAULT_CACHE_TTL_SECONDS,
+  type CachedHistoryOptions,
+  type CachedTaskReader,
+  type CachedTaskReaderOptions,
+} from './jira/cached-reader.js';
 export { translateJiraStatus } from './jira/errors.js';
 export { checkJiraProject } from './jira/check.js';
 export type { JiraProject, JiraProvider, JiraSetup } from './jira/types.js';

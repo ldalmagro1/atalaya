@@ -34,12 +34,12 @@ export interface TaskProvider {
   listSprints(config: RepoConfig, options?: { state?: TaskSprintState }): Promise<TaskSprint[]>;
   getSprintIssues(config: RepoConfig, sprintId: string): Promise<TaskIssue[]>;
   /**
-   * Los últimos `lastClosed` sprints cerrados (por defecto 10). `onCalls` recibe al terminar
-   * cuántos pedidos se hicieron a Jira.
+   * Los últimos `lastClosed` sprints cerrados (por defecto 10), o solo los de `sprintIds` si se
+   * da (los pide la caché). `onCalls` recibe al terminar cuántos pedidos se hicieron a Jira.
    */
   getSprintHistory(
     config: RepoConfig,
-    options?: { lastClosed?: number; onCalls?: (calls: number) => void },
+    options?: { lastClosed?: number; onCalls?: (calls: number) => void; sprintIds?: string[] },
   ): Promise<SprintHistory[]>;
 
   // Escritura (ATAL-49): solo desde la web, con vista previa y confirmación.

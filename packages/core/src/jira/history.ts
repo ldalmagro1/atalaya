@@ -38,6 +38,8 @@ export interface HistoryOptions {
   lastClosed?: number;
   /** Se llama al terminar con la cantidad de pedidos que se hicieron a Jira. */
   onCalls?: (calls: number) => void;
+  /** Solo estos sprints cerrados, sin importar `lastClosed`: lo usa la caché con los que faltan. */
+  sprintIds?: string[];
 }
 
 export interface HistoryReaderOptions {
@@ -53,6 +55,14 @@ export interface HistoryReader {
 
 const byCompletion = (a: TaskSprint, b: TaskSprint) =>
   Date.parse(b.completeDate ?? '') - Date.parse(a.completeDate ?? '');
+
+/** Los `count` sprints cerrados con `completeDate` más reciente, del más nuevo al más viejo. */
+export function latestClosed(sprints: TaskSprint[], count: number): TaskSprint[] {
+  return sprints
+    .filter((sprint) => sprint.completeDate !== null)
+    .sort(byCompletion)
+    .slice(0, Math.max(count, 0));
+}
 
 function toHistoryIssue(issue: TaskIssue): HistoryIssue {
   return {
@@ -105,10 +115,11 @@ export function createHistoryReader({
       const startCalls = calls();
       const projectKey = jira.projectKey;
       const wanted = options.lastClosed ?? DEFAULT_LAST_CLOSED;
-      const closed = (await listBoardSprints(request, jira, 'closed'))
-        .filter((sprint) => sprint.completeDate !== null)
-        .sort(byCompletion)
-        .slice(0, Math.max(wanted, 0));
+      const allClosed = await listBoardSprints(request, jira, 'closed');
+      const only = options.sprintIds ? new Set(options.sprintIds) : null;
+      const closed = only
+        ? latestClosed(allClosed, allClosed.length).filter((sprint) => only.has(sprint.id))
+        : latestClosed(allClosed, wanted);
       const result: SprintHistory[] = [];
       if (closed.length > 0) {
         const sprintFieldId = await issues.getSprintFieldId(projectKey);

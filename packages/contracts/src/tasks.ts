@@ -151,3 +151,20 @@ export const TaskIssueDraft = z
   .partial()
   .extend({ type: TaskIssueType, summary: editableFields.summary, parentKey: id.optional() });
 export type TaskIssueDraft = z.infer<typeof TaskIssueDraft>;
+
+/** Opciones de toda lectura con caché. */
+export const TaskReadOptions = z.strictObject({
+  /** Ignora la caché, consulta al proveedor y actualiza `cachedAt`. */
+  refresh: z.boolean().optional(),
+});
+export type TaskReadOptions = z.infer<typeof TaskReadOptions>;
+
+/**
+ * Lo que devuelve una lectura con caché. `cachedAt` es cuándo se pidió el dato al proveedor;
+ * `stale` es `true` si el proveedor no respondió y se entregó lo guardado, aunque haya vencido.
+ */
+export interface Cached<T> {
+  data: T;
+  cachedAt: string;
+  stale: boolean;
+}

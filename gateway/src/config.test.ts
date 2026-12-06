@@ -178,7 +178,18 @@ describe('loadConfig', () => {
         email: 'persona@ejemplo.test',
         apiToken: 'jira-token-de-prueba',
         maxPages: 20,
+        cacheTtlSeconds: 300,
       });
+    });
+
+    it('JIRA_CACHE_TTL_SECONDS fija el vencimiento de la caché (300 por defecto) y rechaza inválidos', () => {
+      expect(loadConfig(jiraEnv).jira?.cacheTtlSeconds).toBe(300);
+      expect(loadConfig({ ...jiraEnv, JIRA_CACHE_TTL_SECONDS: '60' }).jira?.cacheTtlSeconds).toBe(
+        60,
+      );
+      expect(() => loadConfig({ ...jiraEnv, JIRA_CACHE_TTL_SECONDS: '0' })).toThrow(
+        /JIRA_CACHE_TTL_SECONDS/,
+      );
     });
 
     it('JIRA_MAX_PAGES fija el tope de páginas y rechaza valores inválidos', () => {

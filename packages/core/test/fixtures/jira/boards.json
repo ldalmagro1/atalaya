@@ -1,0 +1,23 @@
+{
+  "maxResults": 50,
+  "startAt": 0,
+  "total": 1,
+  "isLast": true,
+  "values": [
+    {
+      "id": 1,
+      "self": "https://ejemplo.atlassian.net/rest/agile/1.0/board/1",
+      "name": "Tablero ficticio 1",
+      "type": "scrum",
+      "location": {
+        "projectId": 10000,
+        "displayName": "Proyecto ficticio",
+        "projectName": "Proyecto ficticio",
+        "projectKey": "DEMO",
+        "projectTypeKey": "software",
+        "avatarURI": "https://ejemplo.test/imagen.png",
+        "name": "Proyecto ficticio"
+      }
+    }
+  ]
+}
