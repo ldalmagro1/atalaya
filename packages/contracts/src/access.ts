@@ -1,8 +1,21 @@
 import { z } from 'zod';
 
-/** Publicación con Cloudflare Tunnel y Access (ADR-004). Nada de esto es secreto. */
-export const PUBLIC_HOSTNAME = 'atalaya.lucasdalmagro.com';
-export const PUBLIC_ORIGIN = `https://${PUBLIC_HOSTNAME}`;
+/**
+ * Publicación con Cloudflare Tunnel y Access (ADR-004). El dominio es de cada instalación
+ * (`PUBLIC_HOSTNAME`); nada de esto es secreto.
+ */
+export const PUBLIC_HOSTNAME_PLACEHOLDER = '<su-dominio>';
+
+/** Nombre de dominio en minúsculas, con al menos un punto (por ejemplo `atalaya.ejemplo.com`). */
+export const publicHostnameSchema = z
+  .string()
+  .regex(
+    /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/,
+    'debe ser un dominio en minúsculas, por ejemplo atalaya.ejemplo.com',
+  );
+
+/** Origen (`https://<dominio>`) de la web publicada. */
+export const publicOrigin = (hostname: string): string => `https://${hostname}`;
 
 /** Ruta que atiende Cloudflare (no el gateway) para cerrar la sesión de Access. */
 export const ACCESS_LOGOUT_PATH = '/cdn-cgi/access/logout';

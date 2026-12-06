@@ -6,12 +6,15 @@ import { Notice, type NoticeVariant } from '../components/Notice';
 import { Spinner } from '../components/Spinner';
 import { SubpageHeader } from '../components/SubpageHeader';
 import { useAsync } from '../hooks/useAsync';
+import { usePlatform } from '../hooks/usePlatform';
 
 const short = (commit: string) => commit.slice(0, 7);
 const when = (date: string | null) =>
   date ? new Date(date).toLocaleString('es-AR') : 'sin registro';
 
-const summaries: Record<VersionState, { variant: NoticeVariant; title: string; text: string }> = {
+const summaries = (
+  updateTime: string | null,
+): Record<VersionState, { variant: NoticeVariant; title: string; text: string }> => ({
   'up-to-date': {
     variant: 'success',
     title: 'Está al día.',
@@ -20,7 +23,7 @@ const summaries: Record<VersionState, { variant: NoticeVariant; title: string; t
   pending: {
     variant: 'info',
     title: 'Hay cambios por instalar.',
-    text: 'Se instalan en la próxima corrida: a las 4:00 o, si el equipo no estaba disponible, apenas vuelva.',
+    text: `Se instalan en la próxima corrida${updateTime ? `: a las ${updateTime}` : ' diaria'} o, si el equipo no estaba disponible, apenas vuelva.`,
   },
   overdue: {
     variant: 'warning',
@@ -47,7 +50,7 @@ const summaries: Record<VersionState, { variant: NoticeVariant; title: string; t
     title: 'No se pudo comprobar.',
     text: 'Revisa el detalle de abajo.',
   },
-};
+});
 
 const outcomes: Record<string, string> = {
   actualizada: 'se instaló una versión nueva',
@@ -143,8 +146,8 @@ function updaterChecks(updater: UpdaterStatus): Check[] {
   ];
 }
 
-function Report({ status }: { status: VersionStatus }) {
-  const { variant, title, text } = summaries[status.state];
+function Report({ status, updateTime }: { status: VersionStatus; updateTime: string | null }) {
+  const { variant, title, text } = summaries(updateTime)[status.state];
   return (
     <>
       <Notice variant={variant}>
@@ -164,6 +167,7 @@ function Report({ status }: { status: VersionStatus }) {
 
 export function VersionStatusPage() {
   const status = useAsync((signal) => api.versionStatus(signal));
+  const { instance } = usePlatform();
 
   return (
     <>
@@ -178,7 +182,7 @@ export function VersionStatusPage() {
         </Notice>
       ) : status.data ? (
         <div className="space-y-3" aria-busy={status.loading}>
-          <Report status={status.data} />
+          <Report status={status.data} updateTime={instance.data?.updateTime ?? null} />
         </div>
       ) : (
         <Spinner label="Comprobando la versión instalada…" />

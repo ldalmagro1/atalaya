@@ -5,7 +5,7 @@
  *                 uso sin tareas.
  *   --tarea       lo pasa la tarea programada, cada minuto: atiende pedidos, la corrida diaria y
  *                 las actualizaciones a medias.
- *   --hora <h>    hora de la corrida diaria (por defecto 04:00).
+ *   --hora <h>    hora de la corrida diaria (por defecto `UPDATE_TIME` del .env o, si falta, 04:00).
  *   --rama <n>    rama de la instalación (por defecto `main`); solo para probar.
  */
 import { randomUUID } from 'node:crypto';
@@ -24,12 +24,13 @@ const { values } = parseArgs({
   options: {
     local: { type: 'boolean', default: false },
     tarea: { type: 'boolean', default: false },
-    hora: { type: 'string', default: '04:00' },
+    hora: { type: 'string' },
     rama: { type: 'string', default: 'main' },
   },
 });
 
 const ajustes = leerAjustes();
+const hora = values.hora ?? ajustes.horaActualizacion;
 /** La tarea revisa cada minuto; con este margen se da por detenida. */
 const TAREA_ACTIVA_MS = 3 * 60_000;
 const exito = (resultado: Resultado) => resultado === 'sin-cambios' || resultado === 'actualizada';
@@ -86,7 +87,7 @@ async function atender(): Promise<void> {
     estado: leerEstado(ajustes.estado),
     agenda,
     pedido,
-    hora: values.hora,
+    hora,
     ahora,
   });
   if (corrida === 'auto') agenda.automatica = ahora;

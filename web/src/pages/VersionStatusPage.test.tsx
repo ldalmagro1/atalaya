@@ -75,4 +75,14 @@ describe('Versión instalada', () => {
     const calls = fetchMock.mock.calls.filter(([url]) => url === '/api/system/version');
     expect(calls.length).toBe(2);
   });
+
+  it('muestra la hora de la corrida diaria que informa el gateway', async () => {
+    fakeGateway({
+      'GET /api/system/version': () => jsonResponse({ ...overdue, state: 'pending' }),
+      'GET /api/system/instance': () =>
+        jsonResponse({ accessEnabled: false, publicHostname: null, updateTime: '02:15' }),
+    });
+    renderApp('/configuracion/version');
+    expect(await screen.findByText(/a las 02:15/)).toBeTruthy();
+  });
 });

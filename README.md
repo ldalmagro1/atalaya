@@ -171,6 +171,7 @@ Se corren desde la raíz del repositorio, después de `npm install`.
 | `npm run test:coverage`      | Corre los tests con cobertura y falla si un workspace baja de su umbral               |
 | `npm run check:bundle`       | Busca secretos en `web/dist` (antes: `npm run build -w @atalaya/web`)                 |
 | `npm run check:ui`           | Verifica las reglas de interfaz en `web/src`                                          |
+| `npm run check:instance`     | Falla si hay valores propios de una instalación en el código o en `web/dist`          |
 | `npm run smoke`              | Compila, arranca la versión de producción en puertos propios y la comprueba           |
 | `npm run typecheck`          | Verifica los tipos de todos los workspaces                                            |
 | `npm run lint`               | Corre ESLint sobre todo el repositorio                                                |
@@ -179,7 +180,7 @@ Se corren desde la raíz del repositorio, después de `npm install`.
 
 ## Instalación permanente
 
-En producción no corren Vite ni `tsx`: el gateway sirve la web compilada y la API en `http://127.0.0.1:3001`. La [guía de instalación](docs/documentacion-proyecto/documentos-dinamicos/guia-instalacion.md) explica cómo dejarla arrancando al encender el equipo, con actualización diaria desde `main`, y cómo moverla a otra computadora. En producción el servicio [copia la base una vez por día](docs/documentacion-proyecto/documentos-dinamicos/guia-instalacion.md#respaldos-de-la-base) y guarda las copias dos semanas, fuera del clon. También explica cómo [publicarla en `atalaya.lucasdalmagro.com`](docs/documentacion-proyecto/documentos-dinamicos/guia-instalacion.md#publicarla-con-cloudflare), con inicio de sesión de GitHub.
+En producción no corren Vite ni `tsx`: el gateway sirve la web compilada y la API en `http://127.0.0.1:3001`. La [guía de instalación](docs/documentacion-proyecto/documentos-dinamicos/guia-instalacion.md) explica cómo dejarla arrancando al encender el equipo, con actualización diaria desde `main`, y cómo moverla a otra computadora. En producción el servicio [copia la base una vez por día](docs/documentacion-proyecto/documentos-dinamicos/guia-instalacion.md#respaldos-de-la-base) y guarda las copias dos semanas, fuera del clon. También explica cómo [publicarla en su propio dominio](docs/documentacion-proyecto/documentos-dinamicos/guia-instalacion.md#publicarla-con-cloudflare), con inicio de sesión de GitHub.
 
 ## Web
 
@@ -227,7 +228,7 @@ Después abre Claude Code, corre `/mcp` para ver el servidor `atalaya` y sus her
 Con la instalación [publicada](docs/documentacion-proyecto/documentos-dinamicos/guia-instalacion.md#publicarla-con-cloudflare), el gateway expone el mismo MCP por HTTP en `/mcp`. En el otro equipo, sin clonar el repositorio:
 
 ```powershell
-claude mcp add --scope user --transport http atalaya https://atalaya.lucasdalmagro.com/mcp
+claude mcp add --scope user --transport http atalaya https://<su-dominio>/mcp
 claude
 ```
 

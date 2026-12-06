@@ -2,7 +2,7 @@ import type { IncomingHttpHeaders } from 'node:http';
 import rateLimit from '@fastify/rate-limit';
 import type { FastifyInstance } from 'fastify';
 import { createRemoteJWKSet, errors, jwtVerify, type JWTVerifyGetKey } from 'jose';
-import { MCP_HTTP_PATH, PUBLIC_HOSTNAME, PUBLIC_ORIGIN } from '@atalaya/contracts';
+import { MCP_HTTP_PATH, publicOrigin } from '@atalaya/contracts';
 import { AppError } from '@atalaya/core';
 import { maskEmail, type AccessAlertStore } from './access-alerts.js';
 
@@ -10,7 +10,7 @@ import { maskEmail, type AccessAlertStore } from './access-alerts.js';
 export const ACCESS_JWT_HEADER = 'cf-access-jwt-assertion';
 
 /** Valores de `Host` con los que llega un pedido por el dominio publicado. */
-export const PUBLIC_HOSTS: readonly string[] = [PUBLIC_HOSTNAME, `${PUBLIC_HOSTNAME}:443`];
+export const publicHosts = (hostname: string): string[] => [hostname, `${hostname}:443`];
 
 /** Rutas que no se ofrecen por el dominio publicado: la API interna y la del MCP por stdio. */
 const LOCAL_ONLY_ROUTES = ['/internal/', '/api/mcp/'];
@@ -21,6 +21,8 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 export const PUBLIC_REQUESTS_PER_MINUTE = 600;
 
 export interface AccessConfig {
+  /** Dominio publicado (`PUBLIC_HOSTNAME`), en minúsculas. */
+  readonly publicHostname: string;
   /** `<equipo>.cloudflareaccess.com`. */
   readonly teamDomain: string;
   /** Etiqueta AUD de la aplicación de Access de la web y la API. */
@@ -46,6 +48,8 @@ export type AccessVerifier = (token: string) => Promise<AccessClaims>;
 
 /** Un verificador por aplicación de Access y el único correo admitido. */
 export interface AccessVerifiers {
+  /** Dominio publicado; `null` si no hay Access (entonces solo cuentan las cabeceras `cf-*`). */
+  readonly publicHostname: string | null;
   readonly allowedEmail: string | null;
   readonly web: AccessVerifier | null;
   readonly mcp: AccessVerifier | null;
@@ -71,7 +75,7 @@ function isKeyFailure(error: unknown): boolean {
  * memoria; `jose` las vuelve a pedir cuando aparece un `kid` nuevo. `keys` es para los tests.
  */
 export function createAccessVerifier(
-  { teamDomain, audience }: AccessConfig,
+  { teamDomain, audience }: Pick<AccessConfig, 'teamDomain' | 'audience'>,
   keys: JWTVerifyGetKey = createRemoteJWKSet(accessCertsUrl(teamDomain)),
 ): AccessVerifier {
   return async (token) => {
@@ -104,8 +108,13 @@ export function createAccessVerifier(
  * Un pedido es público si llega con el `Host` del dominio o con cualquier cabecera de Cloudflare:
  * así un túnel que reescriba `Host` no saltea el control. Los clientes locales no envían ninguna.
  */
-export function isPublicRequest(headers: IncomingHttpHeaders): boolean {
-  if (PUBLIC_HOSTS.includes(headers.host?.toLowerCase() ?? '')) return true;
+export function isPublicRequest(
+  headers: IncomingHttpHeaders,
+  publicHostname: string | null,
+): boolean {
+  if (publicHostname && publicHosts(publicHostname).includes(headers.host?.toLowerCase() ?? '')) {
+    return true;
+  }
   return Object.keys(headers).some((name) => name.startsWith('cf-'));
 }
 
@@ -115,10 +124,12 @@ export function createAccessVerifiers(
   keys?: JWTVerifyGetKey,
 ): AccessVerifiers {
   const allowedEmail = access?.allowedEmail?.toLowerCase() ?? null;
-  if (!access || !allowedEmail) return { allowedEmail: null, web: null, mcp: null };
+  const publicHostname = access?.publicHostname ?? null;
+  if (!access || !allowedEmail) return { publicHostname, allowedEmail: null, web: null, mcp: null };
   const { teamDomain, audience, mcpAudience } = access;
   const shared = keys ?? createRemoteJWKSet(accessCertsUrl(teamDomain));
   return {
+    publicHostname,
     allowedEmail,
     web: createAccessVerifier({ teamDomain, audience }, shared),
     mcp: mcpAudience ? createAccessVerifier({ teamDomain, audience: mcpAudience }, shared) : null,
@@ -141,7 +152,7 @@ export async function registerAccessGuard(
     global: false,
     max: PUBLIC_REQUESTS_PER_MINUTE,
     timeWindow: '1 minute',
-    allowList: (request) => !isPublicRequest(request.headers),
+    allowList: (request) => !isPublicRequest(request.headers, verifiers.publicHostname),
     errorResponseBuilder: () =>
       new AppError('RATE_LIMITED', 'Demasiados pedidos. Espera un minuto.', 429),
   });
@@ -151,7 +162,7 @@ export async function registerAccessGuard(
     // Se mira la ruta que eligió el enrutador, no la URL: así no se esquiva con `%xx`.
     const route = request.routeOptions.url ?? '';
     const mcp = route === MCP_HTTP_PATH;
-    if (!mcp && !isPublicRequest(request.headers)) return;
+    if (!mcp && !isPublicRequest(request.headers, verifiers.publicHostname)) return;
     const verify = mcp ? verifiers.mcp : verifiers.web;
     if (!verify) {
       throw new AppError('ACCESS_NOT_CONFIGURED', 'El acceso público no está configurado.', 403);
@@ -184,7 +195,8 @@ export async function registerAccessGuard(
 
     // La cookie de Access viaja sola: otro sitio no puede usarla para pedir cambios.
     const { origin } = request.headers;
-    if (!SAFE_METHODS.has(request.method) && origin !== undefined && origin !== PUBLIC_ORIGIN) {
+    const ownOrigin = verifiers.publicHostname ? publicOrigin(verifiers.publicHostname) : null;
+    if (!SAFE_METHODS.has(request.method) && origin !== undefined && origin !== ownOrigin) {
       throw new AppError('ORIGIN_NOT_ALLOWED', 'Origen no permitido.', 403);
     }
   });

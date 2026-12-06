@@ -68,6 +68,8 @@ jobs:
           JIRA_API_TOKEN: atalaya-ci-marker-jira_api_token
           JIRA_EMAIL: atalaya-ci-marker-jira_email
       - run: npm run check:bundle
+      - run: npm run check:instance
+        if: ${{ !cancelled() }}
       - run: npm run check:ui
         if: ${{ !cancelled() }}
 

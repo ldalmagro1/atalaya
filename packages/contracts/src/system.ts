@@ -1,7 +1,30 @@
 import { z } from 'zod';
+import { publicHostnameSchema } from './access.js';
 
-/** Repositorio público de Atalaya: contra su `main` se compara la versión instalada. */
-export const ATALAYA_REPO = { owner: 'ldalmagro1', name: 'atalaya' } as const;
+/** Hora de la corrida diaria del actualizador (`UPDATE_TIME`), en formato HH:MM de 24 horas. */
+export const DEFAULT_UPDATE_TIME = '04:00';
+export const updateTimeSchema = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'debe tener la forma HH:MM (24 horas)');
+
+/** Repositorio (`owner/name`) contra cuyo `main` se compara la versión instalada (`UPDATE_REPO`). */
+export const updateRepoSchema = z
+  .string()
+  .regex(
+    /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/,
+    'debe tener la forma owner/name',
+  );
+
+/** Respuesta de `GET /api/system/instance`: lo propio de esta instalación que la web necesita. */
+export const instanceInfoSchema = z.object({
+  /** Hay acceso público con Cloudflare Access: la web muestra «Cerrar sesión». */
+  accessEnabled: z.boolean(),
+  /** Dominio publicado (`PUBLIC_HOSTNAME`); `null` si la instalación es solo local. */
+  publicHostname: publicHostnameSchema.nullable(),
+  /** Hora de la corrida diaria del actualizador. */
+  updateTime: updateTimeSchema,
+});
+export type InstanceInfo = z.infer<typeof instanceInfoSchema>;
 
 export const versionStateSchema = z.enum([
   'up-to-date',

@@ -2,13 +2,15 @@
 
 Cómo dejar Atalaya funcionando en una computadora sin `npm run dev`: arranca al encender, se relanza si se cae y se actualiza sola desde `main`. Corresponde a los escalones A y B de [ADR-004](adr/ADR-004-hosting-y-acceso.md). Todo escucha solo en `127.0.0.1`. Para abrirla desde fuera del equipo, ver [Publicarla con Cloudflare](#publicarla-con-cloudflare).
 
+La guía habla de «la persona que instala»: todo lo propio de cada instalación (dominio, sitio de Jira, repositorio, hora de actualización) va en su `.env`, nunca en el código. La [tabla de variables](#variables-del-env) las lista todas, con su valor por defecto y si son obligatorias. `<su-dominio>` es el dominio que elija.
+
 La separación en cuentas de Windows está instalada y en uso en un equipo. El instalador comprueba los permisos y no instala las tareas si algo no da bien.
 
 ## Cómo queda
 
 - Un **clon aparte** en `main`, fuera de `C:\Users`, con su propio `.env` y su propia base.
 - La tarea **Servicio** corre al encender el equipo, sin iniciar sesión, con la cuenta `atalaya-servicios`, y se vuelve a lanzar si se cayó. Mantiene vivos el gateway (que sirve la web en `http://127.0.0.1:3001`) y las herramientas.
-- La tarea **Actualización** corre con la cuenta `atalaya-update`: revisa cada minuto si pediste una actualización y, todos los días a las 4:00, actualiza desde `main`.
+- La tarea **Actualización** corre con la cuenta `atalaya-update`: revisa cada minuto si pediste una actualización y, todos los días a la hora de `UPDATE_TIME` (por defecto, las 4:00), actualiza desde `main`.
 - Ninguna de las dos cuentas es administradora ni puede iniciar sesión.
 - El servicio [copia la base una vez por día](#respaldos-de-la-base) en una carpeta fuera del clon.
 
@@ -37,7 +39,7 @@ En `data/` escribe el servicio, así que lo que haya ahí puede ser un enlace pl
 
 ## Lo que esto no cubre
 
-- **Todo lo que llegue a `main` se ejecuta en este equipo,** con acceso a los tokens del `.env` y, cuando corres comandos o el MCP desde el clon, con tu usuario. Incluye las dependencias que se fusionen desde Dependabot. La actualización no verifica firmas: cualquiera con tu cuenta de GitHub o con un token que pueda fusionar (incluido el de `gh` que usan los agentes) puede llevar código a `main`. Mantén la protección de `main` (PR obligatorio y chequeos en verde) y el doble factor en GitHub. Para actualizar solo a pedido, instala las tareas y cambia la hora, o deshabilita la tarea Actualización (entonces tampoco atiende pedidos).
+- **Todo lo que llegue a `main` se ejecuta en este equipo,** con acceso a los tokens del `.env` y, cuando corres comandos o el MCP desde el clon, con tu usuario. Incluye las dependencias que se fusionen desde Dependabot. La actualización no verifica firmas: cualquiera con tu cuenta de GitHub o con un token que pueda fusionar (incluido el de `gh` que usan los agentes) puede llevar código a `main`. Mantén la protección de `main` (PR obligatorio y chequeos en verde) y el doble factor en GitHub. Para actualizar solo a pedido, cambia `UPDATE_TIME`, o deshabilita la tarea Actualización (entonces tampoco atiende pedidos).
 - **Un servicio comprometido sigue leyendo el `.env` y la base** y puede salir a la red. Da a los tokens los permisos mínimos y una fecha de vencimiento.
 - Las dos cuentas leen lo que cualquier cuenta local pueda leer fuera de tu perfil. Guarda ahí fuera solo lo que no te importe que lean.
 - Varias instalaciones en el mismo equipo comparten las dos cuentas.
@@ -74,12 +76,39 @@ notepad .env
 - `INTERNAL_TOKEN`: pega el valor que imprimió el segundo comando.
 - `GITHUB_TOKEN`: un fine-grained PAT con los permisos que indica `.env.example`.
 - `JIRA_BASE_URL`, `JIRA_EMAIL` y `JIRA_API_TOKEN`: las tres, o deja vacías las dos últimas.
+- `UPDATE_REPO`: el repositorio de Atalaya desde el que actualizas, en la forma `owner/name`. Con él la web compara la versión instalada con su `main`; sin él lo avisa y no compara.
+- `UPDATE_TIME`: hora de la actualización diaria (`HH:MM`, 24 horas). Vacía, 04:00.
 - `WEB_BASE_URL`: el origen del gateway, `http://127.0.0.1:3001` (el valor de ejemplo es el de desarrollo). Con él se arma el enlace al informe de cada revisión.
 - `BACKUP_DIR`: déjala vacía para que las copias de la base vayan a `<clon>-respaldos` (por ejemplo, `C:\atalaya-prod-respaldos`). Si la cambias, usa una carpeta nueva o vacía, de un disco NTFS local y fuera de `C:\Users`.
 
 El `.env` no se sube a Git. No lo copies a un chat, un correo ni una carpeta sincronizada sin cifrar.
 
 Comprobación: `git status` sigue sin cambios.
+
+## Variables del `.env`
+
+Todas se leen una sola vez al arrancar, en el `config.ts` del servicio que las usa. Si falta una obligatoria o tiene mal el formato, el servicio no arranca y dice cuál es. Los valores por defecto son genéricos: todo escucha en `127.0.0.1`.
+
+| Variable | Obligatoria | Por defecto | Qué es |
+| --- | --- | --- | --- |
+| `INTERNAL_TOKEN` | Sí | — | Secreto (32 caracteres o más) con el que el gateway habla con los servicios. |
+| `SECRETS_BACKEND` | No | `env` | Dónde viven los secretos: `env` (este archivo) u `os` (almacén de credenciales de Windows). |
+| `GATEWAY_PORT` | No | `3001` | Puerto del gateway. |
+| `PR_REVIEWER_PORT` | No | `3101` | Puerto del revisor de pull requests. |
+| `DB_PATH` | No | `./data/atalaya.db` | Base de datos. |
+| `BACKUP_DIR` | No | `<clon>-respaldos` | Carpeta de las copias de la base, fuera del clon. |
+| `GITHUB_TOKEN` | No | — | Token de GitHub; sin él las funciones de GitHub avisan que falta. |
+| `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN` | No (las tres o ninguna) | — | Sitio, cuenta y token de Jira. |
+| `JIRA_MAX_PAGES` | No | `20` | Páginas de 100 issues que se leen por búsqueda. |
+| `JIRA_CACHE_TTL_SECONDS` | No | `300` | Segundos que se guardan los issues y sprints abiertos. |
+| `MAX_INPUT_CHARS`, `MAX_FILE_CHARS` | No | `300000`, `30000` | Umbral de aviso del texto de un PR y tope del contenido de cada archivo. |
+| `WEB_BASE_URL` | No | `http://127.0.0.1:5173` | Origen que sirve la web, para los enlaces a los informes. En la instalación permanente: `http://127.0.0.1:3001` o su dominio. |
+| `ALLOWED_ORIGINS` | No | `http://127.0.0.1:5173,http://localhost:5173` | Orígenes con CORS en el gateway, separados por comas, sin ruta. Con acceso público se suma el dominio publicado. |
+| `UPDATE_REPO` | No | — | Repositorio de Atalaya (`owner/name`) contra cuyo `main` se compara la versión instalada. |
+| `UPDATE_TIME` | No | `04:00` | Hora de la actualización diaria (`HH:MM`, 24 horas). |
+| `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `PUBLIC_HOSTNAME` | Solo para publicar (las tres o ninguna) | — | Equipo y aplicación de Cloudflare Access, y dominio publicado. |
+| `ACCESS_ALLOWED_EMAIL` | Con publicación | — | Único correo que puede entrar por el dominio. Sin él, el acceso público queda cerrado. |
+| `ACCESS_MCP_AUD` | No | — | Aplicación de Access de `/mcp`, para usar el MCP desde otra computadora. |
 
 ## 4. Primera instalación
 
@@ -97,7 +126,7 @@ En una consola de PowerShell **como administrador**, dentro del clon:
 npm run servicio:instalar
 ```
 
-Crea las dos cuentas y la carpeta de respaldos, ajusta los permisos y, antes de registrar las tareas, corre una comprobación con cada cuenta. Cada línea debe empezar con `bien`; con alguna `FALLA` no se instala nada que quede corriendo. Para otra hora: `npm run servicio:instalar -- -Hora 05:00`.
+Crea las dos cuentas y la carpeta de respaldos, ajusta los permisos y, antes de registrar las tareas, corre una comprobación con cada cuenta. Cada línea debe empezar con `bien`; con alguna `FALLA` no se instala nada que quede corriendo. Para otra hora, pon `UPDATE_TIME=05:00` en el `.env`: la tarea la lee en cada revisión, sin reinstalar.
 
 Cada cuenta recibe una contraseña aleatoria nueva en cada instalación y en cada `servicio:comprobar`. No se muestra ni se escribe en ningún archivo: la guarda solo el Programador de tareas, en el almacén protegido de Windows, que únicamente leen SYSTEM y los administradores. Windows no deja registrar tareas sin contraseña (S4U) para otra cuenta, ni siquiera a un administrador. Aunque alguien la conociera, las cuentas no pueden iniciar sesión en pantalla, por escritorio remoto ni por la red.
 
@@ -128,7 +157,7 @@ powercfg /setactive SCHEME_CURRENT
 
 Comprobación: `powercfg /query SCHEME_CURRENT SUB_SLEEP STANDBYIDLE` muestra `0x00000000` en corriente alterna.
 
-Si el equipo estaba apagado o suspendido a las 4:00, la actualización corre apenas esté disponible; la tarea no lo despierta.
+Si el equipo estaba apagado o suspendido a la hora de `UPDATE_TIME` (por defecto, las 4:00), la actualización corre apenas esté disponible; la tarea no lo despierta.
 
 **Ahorro de energía.** Mientras está activo, Windows demora las tareas de Atalaya. Al encender el equipo, déjalo unos minutos sin ahorro de energía para que la actualización corra. **Configuración → Versión instalada** muestra si quedó atrasada.
 
@@ -192,7 +221,7 @@ El almacén **no se copia** con el clon, el `.env` ni los respaldos: es lo que s
 
 ## Publicarla con Cloudflare
 
-Opcional: abre la instalación en `https://atalaya.lucasdalmagro.com` con Cloudflare Tunnel y Access ([ADR-004](adr/ADR-004-hosting-y-acceso.md)). No abre puertos y la URL solo responde con el equipo encendido. Se probó en un equipo real, salvo el rechazo de otra cuenta, el acceso desde otra red, el cierre de sesión y el aviso de sesión vencida. Los paneles de Cloudflare y GitHub pueden cambiar de nombres.
+Opcional: abre la instalación en `https://<su-dominio>` con Cloudflare Tunnel y Access ([ADR-004](adr/ADR-004-hosting-y-acceso.md)). No abre puertos y la URL solo responde con el equipo encendido. Se probó en un equipo real, salvo el rechazo de otra cuenta, el acceso desde otra red, el cierre de sesión y el aviso de sesión vencida. Los paneles de Cloudflare y GitHub pueden cambiar de nombres.
 
 **Sigue el orden.** La ruta pública se crea al final: antes tienen que existir la aplicación de Access y la validación del JWT en el gateway.
 
@@ -206,7 +235,7 @@ Comprobación: la prueba del proveedor en el panel termina bien.
 
 ### b. Aplicación de Access
 
-1. Crea una aplicación _Self-hosted_ para `atalaya.lucasdalmagro.com`, sin ruta, así cubre todo el dominio.
+1. Crea una aplicación _Self-hosted_ para `<su-dominio>`, sin ruta, así cubre todo el dominio.
 2. Deja GitHub como único método de inicio de sesión (sin _One-time PIN_).
 3. Crea una sola política _Allow_ que incluya solo el correo de tu cuenta de GitHub. No agregues políticas _Bypass_ ni _Service Auth_.
 4. Elige la duración de la sesión (por ejemplo, 24 horas).
@@ -219,14 +248,15 @@ En el `.env` del clon instalado:
 ```
 ACCESS_TEAM_DOMAIN=<equipo>.cloudflareaccess.com
 ACCESS_AUD=<etiqueta AUD>
+PUBLIC_HOSTNAME=<su-dominio>
 ```
 
-Cambia además `WEB_BASE_URL` a `https://atalaya.lucasdalmagro.com`. Reinicia con `npm run servicio:detener` y `npm run servicio:iniciar`. Con una sola de las dos variables, el gateway no arranca.
+Cambia además `WEB_BASE_URL` a `https://<su-dominio>`. Reinicia con `npm run servicio:detener` y `npm run servicio:iniciar`. Con una sola de las tres variables (`ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` y `PUBLIC_HOSTNAME`), el gateway no arranca y dice cuál falta.
 
 Comprobación: `npm run servicio:estado` informa `Salud: bien` y este pedido, que imita al túnel, responde `401`:
 
 ```powershell
-curl.exe -i -H "Host: atalaya.lucasdalmagro.com" http://127.0.0.1:3001/api/health
+curl.exe -i -H "Host: <su-dominio>" http://127.0.0.1:3001/api/health
 ```
 
 ### d. `cloudflared` como servicio sin privilegios
@@ -258,11 +288,11 @@ Comprobaciones:
 
 ### e. Ruta pública
 
-En el túnel, agrega la ruta pública `atalaya.lucasdalmagro.com` con el servicio `HTTP` `127.0.0.1:3001`, sin cambiar el encabezado `Host`. Cloudflare crea el registro DNS.
+En el túnel, agrega la ruta pública `<su-dominio>` con el servicio `HTTP` `127.0.0.1:3001`, sin cambiar el encabezado `Host`. Cloudflare crea el registro DNS.
 
 ### f. Comprobaciones finales
 
-1. `curl.exe -sI https://atalaya.lucasdalmagro.com` responde una redirección a `<equipo>.cloudflareaccess.com`.
+1. `curl.exe -sI https://<su-dominio>` responde una redirección a `<equipo>.cloudflareaccess.com`.
 2. En otra red, el dominio pide iniciar sesión con GitHub, abre la web y muestra **Cerrar sesión**.
 3. Con otra cuenta de GitHub, Access niega el acceso.
 4. En el equipo, `Get-NetTCPConnection -State Listen -LocalPort 3001,3101` muestra solo `127.0.0.1`.
@@ -270,9 +300,9 @@ En el túnel, agrega la ruta pública `atalaya.lucasdalmagro.com` con el servici
 
 ### MCP desde otra computadora
 
-Opcional, después de publicar. Claude Code en otro equipo usa el MCP en `https://atalaya.lucasdalmagro.com/mcp` entrando con GitHub. El login se probó desde el equipo que aloja Atalaya; **falta probarlo de punta a punta desde otro equipo**.
+Opcional, después de publicar. Claude Code en otro equipo usa el MCP en `https://<su-dominio>/mcp` entrando con GitHub. El login se probó desde el equipo que aloja Atalaya; **falta probarlo de punta a punta desde otro equipo**.
 
-1. En Zero Trust, crea **otra** aplicación _Self-hosted_ para `atalaya.lucasdalmagro.com` con la ruta `mcp`. No cambies la aplicación de la web.
+1. En Zero Trust, crea **otra** aplicación _Self-hosted_ para `<su-dominio>` con la ruta `mcp`. No cambies la aplicación de la web.
 2. Deja GitHub como único método y una sola política _Allow_ con tu correo. Sin _Bypass_ ni _Service Auth_.
 3. En _Advanced settings_, activa **Managed OAuth** y permite clientes en _localhost_ y _loopback_. Elige un token de acceso corto (15 minutos) y una sesión de 7 días.
 4. Copia su etiqueta AUD en el `.env` del clon instalado y reinicia (`npm run servicio:detener` y `npm run servicio:iniciar`):
@@ -287,7 +317,7 @@ ACCESS_ALLOWED_EMAIL=<el correo que admiten tus políticas de Access>
 5. En el otro equipo:
 
 ```powershell
-claude mcp add --scope user --transport http atalaya https://atalaya.lucasdalmagro.com/mcp
+claude mcp add --scope user --transport http atalaya https://<su-dominio>/mcp
 claude
 ```
 
@@ -295,8 +325,8 @@ claude
 
 Comprobaciones:
 
-- `curl.exe -i -X POST https://atalaya.lucasdalmagro.com/mcp` responde `401` con la cabecera `WWW-Authenticate`.
-- `curl.exe -i -X POST -H "Host: atalaya.lucasdalmagro.com" http://127.0.0.1:3001/mcp` responde `401`.
+- `curl.exe -i -X POST https://<su-dominio>/mcp` responde `401` con la cabecera `WWW-Authenticate`.
+- `curl.exe -i -X POST -H "Host: <su-dominio>" http://127.0.0.1:3001/mcp` responde `401`.
 - `/mcp` en Claude Code del otro equipo muestra `atalaya` conectado. Anota la versión (`claude --version`).
 - La web en el dominio sigue pidiendo sesión y funcionando, y no aparece ningún aviso de alerta.
 

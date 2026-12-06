@@ -41,6 +41,9 @@ export const toolsBody = {
   ],
 };
 
+/** Instalación solo local, con la hora de actualización por defecto. */
+export const localInstance = { accessEnabled: false, publicHostname: null, updateTime: '04:00' };
+
 type Handler = (body: unknown) => Response | Promise<Response>;
 
 /** Reemplaza `fetch`. Las claves son `MÉTODO /ruta`; lo que no esté definido responde 404. */
@@ -48,6 +51,7 @@ export function fakeGateway(routes: Record<string, Handler> = {}) {
   const all: Record<string, Handler> = {
     'GET /api/health': () => jsonResponse(healthyBody),
     'GET /api/tools': () => jsonResponse(toolsBody),
+    'GET /api/system/instance': () => jsonResponse(localInstance),
     'GET /api/repos': () => jsonResponse({ repos: [] }),
     'GET /api/github/status': () =>
       jsonResponse({ configured: true, valid: true, login: 'persona-ejemplo' }),

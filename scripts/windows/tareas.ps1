@@ -14,8 +14,9 @@ param(
     [Parameter(Mandatory = $true)]
     [ValidateSet('instalar', 'comprobar', 'estado', 'desinstalar', 'secretos')]
     [string]$Accion,
-    [ValidatePattern('^([01]?\d|2[0-3]):[0-5]\d$')]
-    [string]$Hora = '04:00',
+    # Vacia: la hora sale de UPDATE_TIME del .env (04:00 si falta).
+    [ValidatePattern('^(([01]?\d|2[0-3]):[0-5]\d)?$')]
+    [string]$Hora = '',
     # Solo para "secretos".
     [ValidateSet('set', 'delete', 'list', 'migrar')]
     [string]$Operacion,
@@ -403,7 +404,7 @@ function Register-Tareas([string]$node) {
             Argumentos = 'scripts\produccion\servicio.ts --tarea' },
         @{ Nombre = $tareaActualizacion; Cuenta = $cuentaActualizacion; Limite = (New-TimeSpan -Hours 1)
             Texto = 'actualiza desde main'
-            Argumentos = "scripts\produccion\actualizar.ts --tarea --hora $Hora" }
+            Argumentos = ("scripts\produccion\actualizar.ts --tarea" + $(if ($Hora) { " --hora $Hora" } else { '' })) }
     )
     foreach ($d in $definiciones) {
         $ajustes = New-ScheduledTaskSettingsSet `
@@ -670,5 +671,5 @@ $claves.Clear()
 Start-ScheduledTask -TaskPath $carpeta -TaskName $tareaServicio
 Write-Output "Instaladas en el Programador de tareas, carpeta ${carpeta}:"
 Write-Output "  $tareaServicio"
-Write-Output "  $tareaActualizacion (actualiza a las $Hora)"
+Write-Output ("  $tareaActualizacion (actualiza " + $(if ($Hora) { "a las $Hora" } else { 'a la hora de UPDATE_TIME del .env, 04:00 por defecto' }) + ')')
 Write-Output "Copias diarias de la base en $(Get-CarpetaDeRespaldos $node)"

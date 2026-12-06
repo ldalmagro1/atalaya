@@ -39,6 +39,7 @@
     "secrets:check": "secretlint \"**/*\"",
     "check:bundle": "node scripts/check-bundle.ts",
     "check:ui": "node scripts/check-ui.ts",
+    "check:instance": "node scripts/check-instance-values.ts",
     "smoke": "node scripts/smoke.ts"
   },
   "devDependencies": {

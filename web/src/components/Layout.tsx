@@ -1,7 +1,7 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { PROJECT_NAME } from '@atalaya/contracts';
 import logo from '../assets/atalaya-icono.svg';
-import { PlatformProvider } from '../hooks/usePlatform';
+import { PlatformProvider, usePlatform } from '../hooks/usePlatform';
 import { useTheme } from '../theme/ThemeProvider';
 import { AccessAlerts } from './AccessAlerts';
 import { Button } from './Button';
@@ -10,6 +10,11 @@ import { LogoutLink } from './LogoutLink';
 import { RepoMenu } from './RepoMenu';
 import { SessionNotice } from './SessionNotice';
 import { ToolNav } from './ToolNav';
+
+function HeaderLogout() {
+  const { instance } = usePlatform();
+  return <LogoutLink publicHostname={instance.data?.publicHostname ?? null} />;
+}
 
 export function Layout() {
   const { theme, toggleTheme } = useTheme();
@@ -53,7 +58,7 @@ export function Layout() {
               >
                 <span aria-hidden="true">{theme === 'dark' ? '☀' : '☾'}</span>
               </Button>
-              <LogoutLink />
+              <HeaderLogout />
             </div>
           </div>
         </header>

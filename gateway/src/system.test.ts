@@ -4,12 +4,13 @@ import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Db, GitHubApi } from '@atalaya/core';
-import { versionStatusSchema } from '@atalaya/contracts';
-import { buildApp } from './app.js';
+import { instanceInfoSchema, versionStatusSchema } from '@atalaya/contracts';
+import { buildApp, type BuildAppOptions } from './app.js';
 import { readHead } from './installation.js';
 import { createTestDb } from './test-db.js';
 import { fakeGitHub } from './test-github.js';
 
+const REPO = { owner: 'organizacion', name: 'proyecto' };
 const INSTALLED = 'a'.repeat(40);
 const HEAD = 'b'.repeat(40);
 const HOUR = 60 * 60_000;
@@ -58,12 +59,13 @@ describe('GET /api/system/version', () => {
   const installed = (extra: Record<string, unknown> = {}) =>
     updater('estado.json', { instalado: INSTALLED, ...extra });
 
-  async function version(octokit?: GitHubApi) {
+  async function version(octokit?: GitHubApi, updateRepo: BuildAppOptions['updateRepo'] = REPO) {
     app = await buildApp({
       db,
       internalToken: 'x'.repeat(40),
       tools: [],
       installDir: root,
+      updateRepo,
       ...(octokit ? { octokit } : {}),
       logger: { level: 'silent' },
     });
@@ -144,6 +146,31 @@ describe('GET /api/system/version', () => {
     expect(status.remote.ok).toBe(false);
   });
 
+  it('compara contra el repositorio configurado en UPDATE_REPO', async () => {
+    installed();
+    const calls: string[] = [];
+    const octokit = fakeGitHub({
+      repos: {
+        compareCommitsWithBasehead: async (params: { owner: string; repo: string }) => {
+          calls.push(`${params.owner}/${params.repo}`);
+          return { data: identical };
+        },
+      },
+    });
+    expect((await version(octokit)).state).toBe('up-to-date');
+    expect(calls).toEqual(['organizacion/proyecto']);
+  });
+
+  it('sin UPDATE_REPO no consulta GitHub y dice qué falta', async () => {
+    installed();
+    const status = await version(github(identical), null);
+    expect(status.state).toBe('unknown');
+    expect(status.remote).toMatchObject({
+      ok: false,
+      message: expect.stringContaining('UPDATE_REPO'),
+    });
+  });
+
   it('sin saber qué hay instalado lo dice', async () => {
     const status = await version(github(identical));
     expect(status).toMatchObject({ state: 'unknown', installed: null });
@@ -155,5 +182,47 @@ describe('GET /api/system/version', () => {
     expect(readHead(root)).toBeNull();
     write('.git/HEAD', `${INSTALLED}\n`);
     expect(readHead(root)).toBe(INSTALLED);
+  });
+});
+
+describe('GET /api/system/instance', () => {
+  const run = async (extra: Partial<BuildAppOptions>) => {
+    const db = createTestDb();
+    const app = await buildApp({
+      db,
+      internalToken: 'x'.repeat(40),
+      tools: [],
+      logger: { level: 'silent' },
+      ...extra,
+    });
+    const res = await app.inject({ method: 'GET', url: '/api/system/instance' });
+    await app.close();
+    db.close();
+    expect(res.statusCode).toBe(200);
+    return instanceInfoSchema.parse(res.json());
+  };
+
+  it('en una instalación local no hay acceso público y la corrida es a las 04:00', async () => {
+    expect(await run({})).toEqual({
+      accessEnabled: false,
+      publicHostname: null,
+      updateTime: '04:00',
+    });
+  });
+
+  it('con Access informa el dominio publicado y la hora configurada', async () => {
+    const info = await run({
+      access: {
+        publicHostname: 'atalaya.ejemplo.test',
+        teamDomain: 'equipo-falso.cloudflareaccess.com',
+        audience: 'a'.repeat(64),
+      },
+      updateTime: '02:15',
+    });
+    expect(info).toEqual({
+      accessEnabled: true,
+      publicHostname: 'atalaya.ejemplo.test',
+      updateTime: '02:15',
+    });
   });
 });

@@ -1,13 +1,15 @@
 import type { FastifyInstance } from 'fastify';
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from 'jose';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { PUBLIC_HOSTNAME, accessAlertsResponseSchema } from '@atalaya/contracts';
+import { accessAlertsResponseSchema } from '@atalaya/contracts';
 import { maskEmail } from './access-alerts.js';
 import { buildApp, type BuildAppOptions } from './app.js';
 import { createTestDb } from './test-db.js';
 
 const TOKEN = 'tok-' + '0a1b2c3d'.repeat(5);
+const PUBLIC_HOSTNAME = 'atalaya.ejemplo.test';
 const ACCESS = {
+  publicHostname: PUBLIC_HOSTNAME,
   teamDomain: 'equipo-falso.cloudflareaccess.com',
   audience: 'a'.repeat(64),
   mcpAudience: 'c'.repeat(64),
