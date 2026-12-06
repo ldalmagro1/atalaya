@@ -3,8 +3,6 @@ import type { TaskProvider } from '../tasks/types.js';
 
 /** Operaciones de `TaskProvider` que Jira todavía no implementa, con la historia que las trae. */
 const PENDING = {
-  searchIssues: 'ATAL-46',
-  getIssue: 'ATAL-46',
   listSprints: 'ATAL-47',
   getSprintIssues: 'ATAL-47',
   getSprintHistory: 'ATAL-47',

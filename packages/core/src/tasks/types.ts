@@ -7,6 +7,7 @@ import type {
   TaskIssueDraft,
   TaskLink,
   TaskQuery,
+  TaskSearchOptions,
   TaskSearchResult,
   TaskSprint,
   TaskSprintState,
@@ -21,7 +22,11 @@ import type {
  */
 export interface TaskProvider {
   // Lectura de issues (ATAL-46).
-  searchIssues(config: RepoConfig, query: TaskQuery): Promise<TaskSearchResult>;
+  searchIssues(
+    config: RepoConfig,
+    query: TaskQuery,
+    options?: TaskSearchOptions,
+  ): Promise<TaskSearchResult>;
   getIssue(config: RepoConfig, key: string): Promise<TaskIssue>;
 
   // Tableros y sprints (ATAL-47).
