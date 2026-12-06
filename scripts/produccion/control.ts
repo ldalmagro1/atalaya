@@ -36,6 +36,13 @@ if (orden === 'detener') {
     process.exitCode = 1;
   } else {
     console.log(`Servicio: ${informe.estado}${informe.detenidoPorUsuario ? ' (a pedido)' : ''}`);
+    if (informe.bloqueo) {
+      console.log(
+        `BLOQUEADO: la recuperación de una actualización cortada falló ${informe.bloqueo.fallos} veces ` +
+          `(${informe.bloqueo.error}). La plataforma no arranca hasta resolverlo: revisa ` +
+          `${ajustes.logActualizacion}.`,
+      );
+    }
     for (const { nombre, pid, reinicios } of informe.servicios) {
       console.log(`  ${nombre}: ${pid ? `pid ${pid}` : 'sin proceso'}, reinicios: ${reinicios}`);
     }

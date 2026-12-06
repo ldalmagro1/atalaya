@@ -8,6 +8,7 @@ import { respaldarBase, restaurarBase } from './base.ts';
 import { consultarServicio, type Emisor } from './coordinacion.ts';
 import type { Registro } from './registro.ts';
 import { rutaGit } from './programas.ts';
+import { volverAtras } from './reparar-git.ts';
 import { esperarSalud, problemaDeSalud } from './salud.ts';
 
 const LIMITE_COMANDO_MS = 15 * 60_000;
@@ -224,7 +225,7 @@ export function sistemaReal(
       throw error ?? new Error('«git merge-base» falló.');
     },
     avanzar: (commit) => void git('merge', '--ff-only', '--quiet', commit),
-    volver: (commit) => void git('reset', '--keep', '--quiet', commit),
+    volver: (commit) => volverAtras(git, raiz, commit, (mensaje) => registro.linea(mensaje)),
     instalarYCompilar: async () => {
       // Sin scripts de instalación: `better-sqlite3` y `esbuild` traen sus binarios, y el
       // `node-gyp rebuild` implícito de npm exige Visual Studio en Windows aunque no haga falta.

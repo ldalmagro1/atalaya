@@ -31,3 +31,33 @@ No se cambia nada. Al encender el equipo se lo deja unos minutos sin ahorro de e
 ### Verificación
 
 Pantallas revisadas en local por Lucas. Tests nuevos para los dos chequeos, la configuración y `GET /api/system/version`; formato, typecheck, lint, tests y build en verde.
+
+## FIX-02: recuperar una actualización cortada cuando git quedó dañado
+
+**Fecha:** 2026-12-06 · **Rama:** `fix-02-recuperar-actualizacion-con-git-corrupto`
+
+### Síntoma
+
+El gateway y el revisor de PRs no estaban levantados en la instalación permanente. El servicio decía «Hay una actualización sin terminar: se espera a que la recupere la actualización», y el actualizador fallaba en cada reintento (cada 10 minutos) con `error: bad signature 0x00000000 / fatal: index file corrupt`. Sin intervención, quedaba así para siempre.
+
+### Causa
+
+Una actualización cortada a las 02:30 (el equipo se apagó o suspendió a mitad de escritura) dejó llenos de ceros dos archivos de git del clon de producción: el índice (`.git/index`) y la referencia de la rama (`.git/refs/heads/main`). La recuperación vuelve atrás con `git reset --keep`, que necesita las dos cosas sanas, así que no podía terminar nunca. Además, el árbol de trabajo había quedado con archivos de la versión nueva a medio escribir.
+
+### Cambios
+
+- **`scripts/produccion/reparar-git.ts` (nuevo):** `volverAtras` intenta `reset --keep` como antes. Si falla, comprueba si el índice o la referencia de la rama están dañados. Si lo están, aparta los archivos dañados en la raíz de `.git` (`index.danado`, `refs-heads-<rama>.danado`), reescribe la rama en el commit anterior y deja el clon en ese commit con `reset --hard` y `clean -fd` (sin `-x`: `.env` y `data/` no se tocan). Si el fallo no es de daño (por ejemplo, cambios locales que se pisarían), lo relanza sin tocar nada.
+- **`scripts/produccion/sistema.ts`:** `volver` usa `volverAtras` y registra lo que repara en el log de la actualización.
+- El nombre de la rama se lee del archivo `HEAD`, porque `git symbolic-ref` también falla cuando la referencia está rota.
+- **Aviso cuando la recuperación no avanza:** el actualizador cuenta en `estado.json` los fallos seguidos de la recuperación (`recuperacionFallida`) y los borra al lograrla. Con 3 seguidos (unos 30 minutos), el servicio publica `bloqueo` en su informe y deja una línea `ATENCIÓN: la plataforma sigue detenida…` en su log, una sola vez. `npm run servicio:estado` muestra `BLOQUEADO: …` con el motivo y la ruta del log de la actualización. No se usa la web: en ese caso el gateway está caído.
+
+### Decisión
+
+El aviso de bloqueo no va al Registro de eventos de Windows: el servicio corre con una cuenta sin privilegios (ATAL-31) que no puede escribir en él sin registrar antes una fuente con permisos de administrador. Tampoco se arranca la plataforma con el árbol a medias: un gateway con archivos de dos versiones mezcladas es peor que uno caído.
+
+
+Reparar usa `reset --hard` y `clean` porque, con el índice ilegible, no se puede distinguir lo que escribió la actualización de otra cosa. Es seguro porque la actualización no arranca si el clon tiene cambios locales (`hayCambiosLocales`). Si el commit anterior no está en el clon, no se inventa nada: se informa y la recuperación sigue fallando a la vista.
+
+### Verificación
+
+Tests con un repositorio git real en una carpeta temporal: índice dañado, referencia dañada, las dos a la vez, fallo que no es daño y commit ausente. Tests del conteo de fallos de recuperación (se acumulan y se borran al lograrla), del umbral de bloqueo y de que el servicio lo informa y lo avisa una sola vez. La instalación permanente se reparó a mano con el mismo procedimiento antes de este fix, y la recuperación terminó sola.

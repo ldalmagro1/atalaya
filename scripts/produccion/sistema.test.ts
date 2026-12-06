@@ -4,7 +4,14 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { leerAjustes } from './ajustes.ts';
 import { respaldarBase, restaurarBase } from './base.ts';
-import { guardarEstado, leerEstado } from './estado.ts';
+import {
+  bloqueoDe,
+  conFalloDeRecuperacion,
+  FALLOS_PARA_BLOQUEO,
+  guardarEstado,
+  leerEstado,
+  type Estado,
+} from './estado.ts';
 import { Registro } from './registro.ts';
 import { alertasDeAcceso, problemaDeSalud } from './salud.ts';
 
@@ -97,6 +104,33 @@ describe('estado de la actualización', () => {
     expect(leerEstado(ruta)).toEqual({ instalado: 'abc' });
     writeFileSync(ruta, '{');
     expect(() => leerEstado(ruta)).toThrow(/dañado/);
+  });
+});
+
+describe('bloqueo de la recuperación', () => {
+  const enCurso = { anterior: 'a', nuevo: 'b', arrancado: false };
+
+  it('guarda solo la primera línea del motivo y suma los fallos', () => {
+    const uno = conFalloDeRecuperacion(
+      { enCurso },
+      'Command failed: git reset\nerror: bad signature',
+    );
+    expect(uno.recuperacionFallida).toEqual({ fallos: 1, error: 'Command failed: git reset' });
+    expect(conFalloDeRecuperacion(uno, 'otro').recuperacionFallida).toEqual({
+      fallos: 2,
+      error: 'otro',
+    });
+  });
+
+  it('bloquea al llegar al umbral y solo con una actualización a medias', () => {
+    let estado: Estado = { enCurso };
+    for (let i = 1; i < FALLOS_PARA_BLOQUEO; i++) {
+      estado = conFalloDeRecuperacion(estado, 'x');
+      expect(bloqueoDe(estado)).toBeNull();
+    }
+    estado = conFalloDeRecuperacion(estado, 'x');
+    expect(bloqueoDe(estado)).toEqual({ fallos: FALLOS_PARA_BLOQUEO, error: 'x' });
+    expect(bloqueoDe({ recuperacionFallida: estado.recuperacionFallida! })).toBeNull();
   });
 });
 

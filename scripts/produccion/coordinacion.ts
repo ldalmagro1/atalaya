@@ -17,6 +17,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import type { RecuperacionFallida } from './estado.ts';
 import type { Supervisor } from './supervisor.ts';
 
 /** Un latido más viejo que esto significa que el proceso ya no está. */
@@ -42,6 +43,11 @@ export interface InformeServicio extends EstadoServicio {
   /** Pausa pedida por la actualización que ya está cumplida (no queda ningún proceso). */
   pausa: string | null;
   restauracion: Restauracion | null;
+  /**
+   * La recuperación de una actualización cortada falla una y otra vez y el servicio sigue
+   * esperándola: la plataforma queda caída hasta que alguien intervenga.
+   */
+  bloqueo: RecuperacionFallida | null;
 }
 
 /** Pedido de restaurar la base: `respaldo` es el nombre de la carpeta del respaldo, o `null`. */
@@ -124,6 +130,13 @@ export function leerJson(ruta: string): unknown {
   return JSON.parse(readFileSync(ruta, 'utf8')) as unknown;
 }
 
+function bloqueoValido(valor: unknown): RecuperacionFallida | null {
+  if (!esObjeto(valor) || !esEntero(valor['fallos']) || typeof valor['error'] !== 'string') {
+    return null;
+  }
+  return { fallos: valor['fallos'], error: valor['error'] };
+}
+
 function informeValido(valor: unknown): InformeServicio | null {
   if (!esObjeto(valor) || !esEntero(valor['latido']) || !Array.isArray(valor['servicios'])) {
     return null;
@@ -143,6 +156,7 @@ function informeValido(valor: unknown): InformeServicio | null {
     detenidoPorUsuario: valor['detenidoPorUsuario'] === true,
     pausa: esId(pausa) ? pausa : null,
     restauracion: restauracionValida(valor['restauracion']),
+    bloqueo: bloqueoValido(valor['bloqueo']),
     servicios,
   };
 }
@@ -265,6 +279,8 @@ export interface OpcionesCoordinador {
   barrer?(): Promise<{ terminados: number; fallidos: number }>;
   /** Algo del servicio todavía usa la base (una copia en marcha): la pausa espera. */
   ocupado?(): boolean;
+  /** Por qué la recuperación de la actualización a medias no avanza; `null` si no hay motivo. */
+  bloqueo?(): RecuperacionFallida | null;
 }
 
 /**
@@ -277,6 +293,7 @@ export class Coordinador {
   readonly #avisar: (mensaje: string) => void;
   readonly #opciones: OpcionesCoordinador;
   #retenido: 'pausa' | 'a-medias' | null = null;
+  #bloqueado = false;
   #barriendo = false;
   /** Fin del último barrido desde que está detenido; `null` si todavía no hubo. */
   #barridoEn: number | null = null;
@@ -320,7 +337,21 @@ export class Coordinador {
       ...estado,
       pausa: quieto ? (senal?.pausa ?? null) : null,
       restauracion: this.#restauracion,
+      bloqueo: this.#revisarBloqueo(retener === 'a-medias'),
     };
+  }
+
+  /** Avisa una sola vez en el log cuando la recuperación queda bloqueada. */
+  #revisarBloqueo(aMedias: boolean): RecuperacionFallida | null {
+    const bloqueo = aMedias ? (this.#opciones.bloqueo?.() ?? null) : null;
+    if (bloqueo && !this.#bloqueado) {
+      this.#avisar(
+        `ATENCIÓN: la plataforma sigue detenida. La recuperación de la actualización falló ${bloqueo.fallos} veces: ${bloqueo.error}. ` +
+          'Revisa «npm run servicio:estado» y el log de la actualización.',
+      );
+    }
+    this.#bloqueado = bloqueo !== null;
+    return bloqueo;
   }
 
   /**

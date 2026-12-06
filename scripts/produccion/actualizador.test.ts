@@ -204,6 +204,18 @@ describe('recuperar', () => {
     enCurso: { anterior: VIEJO, nuevo: NUEVO, respaldo: 'respaldo:datos-viejos', arrancado },
   });
 
+  it('cuenta los fallos seguidos de la recuperación y los borra al lograrla', async () => {
+    const { mundo, opciones } = preparar({ head: NUEVO, estado: cortada(false), noVuelve: true });
+    expect(await recuperar(opciones)).toBe('error');
+    expect(await recuperar(opciones)).toBe('error');
+    expect(mundo.estado.enCurso).toBeDefined();
+    expect(mundo.estado.recuperacionFallida).toEqual({ fallos: 2, error: 'git falló' });
+
+    opciones.sistema.volver = () => {};
+    expect(await recuperar(opciones)).toBe('revertida');
+    expect(mundo.estado).toEqual({ instalado: VIEJO });
+  });
+
   it('deshace una actualización que se cortó antes de arrancar', async () => {
     const { mundo, opciones } = preparar({ head: NUEVO, estado: cortada(false) });
     expect(await recuperar(opciones)).toBe('revertida');
