@@ -54,7 +54,7 @@ describe('loadConfig', () => {
       INTERNAL_TOKEN: TOKEN,
       WEB_BASE_URL: '',
     });
-    expect(config.maxInputChars).toBe(300_000);
+    expect(config.warnInputChars).toBe(300_000);
     expect(config.webBaseUrl).toBe('http://127.0.0.1:5173');
   });
 
@@ -65,7 +65,7 @@ describe('loadConfig', () => {
       MAX_INPUT_CHARS: '1000',
       WEB_BASE_URL: 'https://atalaya.ejemplo.test',
     });
-    expect(config.maxInputChars).toBe(1000);
+    expect(config.warnInputChars).toBe(1000);
     expect(config.webBaseUrl).toBe('https://atalaya.ejemplo.test');
   });
 

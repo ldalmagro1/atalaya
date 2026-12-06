@@ -101,7 +101,7 @@ describe('publicación', () => {
       repoProvider: configured ? new GitHubRepoProvider(github.api, db) : null,
       db,
       maxFileChars: 30_000,
-      maxInputChars: 300_000,
+      warnInputChars: 300_000,
       webBaseUrl: 'https://atalaya.ejemplo.test',
     });
   };

@@ -13,15 +13,17 @@ import { TOOL_ID } from './tool.js';
 export type BuildAppOptions = Pick<CreateServiceAppOptions, 'internalToken' | 'logger'> &
   Pick<
     ReviewToolsOptions,
-    'gateway' | 'repoProvider' | 'maxFileChars' | 'maxInputChars' | 'webBaseUrl' | 'partChars'
+    'gateway' | 'repoProvider' | 'maxFileChars' | 'webBaseUrl' | 'partChars'
   > & {
+    /** Tamaño del pedido a partir del cual la web avisa; no limita nada. */
+    warnInputChars: number;
     /** Base ya migrada (ver `migrate`). */
     db: Db;
   };
 
 /** Arma el servicio del revisor. */
 export function buildApp(options: BuildAppOptions): FastifyInstance {
-  const { internalToken, logger, db, ...review } = options;
+  const { internalToken, logger, db, warnInputChars, ...review } = options;
   const { gateway, repoProvider } = review;
   const store = new ReviewStore(db);
   const publisher = createPublisher({ gateway, repoProvider, store });
@@ -43,7 +45,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     repoProvider,
     store,
     maxFileChars: review.maxFileChars,
-    maxInputChars: review.maxInputChars,
+    warnInputChars,
   });
   app.register(reviewRoutes, { store, isPublishing: publisher.isPublishing });
   app.register(publishRoutes, { publisher });

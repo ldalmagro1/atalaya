@@ -61,11 +61,11 @@ const chars = z.number().int().nonnegative();
 
 /**
  * Cuánto mide el texto que recibiría Claude: `baseChars` más los `chars` de cada archivo elegido
- * (sin el foco pedido), contra `maxChars`.
+ * (sin el foco pedido). `warnChars` es el umbral a partir del cual se avisa: no es un tope.
  */
 export const PullInputSizeResponse = z.object({
   headSha: z.string(),
-  maxChars: z.number().int().positive(),
+  warnChars: z.number().int().positive(),
   /** Contexto, datos y descripción del PR e historial. */
   baseChars: chars,
   files: z.array(z.object({ filename: z.string(), chars })),

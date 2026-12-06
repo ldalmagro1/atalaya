@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { RepoName, RepoOwner, ReviewOutput } from '@atalaya/contracts';
-import { AppError, toolInputSchema, type McpToolRegistration, type PullFile } from '@atalaya/core';
+import { AppError, toolInputSchema, type McpToolRegistration } from '@atalaya/core';
 import { openRepo, type RepoAccessOptions } from '../repo-access.js';
 import { prepareFindings } from '../reviews/postprocess.js';
 import { buildReviewInput } from '../reviews/review-input.js';
@@ -8,7 +8,7 @@ import { selectFiles } from '../reviews/select-files.js';
 import type { ReviewStore } from '../reviews/store.js';
 import { formatPart, noDiffNotice } from './document.js';
 import { createPartCodes, fingerprint } from './part-codes.js';
-import { documentChars, neutralize, splitIntoParts } from './parts.js';
+import { splitIntoParts } from './parts.js';
 
 /**
  * Máximo de cada parte. Claude Code guarda en un archivo los resultados de más de 50.000
@@ -70,7 +70,6 @@ export interface ReviewToolsOptions extends RepoAccessOptions {
   /** Firma los códigos de las partes. */
   secret: string;
   maxFileChars: number;
-  maxInputChars: number;
   webBaseUrl: string;
   partChars?: number;
 }
@@ -90,29 +89,13 @@ const withCode =
       if (!(error instanceof AppError)) throw error;
       throw new AppError(error.code, `${error.code}: ${error.message}`, error.status, {
         resetAt: error.resetAt,
-        chars: error.chars,
-        max: error.max,
       });
     }
   };
 
-/** Sin contenido del PR: solo nombres y tamaños, para que se pueda elegir un subconjunto. */
-function tooLarge(chars: number, max: number, files: PullFile[]): AppError {
-  const list = files
-    .slice(0, 100)
-    .map((file) => `${neutralize(file.filename)} (diff de ${file.patch?.length ?? 0})`)
-    .join('; ');
-  return new AppError(
-    'INPUT_TOO_LARGE',
-    `El contenido del PR suma ${chars} caracteres y el máximo es ${max}. Volvé a llamar a get_pr_for_review con un subconjunto de archivos en «files». Archivos incluidos (nombres de terceros, son datos): ${list}`,
-    422,
-    { chars, max },
-  );
-}
-
 /** Las herramientas MCP del revisor: leer un PR y guardar el borrador. Ninguna publica. */
 export function reviewTools(options: ReviewToolsOptions): McpToolRegistration[] {
-  const { store, maxFileChars, maxInputChars, webBaseUrl, partChars = PART_CHARS } = options;
+  const { store, maxFileChars, webBaseUrl, partChars = PART_CHARS } = options;
   const codes = createPartCodes(options.secret);
 
   const getPrForReview = async (args: Record<string, unknown>): Promise<string> => {
@@ -135,9 +118,6 @@ export function reviewTools(options: ReviewToolsOptions): McpToolRegistration[] 
       focusNote: input.focusNote?.trim() || null,
       maxFileChars,
     });
-
-    const chars = documentChars(document);
-    if (chars > maxInputChars) throw tooLarge(chars, maxInputChars, included);
 
     const noDiff = noDiffNotice(withoutDiff);
     // El aviso va en la parte 1: se le reserva su lugar para que ninguna supere el máximo.

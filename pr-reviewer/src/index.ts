@@ -21,7 +21,7 @@ const app = buildApp({
     : null,
   db,
   maxFileChars: config.maxFileChars,
-  maxInputChars: config.maxInputChars,
+  warnInputChars: config.warnInputChars,
   webBaseUrl: config.webBaseUrl,
 });
 

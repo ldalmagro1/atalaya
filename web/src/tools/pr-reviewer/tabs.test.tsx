@@ -58,7 +58,7 @@ const pullRoutes = {
     const { files = ['src/a.ts', 'src/grande.ts'] } = body as { files?: string[] };
     return jsonResponse({
       headSha: detail.headSha,
-      maxChars: 600,
+      warnChars: 600,
       baseChars: 200,
       files: files.map((filename) => ({ filename, chars: SIZES[filename] })),
     });
@@ -81,18 +81,21 @@ describe('pull requests', () => {
     expect(await screen.findByText('Cambio de ejemplo')).toBeTruthy();
   });
 
-  it('no deja copiar sobre el límite y deja al destildar; la web no pide ninguna revisión', async () => {
+  it('sobre el umbral avisa pero deja copiar, y el aviso se va al destildar; la web no pide ninguna revisión', async () => {
     const user = userEvent.setup();
     const fetchMock = reviewerGateway(pullRoutes);
     renderApp('/repos/1?tool=pr_reviewer&tab=pulls');
     await user.click(await screen.findByRole('button', { name: 'Pedir revisión' }));
-    expect(await screen.findByText(/supera el límite/)).toBeTruthy();
-    expect(copyButtons().every((item) => item.disabled)).toBe(true);
+    const alert = await screen.findByText(/supera el umbral de 600/);
+    expect(alert.textContent).toMatch(/~\d+ caracteres/);
+    expect(alert.closest('[role="alert"]')).toBeTruthy();
+    expect(copyButtons().every((item) => !item.disabled)).toBe(true);
     expect(checkbox(/NOTAS\.md/).checked).toBe(false);
     expect(checkbox(/package-lock/).checked).toBe(false);
 
     await user.click(checkbox(/grande/));
     expect(await screen.findByText(/1 archivo · ~300 caracteres/)).toBeTruthy();
+    expect(screen.queryByText(/supera el umbral/)).toBeNull();
     expect(copyButtons().every((item) => !item.disabled)).toBe(true);
     await user.click(copyButtons()[0]!);
     expect(await navigator.clipboard.readText()).toBe(
@@ -117,7 +120,7 @@ describe('pull requests', () => {
     reviewerGateway(pullRoutes);
     renderApp('/repos/1?tool=pr_reviewer&tab=pulls');
     await user.click(await screen.findByRole('button', { name: 'Pedir revisión' }));
-    await screen.findByText(/supera el límite/);
+    await screen.findByText(/supera el umbral/);
     const notes = checkbox(/NOTAS\.md.*ignorado/);
     expect(notes).toMatchObject({ checked: false, disabled: false });
 
@@ -142,7 +145,7 @@ describe('pull requests', () => {
         const { files: wanted = [] } = body as { files?: string[] };
         return jsonResponse({
           headSha: detail.headSha,
-          maxChars: 600,
+          warnChars: 600,
           baseChars: 200,
           files: wanted.map((filename) => ({ filename, chars: SIZES[filename] })),
         });
@@ -167,7 +170,7 @@ describe('pull requests', () => {
     reviewerGateway(pullRoutes);
     renderApp('/repos/1?tool=pr_reviewer&tab=pulls');
     await user.click(await screen.findByRole('button', { name: 'Pedir revisión' }));
-    await screen.findByText(/supera el límite/);
+    await screen.findByText(/supera el umbral/);
     const notes = checkbox(/NOTAS\.md/);
     notes.focus();
     await user.keyboard(' ');

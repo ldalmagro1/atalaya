@@ -14,7 +14,7 @@ export const apiErrorSchema = z.object({
   message: z.string(),
   /** Solo en límites de uso: cuándo se reinicia, en ISO 8601. */
   resetAt: z.string().optional(),
-  /** Solo en `INPUT_TOO_LARGE`: caracteres pedidos y máximo admitido. */
+  /** Solo en `PUBLISH_TOO_LARGE`: caracteres del texto y máximo que admite GitHub. */
   chars: z.number().optional(),
   max: z.number().optional(),
 });

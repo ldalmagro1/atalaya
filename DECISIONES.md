@@ -470,3 +470,12 @@ En producción, con el servicio corriendo, `npm run actualizar` fallaba siempre 
 - **Compatibilidad sin migración.** Los valores por defecto los pone zod al leer; `version` sigue en 1.
 - **Guardar la sección conserva lo que cambió entretanto.** Sobre la configuración releída solo se aplican los campos que se cambiaron en la pantalla (tablero, estados terminados, escritura); lo demás, como la escritura apagada desde otra pestaña, se conserva. El campo de puntos y el vínculo de bloqueo siempre se reemplazan por los que informa Jira, también si se habían puesto por la API (pedido por Lucas); la review del PR 47 sugirió conservarlos y no se aceptó.
 - **Sin dependencias nuevas.**
+
+## ATAL-93
+
+- **`MAX_INPUT_CHARS` pasa de tope a umbral de aviso (cambia ATAL-8, ATAL-10 y el criterio de ATAL-11 sobre `INPUT_TOO_LARGE`).** Conserva el nombre y el valor por defecto (300.000) para no tocar el `.env`. En la web (`PullInputSizeResponse`) el campo se llama `warnChars` en lugar de `maxChars`.
+- **Se quita `INPUT_TOO_LARGE`** y sus textos. `get_pr_for_review` entrega todas las partes; los códigos de las partes siguen siendo obligatorios y completos. `chars` y `max` del error se conservan porque los usa `PUBLISH_TOO_LARGE`.
+- **El modal avisa y no bloquea:** **Copiar** sigue habilitado sobre el umbral. Se mantienen los demás bloqueos (sin archivos marcados o mientras se mide).
+- **Otros límites revisados:** no hay tope de cantidad de partes ni de códigos, y la respuesta de cada parte sigue en 40.000 caracteres. Queda el tiempo máximo del gateway (30 s por llamada): cada llamada relee los archivos de a 5, así que un PR cerca de los 300 archivos puede acercarse a ese tiempo; no se cambió y no es un rechazo por tamaño. Si ocurriera, se revisa un subconjunto con `files`.
+- **Las entradas de ATAL-8 y ATAL-10 sobre el rechazo por tamaño quedan reemplazadas por esta.** ATAL-87 y ATAL-55 dan por hecho ese rechazo y hay que revisarlas.
+- **Sin dependencias nuevas.**
