@@ -2,6 +2,20 @@ import { AppError } from '../lib/errors.js';
 
 const MAX_JIRA_MESSAGE_CHARS = 300;
 
+/**
+ * El issue se creó en Jira, pero algo falló después (por ejemplo, no se pudo leer): quien llama
+ * debe conocer la clave para no crear un duplicado al reintentar ni perder el rastro de lo creado.
+ */
+export class IssueCreatedError extends AppError {
+  readonly createdKey: string;
+
+  constructor(createdKey: string, message: string) {
+    super('JIRA_UNAVAILABLE', message, 502);
+    this.name = 'IssueCreatedError';
+    this.createdKey = createdKey;
+  }
+}
+
 /** Mensaje de un 400 de Jira, acotado: nunca se copia nada más de la respuesta. */
 export async function jiraQueryMessage(response: Response): Promise<string> {
   try {

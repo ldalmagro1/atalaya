@@ -62,7 +62,12 @@ function UndoDialog({
     }
   }
 
-  const applied = change.ops.filter((_op, index) => change.results[index]?.status === 'applied');
+  // Lo que se revierte: lo aplicado y lo que falló al deshacer (se reintenta); los issues creados no.
+  const applied = change.ops.filter(
+    (op, index) =>
+      op.type !== 'create_issue' &&
+      ['applied', 'undo_failed'].includes(change.results[index]?.status ?? ''),
+  );
   return (
     <Modal open title="Deshacer cambios en Jira" onClose={onClose}>
       <div className="space-y-4">
@@ -87,8 +92,9 @@ function UndoDialog({
               ))}
             </ul>
             <p className="text-text-600">
-              Si alguien cambió después un issue editado, no se pisa. Los issues creados no se
-              deshacen: hay que borrarlos en Jira.
+              Si alguien cambió después lo que se editó, el vínculo, el sprint o el estado, esa
+              operación no se pisa y queda para reintentar. Los issues creados no se deshacen: hay
+              que borrarlos en Jira.
             </p>
           </>
         )}

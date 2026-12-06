@@ -9,9 +9,21 @@ import type {
   Repo,
   RepoConfig,
 } from '@atalaya/contracts';
-import { AppError, type CachedTaskReader, type TaskProvider } from '@atalaya/core';
+import {
+  AppError,
+  IssueCreatedError,
+  type CachedTaskReader,
+  type TaskProvider,
+} from '@atalaya/core';
 import { repoNotFound } from '../routes/repos.js';
-import { buildPreview, driftedFields, keysOf, readJiraState } from './preview.js';
+import {
+  buildPreview,
+  driftedFields,
+  hasLink,
+  keysOf,
+  placementOf,
+  readJiraState,
+} from './preview.js';
 import type { BacklogChangeStore } from './store.js';
 
 const ISSUE_KEY = /^[A-Z][A-Z0-9_]*-[1-9]\d{0,9}$/;
@@ -116,13 +128,44 @@ async function revert(op: ChangeOp, config: RepoConfig, jira: BacklogJira): Prom
       return;
     }
     case 'add_link':
-      await tasks.deleteLink(config, op.key, op.link);
+    case 'remove_link': {
+      // Deshacer agregar quita el vínculo, y deshacer quitar lo vuelve a crear: solo si sigue como
+      // lo dejó la operación (si alguien ya lo quitó o lo puso, no hay nada que pisar).
+      const adding = op.type === 'add_link';
+      const exists = hasLink(await current(op.key), op.link);
+      if (exists !== adding) {
+        throw conflict(
+          `El vínculo de ${op.key} con ${op.link.key} ${adding ? 'ya no existe' : 'ya existe'} en Jira: no se deshace para no pisarlo.`,
+          'CONFLICT',
+        );
+      }
+      if (adding) await tasks.deleteLink(config, op.key, op.link);
+      else await tasks.createLink(config, op.key, op.link);
       return;
-    case 'remove_link':
-      await tasks.createLink(config, op.key, op.link);
-      return;
+    }
     case 'move_to_sprint':
-    case 'move_to_backlog':
+    case 'move_to_backlog': {
+      const state = await readJiraState([op], config, jira.reader);
+      const destination = op.type === 'move_to_sprint' ? op.sprintId : null;
+      const moved: string[] = [];
+      for (const { key, sprintId } of op.before) {
+        const issue = state.issues.get(key);
+        if (!issue) throw conflict(`El issue ${key} ya no existe en Jira.`, 'CONFLICT');
+        if (placementOf(issue, state) !== destination) {
+          moved.push(key);
+        } else if (sprintId !== null && !state.sprints?.has(sprintId)) {
+          throw conflict(
+            `El sprint ${sprintId} ya no está abierto: ${key} no se devuelve para no sacarlo del trabajo vigente.`,
+            'CONFLICT',
+          );
+        }
+      }
+      if (moved.length > 0) {
+        throw conflict(
+          `${moved.join(', ')} se movió en Jira después de aplicar: no se deshace para no pisarlo.`,
+          'CONFLICT',
+        );
+      }
       for (const [sprintId, keys] of bySprint(op.before)) {
         if (sprintId === null) {
           if (op.type === 'move_to_sprint') await tasks.moveIssuesToBacklog(config, keys);
@@ -131,6 +174,7 @@ async function revert(op: ChangeOp, config: RepoConfig, jira: BacklogJira): Prom
         }
       }
       return;
+    }
     case 'transition': {
       const issue = await current(op.key);
       if (issue.status.name.toLowerCase() !== op.after.toLowerCase()) {
@@ -297,8 +341,19 @@ export function createBacklogEngine(options: BacklogEngineOptions): BacklogEngin
             results[index] = { status: 'applied', ...(await execute(op, config, live.tasks)) };
             appliedCount += 1;
           } catch (error) {
-            results[index] = { status: 'failed', ...failureOf(error) };
-            failed = true;
+            if (error instanceof IssueCreatedError) {
+              // El issue existe aunque no se pudo leer: se guarda su clave para no perder el
+              // rastro ni crear un duplicado al reintentar.
+              results[index] = {
+                status: 'applied',
+                createdKey: error.createdKey,
+                message: failureOf(error).message,
+              };
+              appliedCount += 1;
+            } else {
+              results[index] = { status: 'failed', ...failureOf(error) };
+              failed = true;
+            }
           }
         }
         // Aunque haya fallado, lo aplicado pudo cambiar issues que la caché todavía conserva.
@@ -310,7 +365,10 @@ export function createBacklogEngine(options: BacklogEngineOptions): BacklogEngin
             : 'failed';
         const appliedAt = appliedCount > 0 ? now().toISOString() : null;
         if (!store.save(id, ['pending'], { status, results, appliedAt })) {
-          throw conflict('El cambio se modificó mientras se aplicaba.', 'CHANGE_NOT_PENDING');
+          throw conflict(
+            'El cambio se modificó mientras se aplicaba y no se pudo guardar el resultado: puede haber operaciones ya aplicadas en Jira, revíselo allí antes de reintentar.',
+            'CHANGE_NOT_PENDING',
+          );
         }
         return store.require(id);
       });

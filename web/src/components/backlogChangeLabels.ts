@@ -24,7 +24,7 @@ const FIELD_NAMES: Record<string, string> = {
   summary: 'título',
   description: 'descripción',
   points: 'puntos',
-  assignee: 'responsable',
+  assigneeId: 'responsable',
   labels: 'etiquetas',
 };
 

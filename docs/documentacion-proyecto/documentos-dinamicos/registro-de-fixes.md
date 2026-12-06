@@ -61,3 +61,30 @@ Reparar usa `reset --hard` y `clean` porque, con el índice ilegible, no se pued
 ### Verificación
 
 Tests con un repositorio git real en una carpeta temporal: índice dañado, referencia dañada, las dos a la vez, fallo que no es daño y commit ausente. Tests del conteo de fallos de recuperación (se acumulan y se borran al lograrla), del umbral de bloqueo y de que el servicio lo informa y lo avisa una sola vez. La instalación permanente se reparó a mano con el mismo procedimiento antes de este fix, y la recuperación terminó sola.
+
+## FIX-03: hallazgos de la revisión del PR de ATAL-49
+
+**Fecha:** 2026-12-06 · **Rama:** `fix-03-hallazgos-de-la-revision-de-atal-49`
+
+### Síntoma
+
+El PR #53 (servicio común de escritura en el backlog) se fusionó antes de la revisión. La revisión, hecha después, dejó 12 hallazgos sobre el código ya en `main`.
+
+### Cambios
+
+- **Deshacer vínculos y movimientos ya no pisa lo posterior.** Antes de quitar o volver a crear un vínculo, el motor lee el issue sin caché y comprueba que siga como lo dejó la operación. Antes de devolver issues a su sprint comprueba que sigan en el destino y que el sprint de origen siga abierto. Si no, la operación queda `undo_failed` con `CONFLICT` y se puede reintentar. El diálogo de deshacer ya no promete más de lo que hace y lista también las operaciones `undo_failed` (las que se reintentan), no los issues creados.
+- **Un issue creado que no se pudo leer ya no se pierde.** `createIssue` lanza `IssueCreatedError` con la clave. El motor guarda la operación como `applied` con `createdKey` y el motivo en `message`, y sigue con las demás: reintentar no crea un duplicado.
+- **Un vínculo creado al revés se borra.** `createLink` anota los vínculos previos y, si el nuevo quedó en sentido contrario, borra lo recién creado antes de informar el error.
+- **Descripciones con contenido que Atalaya no soporta.** Si la descripción actual lleva el marcador `[contenido no soportado]` (menciones, paneles, medios…), la vista previa marca un conflicto y no se puede aplicar la edición: reescribirla dejaría el marcador como texto y se perdería el contenido real.
+- **Tras un 409 `PREVIEW_MISMATCH` o `CONFLICT`,** el diálogo relee la vista previa y no deja confirmar hasta tener el hash nuevo.
+- **El mensaje de «se modificó mientras se aplicaba»** avisa de que puede haber operaciones aplicadas en Jira y de que hay que revisarlo allí.
+- **Web:** el campo del responsable se muestra como «responsable» (la clave era `assigneeId`).
+- **Tests:** el del criterio 4 compara la lista exacta de herramientas y prompts del manifiesto y del servidor MCP, en vez de un patrón de nombres.
+
+### Decisión
+
+Lo que no se corrige aquí queda escrito en `DECISIONES.md` (sección FIX-03): el chequeo de `Origin`, el barrido de `scrollbar-none` en `Modal`, `ON DELETE CASCADE` y la aplicación interrumpida (estado `applying`), que se propone como historia aparte.
+
+### Verificación
+
+Tests nuevos del cliente de escritura (clave creada, vínculo al revés con y sin borrado, vínculo previo), del motor (deshacer vínculos y movimientos, sprint cerrado, issue creado ilegible, descripción no soportada), del gateway (lista exacta de herramientas MCP) y de la web (etiqueta del responsable, diálogo de deshacer, reintento tras `PREVIEW_MISMATCH`).
