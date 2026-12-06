@@ -1,5 +1,11 @@
 import { resolve } from 'node:path';
-import { listenLocal, openDatabase, runCoreMigrations, runMigrations } from '@atalaya/core';
+import {
+  listenLocal,
+  openDatabase,
+  resolveSecretEnv,
+  runCoreMigrations,
+  runMigrations,
+} from '@atalaya/core';
 import { allowedHosts, buildApp } from './app.js';
 import { REPO_ROOT, loadConfig, loadEnvFile } from './config.js';
 import { registeredTools } from './tools.config.js';
@@ -8,7 +14,12 @@ loadEnvFile();
 
 let config: ReturnType<typeof loadConfig>;
 try {
-  config = loadConfig();
+  // Los secretos salen del almacén elegido con SECRETS_BACKEND (ATAL-94); `config.ts` sigue
+  // leyendo y validando una sola vez, ahora sobre este entorno.
+  const env = await resolveSecretEnv(['INTERNAL_TOKEN', 'GITHUB_TOKEN', 'JIRA_API_TOKEN'], {
+    root: REPO_ROOT,
+  });
+  config = loadConfig(env);
 } catch (error) {
   console.error(error instanceof Error ? error.message : 'Configuración inválida del gateway');
   process.exit(1);
