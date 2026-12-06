@@ -14,12 +14,36 @@ import { join, relative, resolve } from 'node:path';
 /** Sitios de Jira de ejemplo que sí pueden figurar (código, tests y guías). */
 const SITIOS_FICTICIOS = new Set(['ejemplo', 'sitio', 'su-sitio', 'x', 'acme-equipo']);
 /** Dominios de correo ficticios. */
-const CORREO_FICTICIO = /(?:\.test|^ejemplo\.com|^example\.(?:com|org)|^acme-equipo\.com|^b\.c)$/i;
+const DOMINIOS_FICTICIOS = new Set([
+  'ejemplo.com',
+  'example.com',
+  'example.org',
+  'acme-equipo.com',
+  'b.c',
+]);
+/** ¿El dominio de un correo es ficticio? Termina en `.test` o es uno de los de la lista. */
+const correoFicticio = (dominio: string): boolean => {
+  const minuscula = dominio.toLowerCase();
+  return minuscula.endsWith('.test') || DOMINIOS_FICTICIOS.has(minuscula);
+};
 /** Carpetas de usuario genéricas de Windows. */
 const USUARIOS_GENERICOS = new Set(['public', 'default', 'usuario', 'user', 'ejemplo', 'persona']);
 
 const CORREO = /[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)/g;
-const SITIO = /\b([a-z0-9-]+)\.atlassian\.net\b/gi;
+/** Palabras con puntos (posibles nombres de host). */
+const NOMBRE_DE_HOST = /[a-z0-9-]+(?:\.[a-z0-9-]+)+/gi;
+
+/** Sitios de Jira Cloud que nombra el texto: la etiqueta que precede a `atlassian.net`. */
+function sitiosDeJira(texto: string): string[] {
+  return [...texto.matchAll(NOMBRE_DE_HOST)].flatMap(([host = '']) => {
+    const etiquetas = host.toLowerCase().split('.');
+    return etiquetas.flatMap((etiqueta, i) =>
+      etiqueta === 'atlassian' && etiquetas[i + 1] === 'net' && i > 0
+        ? [etiquetas[i - 1] ?? '']
+        : [],
+    );
+  });
+}
 const RUTA_DE_USUARIO = /\b[A-Za-z]:[\\/]+Users[\\/]+([^\\/\s'"`<>*]+)/gi;
 
 interface Patron {
@@ -45,15 +69,12 @@ export const PATRONES: Patron[] = [
   },
   {
     nombre: 'sitio de Jira real',
-    buscar: (texto) =>
-      [...texto.matchAll(SITIO)]
-        .filter((m) => !SITIOS_FICTICIOS.has((m[1] ?? '').toLowerCase()))
-        .map((m) => m[0]),
+    buscar: (texto) => sitiosDeJira(texto).filter((sitio) => !SITIOS_FICTICIOS.has(sitio)),
   },
   {
     nombre: 'correo real',
     buscar: (texto) =>
-      [...texto.matchAll(CORREO)].filter((m) => !CORREO_FICTICIO.test(m[1] ?? '')).map((m) => m[0]),
+      [...texto.matchAll(CORREO)].filter((m) => !correoFicticio(m[1] ?? '')).map((m) => m[0]),
   },
 ];
 
