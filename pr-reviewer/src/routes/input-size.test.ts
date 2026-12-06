@@ -57,6 +57,7 @@ describe('medición del pedido de revisión', () => {
     getPull: async () => PULL,
     listPullFiles: async () => FILES,
     getFileContent,
+    compareCommits: unused,
     createCommentReview: unused,
   };
 

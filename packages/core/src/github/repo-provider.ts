@@ -6,6 +6,7 @@ import { GitHubCache } from './cache.js';
 import type { GitHubApi } from './client.js';
 import { classifyGitHubError, translateGitHubError } from './errors.js';
 import type {
+  CommitComparison,
   InlineComment,
   PullDetail,
   PullFile,
@@ -17,6 +18,8 @@ import type {
 const PULLS_PER_PAGE = 50;
 const FILES_PER_PAGE = 100;
 const MAX_FILE_PAGES = 3;
+const COMPARE_PER_PAGE = 100;
+const MAX_COMPARE_PAGES = 3;
 
 // --- Entrada de quien llama ---
 
@@ -120,6 +123,13 @@ const RawPullFile = z
     patch: z.string().optional(),
   })
   .transform((file) => ({ ...file, patch: file.patch ?? null }));
+
+const RawComparison = z.object({
+  status: z.enum(['identical', 'ahead', 'behind', 'diverged']),
+  ahead_by: z.number().int().nonnegative(),
+  commits: z.array(z.object({ sha: z.string(), commit: z.object({ message: z.string() }) })),
+  files: z.array(RawPullFile).optional(),
+});
 
 /** Un submódulo o un enlace simbólico llegan sin `encoding` ni `content`. */
 const RawContent = z.object({
@@ -270,6 +280,43 @@ export class GitHubRepoProvider implements RepoProvider {
     }
     this.#cache.write(key, null, { content });
     return content;
+  }
+
+  async compareCommits(ref: RepoRef, base: string, head: string): Promise<CommitComparison> {
+    const repo = Ref.parse(ref);
+    const basehead = `${Sha.parse(base).toLowerCase()}...${Sha.parse(head).toLowerCase()}`;
+    const commits: CommitComparison['commits'] = [];
+    const files: PullFile[] = [];
+    let status: CommitComparison['status'] = 'identical';
+    let aheadBy = 0;
+    let more = false;
+    // Los commits y los archivos se paginan juntos, de a 100.
+    for (let page = 1; page <= MAX_COMPARE_PAGES; page += 1) {
+      let data: z.infer<typeof RawComparison>;
+      try {
+        const response = await this.#api.repos.compareCommitsWithBasehead({
+          ...params(repo),
+          basehead,
+          per_page: COMPARE_PER_PAGE,
+          page,
+        });
+        data = RawComparison.parse(Response.parse(response).data);
+      } catch (error) {
+        throw translateGitHubError(error);
+      }
+      ({ status, ahead_by: aheadBy } = data);
+      commits.push(
+        ...data.commits.map(({ sha, commit }) => ({
+          sha,
+          title: commit.message.split('\n')[0] ?? '',
+        })),
+      );
+      files.push(...(data.files ?? []));
+      more =
+        data.commits.length === COMPARE_PER_PAGE || (data.files ?? []).length === COMPARE_PER_PAGE;
+      if (!more) break;
+    }
+    return { status, aheadBy, commits, files, truncated: more || commits.length < aheadBy };
   }
 
   async createCommentReview(

@@ -124,6 +124,14 @@ export class ReviewStore {
       .map(toSummary);
   }
 
+  /** La revisión más reciente de un PR que no se descartó, con sus hallazgos. */
+  latestForPull(repo: RepoRef, prNumber: number): ReviewDetail | null {
+    const latest = this.list(repo).find(
+      (review) => review.prNumber === prNumber && review.status !== 'discarded',
+    );
+    return latest ? this.get(latest.id) : null;
+  }
+
   get(id: number): ReviewDetail | null {
     const row = this.#db
       .prepare(`SELECT ${REVIEW_COLUMNS} FROM prreviewer_reviews r WHERE r.id = ?`)

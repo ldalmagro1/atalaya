@@ -89,3 +89,28 @@ Lo que no se corrige aquí queda escrito en `DECISIONES.md` (sección FIX-03): e
 ### Verificación
 
 Tests nuevos del cliente de escritura (clave creada, vínculo al revés con y sin borrado, vínculo previo), del motor (deshacer vínculos y movimientos, sprint cerrado, issue creado ilegible, descripción no soportada), del gateway (lista exacta de herramientas MCP) y de la web (etiqueta del responsable, diálogo de deshacer, reintento tras `PREVIEW_MISMATCH`).
+
+## FIX-04: segunda revisión que parte de la anterior y sin botón de verificar en la página del repo
+
+**Fecha:** 2026-12-06 · **Rama:** `fix-04-segunda-revision-incremental-y-quitar-verificar-acceso`
+
+### Síntoma
+
+- Al revisar de nuevo un PR, cada revisión arrancaba de cero: Claude no sabía qué se había revisado ni qué decidió el usuario, ni qué commits se sumaron después.
+- La página del repo tenía abajo a la derecha el botón «Verificar acceso a GitHub», que ya existe en la configuración del repositorio.
+
+### Cambios
+
+- **Revisión incremental.** `get_pr_for_review` incluye, si el PR ya se revisó, `previous_review` (resumen, riesgo y hallazgos con su estado) y `changes_since_previous_review` (commits y diff anotado desde el commit revisado). Se entrega además el PR completo. Casos sin lista de cambios: sin commits nuevos, rebase o force-push, y comparación que falla (GitHub o permisos).
+- **`RepoProvider.compareCommits`** (core): compara dos shas, pagina de a 100 y avisa si GitHub no entrega todo. Es de solo lectura.
+- **`ReviewStore.latestForPull`:** la revisión más reciente no descartada del PR. El `head_sha` ya se guardaba: sin migración.
+- **Prompt:** una regla nueva para usar la revisión anterior (no repetir lo descartado, comprobar lo pendiente contra los commits nuevos).
+- **Web:** se quita «Verificar acceso a GitHub» de la página del repo; «Configuración del repositorio» y «Ver en GitHub» siguen fijos abajo a la derecha.
+
+### Decisión
+
+Ver `DECISIONES.md` (FIX-04).
+
+### Verificación
+
+Tests de `compareCommits` (paginado, truncado, sin archivos, sha inválido, 404) y de la segunda revisión en el flujo MCP (primera vez sin bloques, commits nuevos, sin commits nuevos, force-push, error de comparación, truncado, revisión descartada, título de hallazgo que intenta cerrar el bloque). Test de la página del repo sin el botón. Vista previa en local revisada por Lucas.

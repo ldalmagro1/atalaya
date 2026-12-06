@@ -211,6 +211,105 @@ describe('caché con ETag', () => {
   });
 });
 
+describe('compareCommits', () => {
+  const rawCommit = (n: number) => ({
+    sha: n.toString(16).padStart(40, '0'),
+    commit: {
+      message: `c${n}
+
+cuerpo`,
+    },
+  });
+  const compare = (...pages: object[]) => {
+    const fn = vi.fn();
+    for (const page of pages) fn.mockResolvedValueOnce(ok(page));
+    return fn;
+  };
+
+  it('devuelve los commits (solo el título) y los archivos entre dos shas', async () => {
+    const fn = compare({
+      status: 'ahead',
+      ahead_by: 2,
+      commits: [rawCommit(1), rawCommit(2)],
+      files: rawFiles(1),
+    });
+    const provider = new GitHubRepoProvider(
+      fakeApi({ repos: { compareCommitsWithBasehead: fn } }),
+      db,
+    );
+    await expect(provider.compareCommits(REF, SHA.toUpperCase(), OTHER_SHA)).resolves.toEqual({
+      status: 'ahead',
+      aheadBy: 2,
+      commits: [
+        { sha: rawCommit(1).sha, title: 'c1' },
+        { sha: rawCommit(2).sha, title: 'c2' },
+      ],
+      files: [{ ...rawFiles(1)[0], patch: '@@ -1 +1 @@' }],
+      truncated: false,
+    });
+    expect(fn).toHaveBeenCalledWith({
+      owner: 'acme',
+      repo: 'api',
+      basehead: `${SHA}...${OTHER_SHA}`,
+      per_page: 100,
+      page: 1,
+    });
+  });
+
+  it('sin archivos en la respuesta (rebase o commits idénticos) devuelve una lista vacía', async () => {
+    const fn = compare({ status: 'diverged', ahead_by: 0, commits: [] });
+    const provider = new GitHubRepoProvider(
+      fakeApi({ repos: { compareCommitsWithBasehead: fn } }),
+      db,
+    );
+    await expect(provider.compareCommits(REF, SHA, OTHER_SHA)).resolves.toMatchObject({
+      status: 'diverged',
+      files: [],
+      truncated: false,
+    });
+  });
+
+  it('pagina de a 100 y avisa cuando GitHub no entrega todo', async () => {
+    const page = (from: number) => ({
+      status: 'ahead',
+      ahead_by: 450,
+      commits: Array.from({ length: 100 }, (_, i) => rawCommit(from + i)),
+      files: rawFiles(100, from),
+    });
+    const fn = compare(page(0), page(100), page(200));
+    const provider = new GitHubRepoProvider(
+      fakeApi({ repos: { compareCommitsWithBasehead: fn } }),
+      db,
+    );
+    const result = await provider.compareCommits(REF, SHA, OTHER_SHA);
+    expect(fn).toHaveBeenCalledTimes(3);
+    expect(result.commits).toHaveLength(300);
+    expect(result.files).toHaveLength(300);
+    expect(result.truncated).toBe(true);
+  });
+
+  it('un sha que no existe o un nombre de rama se rechazan antes de llamar a GitHub', async () => {
+    const fn = vi.fn();
+    const provider = new GitHubRepoProvider(
+      fakeApi({ repos: { compareCommitsWithBasehead: fn } }),
+      db,
+    );
+    await expect(provider.compareCommits(REF, 'main', OTHER_SHA)).rejects.toThrow();
+    expect(fn).not.toHaveBeenCalled();
+  });
+
+  it('un 404 (commit que ya no existe) se traduce a un error de la plataforma', async () => {
+    const fn = vi.fn().mockRejectedValue(httpError(404));
+    const provider = new GitHubRepoProvider(
+      fakeApi({ repos: { compareCommitsWithBasehead: fn } }),
+      db,
+    );
+    await expect(provider.compareCommits(REF, SHA, OTHER_SHA)).rejects.toMatchObject({
+      code: 'REPO_NOT_FOUND_OR_NO_ACCESS',
+    });
+  });
+});
+
 describe('listPullFiles', () => {
   /** GitHub falso con `total` archivos paginados de a 100. */
   const paged = (total: number) =>
@@ -460,6 +559,7 @@ describe('no hay forma de aprobar, pedir cambios ni fusionar', () => {
       getPull: true,
       listPullFiles: true,
       getFileContent: true,
+      compareCommits: true,
       createCommentReview: true,
     };
     expect(Object.getOwnPropertyNames(GitHubRepoProvider.prototype).sort()).toEqual(

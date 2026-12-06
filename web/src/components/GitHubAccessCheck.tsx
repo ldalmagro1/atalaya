@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
 import type { RepoCheckResult } from '@atalaya/contracts';
 import { api } from '../api/client';
 import { describeApiError } from '../api/errorMessages';
@@ -26,14 +25,8 @@ export function GitHubAccessCheck({
   repoId,
   onChecked,
   autoRun = false,
-  actions,
-  floating = false,
 }: {
   repoId: number;
-  /** Fija los botones abajo a la derecha de la pantalla; el resultado queda en la página. */
-  floating?: boolean;
-  /** Otros botones que comparten la fila con el de verificar. */
-  actions?: ReactNode;
   /** Verifica al mostrarse, sin esperar el click (tras el alta de un repo). */
   autoRun?: boolean;
   /** El gateway guarda la rama por defecto al verificar: permite volver a leer el repo. */
@@ -88,12 +81,7 @@ export function GitHubAccessCheck({
           </ul>
         </div>
       )}
-      <div
-        className={`flex flex-wrap items-center gap-3 ${
-          floating ? 'fixed bottom-2 right-3 justify-end rounded-xl bg-background-50' : ''
-        }`}
-      >
-        {actions}
+      <div className="flex flex-wrap items-center gap-3">
         <Button variant="github" onClick={check} disabled={state.status === 'checking'}>
           <GitHubIcon />
           Verificar acceso a GitHub

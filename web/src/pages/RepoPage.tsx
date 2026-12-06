@@ -1,7 +1,6 @@
 import { Link, useSearchParams } from 'react-router-dom';
 import type { RepoDetailView } from '@atalaya/contracts';
 import { GitHubIcon } from '../components/GitHub';
-import { GitHubAccessCheck } from '../components/GitHubAccessCheck';
 import { PendingBacklogChanges } from '../components/PendingBacklogChanges';
 import { RepoReadmeCard } from '../components/RepoReadmeCard';
 import { Spinner } from '../components/Spinner';
@@ -58,30 +57,18 @@ export function RepoPage() {
           <RepoReadmeCard repo={repo} repoUrl={url} />
         </>
       )}
-      <GitHubAccessCheck
-        floating
-        repoId={repo.id}
-        onChecked={reload}
-        actions={
-          <>
-            <Link
-              to={`/repos/${repo.id}/settings`}
-              className={buttonClass('ghost', 'font-body', 'medium')}
-            >
-              Configuración del repositorio
-            </Link>
-            <a
-              href={url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={buttonClass('github')}
-            >
-              <GitHubIcon />
-              Ver en GitHub
-            </a>
-          </>
-        }
-      />
+      <div className="fixed bottom-2 right-3 flex flex-wrap items-center justify-end gap-3 rounded-xl bg-background-50 font-github">
+        <Link
+          to={`/repos/${repo.id}/settings`}
+          className={buttonClass('ghost', 'font-body', 'medium')}
+        >
+          Configuración del repositorio
+        </Link>
+        <a href={url} target="_blank" rel="noopener noreferrer" className={buttonClass('github')}>
+          <GitHubIcon />
+          Ver en GitHub
+        </a>
+      </div>
     </div>
   );
 }
