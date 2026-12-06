@@ -51,7 +51,9 @@ export function createMachineSecretStore(options: MachineSecretStoreOptions): Se
     try {
       text = readFileSync(file, 'utf8');
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {};
+      // ENOTDIR: un componente de la ruta no es carpeta (Linux); tampoco hay archivo.
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code === 'ENOENT' || code === 'ENOTDIR') return {};
       throw new SecretStoreError('No se pudo leer el almacén de secretos del equipo');
     }
     const parsed = fileSchema.safeParse(safeJson(text));
