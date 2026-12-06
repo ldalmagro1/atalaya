@@ -99,8 +99,9 @@ export function translateWriteStatus(
     const detail = options.jiraMessage ? `: ${options.jiraMessage}` : '.';
     return new AppError('JIRA_WRITE_INVALID', `Jira rechazó el cambio${detail}`, 400);
   }
+  // Código propio: el motor lo registra como «sin confirmar», no como un rechazo claro.
   return new AppError(
-    'JIRA_UNAVAILABLE',
+    'JIRA_WRITE_UNCONFIRMED',
     'No se pudo confirmar el cambio en Jira. Revise el issue antes de reintentar.',
     502,
   );

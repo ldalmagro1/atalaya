@@ -392,8 +392,8 @@ describe('errores de escritura', () => {
     [401, 'JIRA_AUTH', 502],
     [403, 'JIRA_WRITE_FORBIDDEN', 403],
     [404, 'JIRA_ISSUE_NOT_FOUND', 404],
-    [500, 'JIRA_UNAVAILABLE', 502],
-    [429, 'JIRA_UNAVAILABLE', 502],
+    [500, 'JIRA_WRITE_UNCONFIRMED', 502],
+    [429, 'JIRA_WRITE_UNCONFIRMED', 502],
   ])('traduce el estado %i a %s', async (status, code, httpStatus) => {
     const { jira } = put(() => json({ message: TOKEN }, status));
     const error = await errorOf(jira.updateIssue(config, 'DEMO-1', edit));
@@ -419,7 +419,7 @@ describe('errores de escritura', () => {
       fetchFn: () => Promise.reject(new Error(`falló ${TOKEN} ${BASE}`)),
     });
     const error = await errorOf(failing.updateIssue(config, 'DEMO-1', edit));
-    expect(error.code).toBe('JIRA_UNAVAILABLE');
+    expect(error.code).toBe('JIRA_WRITE_UNCONFIRMED');
     expect(error.message).toContain('antes de reintentar');
     expect(error.message).not.toContain(TOKEN);
     expect(error.message).not.toContain(BASE);

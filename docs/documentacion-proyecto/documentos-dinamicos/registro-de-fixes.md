@@ -78,12 +78,13 @@ El PR #53 (servicio común de escritura en el backlog) se fusionó antes de la r
 - **Descripciones con contenido que Atalaya no soporta.** Si la descripción actual lleva el marcador `[contenido no soportado]` (menciones, paneles, medios…), la vista previa marca un conflicto y no se puede aplicar la edición: reescribirla dejaría el marcador como texto y se perdería el contenido real.
 - **Tras un 409 `PREVIEW_MISMATCH` o `CONFLICT`,** el diálogo relee la vista previa y no deja confirmar hasta tener el hash nuevo.
 - **El mensaje de «se modificó mientras se aplicaba»** avisa de que puede haber operaciones aplicadas en Jira y de que hay que revisarlo allí.
+- **Estado `applying`, resultado por operación y `unconfirmed`.** La aplicación guarda cada resultado al terminar la operación; un corte del gateway se resuelve al arrancar y los fallos ambiguos (red, 5xx) quedan sin confirmar en vez de `failed`. Migración 005 con prueba de que conserva las filas. La web muestra "Aplicando" y "Sin confirmar".
 - **Web:** el campo del responsable se muestra como «responsable» (la clave era `assigneeId`).
 - **Tests:** el del criterio 4 compara la lista exacta de herramientas y prompts del manifiesto y del servidor MCP, en vez de un patrón de nombres.
 
 ### Decisión
 
-Lo que no se corrige aquí queda escrito en `DECISIONES.md` (sección FIX-03): el chequeo de `Origin`, el barrido de `scrollbar-none` en `Modal`, `ON DELETE CASCADE` y la aplicación interrumpida (estado `applying`), que se propone como historia aparte.
+Lo que no se corrige aquí queda escrito en `DECISIONES.md` (sección FIX-03): el chequeo de `Origin`, el barrido de `scrollbar-none` en `Modal`, y `ON DELETE CASCADE`.
 
 ### Verificación
 

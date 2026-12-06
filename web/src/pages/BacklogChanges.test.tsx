@@ -202,6 +202,40 @@ describe('historial de cambios al backlog', () => {
     expect(items).toEqual(['Editar DEMO-2 (título)']);
   });
 
+  it('una operación sin confirmar se ve en el detalle y entra en el diálogo de deshacer', async () => {
+    const ops: BacklogChange['ops'] = [
+      { type: 'update_fields', key: 'DEMO-1', before: { summary: 'a' }, after: { summary: 'b' } },
+    ];
+    fakeGateway({
+      ...repoRoutes(),
+      ...history(
+        change(2, {
+          status: 'partially_applied',
+          ops,
+          results: [
+            { status: 'unconfirmed', code: 'JIRA_WRITE_UNCONFIRMED', message: 'Revise Jira.' },
+          ],
+        }),
+      ),
+    });
+    renderApp('/repos/1/backlog-changes');
+    await userEvent.click(await screen.findByRole('button', { name: 'Ver detalle' }));
+    expect(screen.getByText('Sin confirmar')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Editar DEMO-1 (título)']);
+  });
+
+  it('un cambio que se está aplicando se ve como Aplicando', async () => {
+    fakeGateway({ ...repoRoutes(), ...history(change(3, { status: 'applying' })) });
+    renderApp('/repos/1/backlog-changes');
+    expect(await screen.findByText('Aplicando')).toBeTruthy();
+  });
+
   it('deshacer pide confirmación y llama al gateway', async () => {
     const undo = vi.fn(() =>
       jsonResponse(change(2, { status: 'undone', results: [{ status: 'undone' }] })),

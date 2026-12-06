@@ -48,6 +48,7 @@ describe('repos', () => {
         { name: '002_access_alerts.sql' },
         { name: '003_repo_context.sql' },
         { name: '004_backlog_changes.sql' },
+        { name: '005_backlog_changes_applying.sql' },
       ]);
     });
   });

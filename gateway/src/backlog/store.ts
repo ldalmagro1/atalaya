@@ -117,6 +117,14 @@ export class BacklogChangeStore {
       .map(toChange);
   }
 
+  /** Todos los cambios en un estado, de cualquier repositorio (para resolver los interrumpidos). */
+  listByStatus(status: ChangeStatus): BacklogChange[] {
+    return this.db
+      .prepare<[string], Row>(`SELECT ${COLUMNS} FROM gateway_backlog_changes WHERE status = ?`)
+      .all(status)
+      .map(toChange);
+  }
+
   /**
    * Guarda el resultado de aplicar o deshacer, solo si el estado actual es uno de `from`: dos
    * pedidos que se pisan no se sobrescriben. `false` si el estado ya era otro.

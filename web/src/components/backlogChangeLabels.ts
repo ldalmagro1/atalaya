@@ -3,6 +3,7 @@ import type { BadgeVariant } from './Badge';
 
 export const STATUS_LABEL: Record<ChangeStatus, { text: string; variant: BadgeVariant }> = {
   pending: { text: 'Pendiente', variant: 'neutral' },
+  applying: { text: 'Aplicando', variant: 'neutral' },
   applied: { text: 'Aplicado', variant: 'success' },
   partially_applied: { text: 'Aplicado Parcialmente', variant: 'minor' },
   failed: { text: 'Falló', variant: 'error' },
@@ -15,6 +16,7 @@ export const RESULT_LABEL: Record<OpResultStatus, { text: string; variant: Badge
   applied: { text: 'Aplicada', variant: 'success' },
   failed: { text: 'Falló', variant: 'error' },
   skipped: { text: 'No se intentó', variant: 'nit' },
+  unconfirmed: { text: 'Sin confirmar', variant: 'minor' },
   undone: { text: 'Deshecha', variant: 'nit' },
   undo_failed: { text: 'No se pudo deshacer', variant: 'error' },
   not_undoable: { text: 'No se deshace', variant: 'minor' },

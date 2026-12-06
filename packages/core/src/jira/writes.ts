@@ -118,7 +118,20 @@ export function createIssueWriter({ request, issues }: IssueWriterOptions): Issu
     schema: z.ZodType<T>,
     issueKey?: string,
   ): Promise<T> {
-    const res = await call(jira, path, {}, issueKey);
+    let res: Response;
+    try {
+      res = await call(jira, path, {}, issueKey);
+    } catch (error) {
+      // Una lectura que falla no escribió nada: no es un fallo «sin confirmar».
+      if (error instanceof AppError && error.code === 'JIRA_WRITE_UNCONFIRMED') {
+        throw new AppError(
+          'JIRA_UNAVAILABLE',
+          'No se pudo leer de Jira. Reintente más tarde.',
+          502,
+        );
+      }
+      throw error;
+    }
     const parsed = schema.safeParse(await res.json().catch(() => null));
     if (!parsed.success) {
       throw new AppError('JIRA_UNAVAILABLE', 'Jira respondió con un formato inesperado.', 502);
@@ -221,7 +234,7 @@ export function createIssueWriter({ request, issues }: IssueWriterOptions): Issu
       const created = createdSchema.safeParse(await res.json().catch(() => null));
       if (!created.success || !ISSUE_KEY.test(created.data.key)) {
         throw new AppError(
-          'JIRA_UNAVAILABLE',
+          'JIRA_WRITE_UNCONFIRMED',
           'Jira respondió con un formato inesperado al crear el issue. Revise el proyecto antes de reintentar.',
           502,
         );

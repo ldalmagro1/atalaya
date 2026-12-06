@@ -63,6 +63,10 @@ class FakeJira {
   /** El issue se crea, pero el motor no puede leerlo después. */
   createUnreadable = false;
   delay: Promise<void> | null = null;
+  /** Número (desde 1) de la escritura que no se puede confirmar (red o 5xx), o 0 si ninguna. */
+  unconfirmedWrite = 0;
+  /** Se llama justo antes de cada escritura: permite mirar qué guardó el motor hasta ahí. */
+  onWrite: (() => void) | null = null;
   private created = 0;
 
   constructor() {
@@ -71,7 +75,15 @@ class FakeJira {
 
   private async write(call: string): Promise<void> {
     this.writes.push(call);
+    this.onWrite?.();
     await this.delay;
+    if (this.unconfirmedWrite === this.writes.length) {
+      throw new AppError(
+        'JIRA_WRITE_UNCONFIRMED',
+        'No se pudo confirmar el cambio en Jira. Revise el issue antes de reintentar.',
+        502,
+      );
+    }
     if (this.failWrite === this.writes.length) {
       throw new AppError('JIRA_WRITE_FORBIDDEN', 'Sin permiso para este cambio.', 403);
     }
@@ -424,6 +436,141 @@ describe('motor de cambios al backlog', () => {
       jira.issues.get('DEMO-1')!.summary = 'x'.repeat(5000);
       const { preview } = await propose([rename]);
       expect(preview.ops[0]!.rows[0]!.before!.length).toBeLessThan(2100);
+    });
+  });
+
+  describe('aplicación en curso, interrumpida y sin confirmar', () => {
+    const third: ChangeOp = {
+      type: 'transition',
+      key: 'DEMO-3',
+      before: 'To Do',
+      after: 'In Progress',
+    };
+
+    it('marca el cambio como applying y guarda cada resultado apenas termina la operación', async () => {
+      const { change, preview } = await propose([rename, label, third]);
+      const seen: string[] = [];
+      jira.onWrite = () => {
+        const saved = store.require(change.id);
+        seen.push(`${saved.status}:${saved.results.map((r) => r.status).join(',')}`);
+      };
+      const result = await engine.apply(change.id, preview.previewHash);
+      // Antes de cada escritura: `applying`, con lo anterior ya guardado y esta en curso.
+      expect(seen).toEqual([
+        'applying:unconfirmed,pending,pending',
+        'applying:applied,unconfirmed,pending',
+        'applying:applied,applied,unconfirmed',
+      ]);
+      expect(result.status).toBe('applied');
+      expect(result.results.map((r) => r.status)).toEqual(['applied', 'applied', 'applied']);
+    });
+
+    it('un fallo claro deja failed la operación y skipped las siguientes', async () => {
+      jira.failWrite = 2;
+      const { change, preview } = await propose([rename, label, third]);
+      const result = await engine.apply(change.id, preview.previewHash);
+      expect(result.status).toBe('partially_applied');
+      expect(result.results.map((r) => r.status)).toEqual(['applied', 'failed', 'skipped']);
+    });
+
+    it('un fallo ambiguo (red o 5xx) queda sin confirmar, no como rechazo, y detiene el resto', async () => {
+      jira.unconfirmedWrite = 2;
+      const { change, preview } = await propose([rename, label, third]);
+      const result = await engine.apply(change.id, preview.previewHash);
+      expect(result.status).toBe('partially_applied');
+      expect(result.results.map((r) => r.status)).toEqual(['applied', 'unconfirmed', 'skipped']);
+      expect(result.results[1]).toMatchObject({ code: 'JIRA_WRITE_UNCONFIRMED' });
+      expect(result.appliedAt).not.toBeNull();
+    });
+
+    it('si lo primero queda sin confirmar, igual se puede revisar y deshacer (no es failed)', async () => {
+      jira.unconfirmedWrite = 1;
+      const { change, preview } = await propose([rename]);
+      const result = await engine.apply(change.id, preview.previewHash);
+      expect(result.status).toBe('partially_applied');
+      expect(result.results[0]!.status).toBe('unconfirmed');
+    });
+
+    it('deshacer una operación sin confirmar que sí se aplicó la revierte', async () => {
+      jira.unconfirmedWrite = 1;
+      const { change, preview } = await propose([rename]);
+      await engine.apply(change.id, preview.previewHash);
+      // Jira sí la había aplicado aunque no respondió.
+      jira.issues.get('DEMO-1')!.summary = 'Título corregido';
+      const undone = await engine.undo(change.id);
+      expect(undone.status).toBe('undone');
+      expect(undone.results[0]).toEqual({ status: 'undone' });
+      expect(jira.issues.get('DEMO-1')!.summary).toBe('Título de DEMO-1');
+    });
+
+    it('deshacer una que no se aplicó no pisa nada y la deja sin confirmar, con el motivo', async () => {
+      jira.unconfirmedWrite = 1;
+      const { change, preview } = await propose([rename, label]);
+      await engine.apply(change.id, preview.previewHash);
+      const result = await engine.undo(change.id);
+      expect(result.status).toBe('partially_applied');
+      expect(result.results[0]).toMatchObject({ status: 'unconfirmed', code: 'CONFLICT' });
+      expect(jira.issues.get('DEMO-1')!.summary).toBe('Título de DEMO-1');
+      expect(jira.writes).toEqual(['update DEMO-1']);
+    });
+
+    it('un create_issue sin confirmar no se puede deshacer y se deja para revisarlo en Jira', async () => {
+      jira.unconfirmedWrite = 1;
+      const create: ChangeOp = { type: 'create_issue', draft: { type: 'story', summary: 'Nueva' } };
+      const { change, preview } = await propose([create, rename]);
+      const applied = await engine.apply(change.id, preview.previewHash);
+      expect(applied.results.map((r) => r.status)).toEqual(['unconfirmed', 'skipped']);
+      const error = await errorOf(engine.undo(change.id));
+      expect(error.code).toBe('NOTHING_TO_UNDO');
+    });
+
+    it('al arrancar resuelve un cambio que quedó en applying: lo hecho se conserva y el resto no se intentó', async () => {
+      const { change } = await propose([rename, label, third]);
+      // Lo que habría quedado guardado si el gateway se corta en medio de la segunda operación.
+      store.save(change.id, ['pending'], {
+        status: 'applying',
+        results: [
+          { status: 'applied' },
+          { status: 'unconfirmed', message: 'Se estaba aplicando cuando se cortó.' },
+          { status: 'pending' },
+        ],
+      });
+      expect(store.require(change.id).status).toBe('applying');
+      // Un gateway nuevo sobre la misma base.
+      createBacklogEngine({
+        store,
+        repos: { get: (id) => (id === repo.id ? repo : null) },
+        jira: { reader: jira.reader, tasks: jira.tasks },
+        now: () => NOW,
+      });
+      const resolved = store.require(change.id);
+      expect(resolved.status).toBe('partially_applied');
+      expect(resolved.results.map((r) => r.status)).toEqual(['applied', 'unconfirmed', 'skipped']);
+      expect(resolved.appliedAt).not.toBeNull();
+    });
+
+    it('al arrancar, un cambio cortado antes de escribir nada queda failed', async () => {
+      const { change } = await propose([rename]);
+      store.save(change.id, ['pending'], { status: 'applying', results: [{ status: 'pending' }] });
+      createBacklogEngine({
+        store,
+        repos: { get: (id) => (id === repo.id ? repo : null) },
+        jira: { reader: jira.reader, tasks: jira.tasks },
+        now: () => NOW,
+      });
+      const resolved = store.require(change.id);
+      expect(resolved.status).toBe('failed');
+      expect(resolved.appliedAt).toBeNull();
+    });
+
+    it('un cambio en applying no se puede aplicar ni descartar', async () => {
+      const { change, preview } = await propose([rename]);
+      store.save(change.id, ['pending'], { status: 'applying', results: [{ status: 'pending' }] });
+      expect((await errorOf(engine.apply(change.id, preview.previewHash))).code).toBe(
+        'CHANGE_NOT_PENDING',
+      );
+      expect((await errorOf(engine.discard(change.id))).code).toBe('CHANGE_NOT_PENDING');
+      expect(jira.writes).toEqual([]);
     });
   });
 

@@ -91,6 +91,8 @@ export type ChangeSetInput = z.infer<typeof ChangeSetInput>;
 
 export const ChangeStatus = z.enum([
   'pending',
+  /** Se está aplicando: si el gateway se corta en este estado, al arrancar se resuelve. */
+  'applying',
   'applied',
   'partially_applied',
   'failed',
@@ -102,10 +104,12 @@ export type ChangeStatus = z.infer<typeof ChangeStatus>;
 export const OpResultStatus = z.enum([
   'pending',
   'applied',
-  /** Falló al aplicar. */
+  /** Falló al aplicar: Jira lo rechazó de forma clara. */
   'failed',
   /** No se intentó porque una anterior falló. */
   'skipped',
+  /** No se pudo confirmar si se aplicó (red, 5xx o corte del gateway): hay que mirar Jira. */
+  'unconfirmed',
   'undone',
   /** Falló al deshacer. */
   'undo_failed',

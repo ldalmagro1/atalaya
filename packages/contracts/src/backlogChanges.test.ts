@@ -114,7 +114,8 @@ describe('registros y respuestas', () => {
 
   it('BacklogChange acepta un registro y rechaza un estado desconocido', () => {
     expect(BacklogChange.safeParse(record).success).toBe(true);
-    expect(BacklogChange.safeParse({ ...record, status: 'applying' }).success).toBe(false);
+    expect(BacklogChange.safeParse({ ...record, status: 'applying' }).success).toBe(true);
+    expect(BacklogChange.safeParse({ ...record, status: 'otro' }).success).toBe(false);
   });
 
   it('el issue creado lleva una URL http(s)', () => {

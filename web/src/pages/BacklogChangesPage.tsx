@@ -62,11 +62,11 @@ function UndoDialog({
     }
   }
 
-  // Lo que se revierte: lo aplicado y lo que falló al deshacer (se reintenta); los issues creados no.
+  // Lo que se revierte: lo aplicado, lo que falló al deshacer (se reintenta) y lo sin confirmar; los issues creados no.
   const applied = change.ops.filter(
     (op, index) =>
       op.type !== 'create_issue' &&
-      ['applied', 'undo_failed'].includes(change.results[index]?.status ?? ''),
+      ['applied', 'undo_failed', 'unconfirmed'].includes(change.results[index]?.status ?? ''),
   );
   return (
     <Modal open title="Deshacer cambios en Jira" onClose={onClose}>
