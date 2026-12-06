@@ -151,6 +151,45 @@ claude mcp add --scope user --transport stdio atalaya -- node <ruta-del-repo>\ga
 
 Si ya estaba registrado con otra carpeta, quítalo antes con `claude mcp remove --scope user atalaya`. Comprobación: `/mcp` en Claude Code muestra `atalaya` conectado.
 
+## Guardar los secretos en el almacén de credenciales (recomendado)
+
+Por defecto los tres secretos (`INTERNAL_TOKEN`, `GITHUB_TOKEN` y `JIRA_API_TOKEN`) viven en el `.env`, en texto plano: una copia de la carpeta o un respaldo los expone. Con `SECRETS_BACKEND=os` viven en el **Administrador de credenciales de Windows** y el `.env` queda sin esos valores. No cambia qué servicio lee qué secreto: el gateway lee los tres y `pr-reviewer`, `INTERNAL_TOKEN` y `GITHUB_TOKEN`.
+
+El almacén es **de cada usuario de Windows**. En la instalación permanente los servicios corren como `atalaya-servicios`, así que los secretos deben cargarse en el almacén de esa cuenta, no en el tuyo. Por eso hay dos comandos:
+
+| Comando                   | Almacén de…                  | Cuándo                                                   |
+| ------------------------- | ---------------------------- | -------------------------------------------------------- |
+| `npm run secretos:servicio` | la cuenta `atalaya-servicios` | Instalación permanente (como administrador)              |
+| `npm run secretos`          | tu usuario                   | Correr la plataforma con tu usuario (`npm start`, `dev`) |
+
+Ambos aceptan `set <NOMBRE>`, `delete <NOMBRE>`, `list` y `migrar`. El valor se pide sin eco: nunca va como argumento, así que no queda en el historial de la terminal. `list` muestra solo nombres. Los nombres válidos son `GITHUB_TOKEN`, `JIRA_API_TOKEN` e `INTERNAL_TOKEN`; cualquier otro se rechaza.
+
+### Activarlo (migrar el `.env`)
+
+Con las tareas instaladas (paso 5) y PowerShell **como administrador**, en el clon:
+
+```powershell
+npm run secretos:servicio -- -Operacion migrar
+```
+
+Copia al almacén de `atalaya-servicios` los secretos que tengan valor en el `.env`, comprueba que se guardaron, deja esos valores vacíos en el `.env` y pone `SECRETS_BACKEND=os`. Pide confirmación antes de cambiar nada. Después reinicia: `npm run servicio:detener` y `npm run servicio:iniciar`.
+
+Comprobación: `npm run servicio:estado` informa `Salud: bien`, el `.env` no tiene valores en esas tres líneas y `npm run secretos:servicio -- -Operacion list` muestra los nombres migrados. Si un secreto falta en el almacén pero está en el entorno, el servicio lo usa igual y deja una advertencia en `data/logs/` (sin el valor) para que lo migres.
+
+### Cargar, rotar y borrar
+
+```powershell
+npm run secretos:servicio -- -Operacion set -Secreto GITHUB_TOKEN     # carga o rota (pide el valor)
+npm run secretos:servicio -- -Operacion delete -Secreto JIRA_API_TOKEN
+npm run secretos:servicio -- -Operacion list
+```
+
+Los servicios leen los secretos una sola vez al arrancar: tras cambiar uno, `npm run servicio:detener` y `npm run servicio:iniciar`. Para rotar un token, genéralo nuevo en GitHub o Atlassian, cárgalo con `set` y revoca el viejo. Cada carga cambia la contraseña aleatoria de la cuenta `atalaya-servicios` y actualiza la de sus tareas, igual que `servicio:comprobar`.
+
+### Qué pasa al mover la instalación
+
+El almacén **no se copia** con el clon, el `.env` ni los respaldos: es lo que se busca. En el equipo nuevo (o en otra carpeta del mismo equipo, que cuenta como otra instalación) hay que volver a cargar los tres secretos con `set`, o pegarlos en el `.env` y correr `migrar`. Las entradas se llaman `atalaya/<identificador de la instalación>`, un hash de la ruta del clon, así que dos instalaciones en el mismo equipo no se pisan. `servicio:desinstalar` quita la cuenta y su perfil; sin ellos no queda el almacén.
+
 ## Publicarla con Cloudflare
 
 Opcional: abre la instalación en `https://atalaya.lucasdalmagro.com` con Cloudflare Tunnel y Access ([ADR-004](adr/ADR-004-hosting-y-acceso.md)). No abre puertos y la URL solo responde con el equipo encendido. Se probó en un equipo real, salvo el rechazo de otra cuenta, el acceso desde otra red, el cierre de sesión y el aviso de sesión vencida. Los paneles de Cloudflare y GitHub pueden cambiar de nombres.
@@ -323,6 +362,7 @@ Con la plataforma en uso, el servicio copia la base **una vez cada 24 horas** (y
 - **Cuánto duran:** después de cada copia correcta se borran las de más de 14 días y nunca quedan más de 14. La más reciente no se borra: si el equipo estuvo apagado semanas, sigue quedando una.
 - **Si falla:** queda `ATENCIÓN` en `data/logs/servicio.log`, se reintenta cada hora y no se borra ninguna copia. `npm run servicio:estado` avisa si falta la copia o está atrasada.
 - **El `.env` no se copia,** porque tiene los tokens. Guárdalo aparte, en un gestor de contraseñas o un medio cifrado: sin él hay que generar tokens nuevos.
+- **Los secretos del almacén de credenciales tampoco se copian** (ver «Guardar los secretos en el almacén de credenciales»). Guarda los tres valores en un gestor de contraseñas: al restaurar en otro equipo se vuelven a cargar con `secretos:servicio`.
 
 ### Activarlo en una instalación ya hecha
 
@@ -400,7 +440,7 @@ Cada log rota al llegar a 5 MB y se conservan 5 anteriores (`.1` a `.5`). De la 
 
 ## Mover la instalación a otro equipo
 
-Solo hay que llevar el `.env` y la base.
+Solo hay que llevar el `.env` y la base. Si usas el almacén de credenciales, los secretos no viajan: hay que volver a cargarlos en el equipo nuevo (ver «Guardar los secretos en el almacén de credenciales»).
 
 1. En el equipo viejo: `npm run servicio:detener` y, como administrador, `npm run servicio:desinstalar`.
 2. Copia `.env` y los archivos `data/atalaya.db*` (si usas otro `DB_PATH`, los de esa ruta) a un medio cifrado o por la red local.

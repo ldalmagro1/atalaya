@@ -118,6 +118,7 @@ El `.env` va en la raíz, nunca se sube a Git y cada servicio lee una sola vez, 
 | Variable                                                                     | Quién la lee            | Para qué                                                                      |
 | ---------------------------------------------------------------------------- | ----------------------- | ----------------------------------------------------------------------------- |
 | `INTERNAL_TOKEN`                                                             | gateway y `pr-reviewer` | Obligatoria, de 32 caracteres o más: secreto entre el gateway y los servicios |
+| `SECRETS_BACKEND`                                                            | gateway y `pr-reviewer` | `env` (por defecto) o `os`: dónde viven los tres secretos (ATAL-94, abajo)    |
 | `DB_PATH`                                                                    | gateway y `pr-reviewer` | Base SQLite compartida (`./data/atalaya.db`)                                  |
 | `GATEWAY_PORT`, `PR_REVIEWER_PORT`                                           | gateway y `pr-reviewer` | Puertos locales (`3001` y `3101`)                                             |
 | `GITHUB_TOKEN`                                                               | gateway y `pr-reviewer` | Leer repositorios y PRs, y publicar comentarios                               |
@@ -128,6 +129,8 @@ El `.env` va en la raíz, nunca se sube a Git y cada servicio lee una sola vez, 
 | `BACKUP_DIR`                                                                 | comandos de producción  | Carpeta de las copias de la base                                              |
 
 La web no lee ninguna. El servidor MCP no lee el `.env`: solo admite `ATALAYA_GATEWAY_URL` en su registro.
+
+**Secretos fuera del `.env` (solo Windows).** Con `SECRETS_BACKEND=os`, `INTERNAL_TOKEN`, `GITHUB_TOKEN` y `JIRA_API_TOKEN` se leen del Administrador de credenciales de Windows y no del `.env`. `npm run secretos -- set|delete|list <NOMBRE>` y `migrar` operan sobre el almacén de tu usuario; `npm run secretos:servicio` (como administrador), sobre el de la cuenta `atalaya-servicios` de la instalación permanente. Detalle en la guía de instalación.
 
 ### Pasos manuales
 
