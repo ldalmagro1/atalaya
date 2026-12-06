@@ -468,4 +468,5 @@ En producción, con el servicio corriendo, `npm run actualizar` fallaba siempre 
 - **Cambiar de proyecto reinicia `config.jira`,** incluida la escritura. Lo hace la web; `PUT config` guarda lo que recibe.
 - **Las opciones son del proyecto ya vinculado:** primero se guarda la clave. Un valor guardado que Jira ya no informa se muestra y se conserva.
 - **Compatibilidad sin migración.** Los valores por defecto los pone zod al leer; `version` sigue en 1.
+- **Guardar la sección conserva lo que cambió entretanto.** Sobre la configuración releída solo se aplican los campos que se cambiaron en la pantalla (tablero, estados terminados, escritura); lo demás, como la escritura apagada desde otra pestaña, se conserva. El campo de puntos y el vínculo de bloqueo siempre se reemplazan por los que informa Jira, también si se habían puesto por la API (pedido por Lucas); la review del PR 47 sugirió conservarlos y no se aceptó.
 - **Sin dependencias nuevas.**

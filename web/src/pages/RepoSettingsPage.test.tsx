@@ -296,6 +296,48 @@ describe('configuración del proyecto de Jira', () => {
     expect(state.repo.config.jira).toBeNull();
   });
 
+  it('guarda solo lo cambiado acá y conserva lo que otro cambió entretanto', async () => {
+    const { state } = withOptions(linked({ ...defaultJiraConfig('DEMO'), writeEnabled: true }));
+    await userEvent.selectOptions(await boardList(), 'Soporte (Kanban)');
+    // Otra pestaña apaga la escritura y la API cambia el formato de las claves.
+    const other = {
+      ...defaultJiraConfig('DEMO'),
+      writeEnabled: false,
+      idPattern: '^(DEMO|OPS)-\\d+$',
+    };
+    state.repo = { ...state.repo, config: { ...state.repo.config, jira: other } };
+
+    const jira = await section('Jira');
+    await userEvent.click(button(jira, 'Guardar configuración'));
+    expect(await jira.findByText('Configuración de Jira guardada.')).toBeTruthy();
+    expect(state.repo.config.jira).toEqual({
+      ...other,
+      boardId: '7',
+      storyPointsField: 'customfield_10016',
+      blockLinkType: 'Impide',
+    });
+    // Lo guardado es lo que ve la pantalla: sin cambios pendientes.
+    expect(button(jira, 'Guardar configuración').disabled).toBe(true);
+  });
+
+  it('un cambio hecho acá sobre la escritura gana sobre lo guardado entretanto', async () => {
+    const { state } = withOptions();
+    await boardList();
+    state.repo = {
+      ...state.repo,
+      config: {
+        ...state.repo.config,
+        jira: { ...defaultJiraConfig('DEMO'), doneStatuses: ['To Do'] },
+      },
+    };
+    const jira = await section('Jira');
+    await userEvent.click(jira.getByRole('switch', { name: 'Escritura en Jira' }));
+    await userEvent.click(jira.getByRole('checkbox', { name: /Done/ }));
+    await userEvent.click(button(jira, 'Guardar configuración'));
+    await jira.findByText('Configuración de Jira guardada.');
+    expect(state.repo.config.jira).toMatchObject({ writeEnabled: true, doneStatuses: ['Done'] });
+  });
+
   it('al vincular otro proyecto la configuración vuelve a los valores por defecto', async () => {
     const { state } = setup({
       repo: linked({ ...defaultJiraConfig('DEMO'), boardId: '7', writeEnabled: true }),

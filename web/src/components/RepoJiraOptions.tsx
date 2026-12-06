@@ -85,6 +85,18 @@ const comparable = (jira: JiraConfig) =>
     doneStatuses: [...jira.doneStatuses].sort(),
   });
 
+/** El orden en que se marcaron los estados no cuenta como cambio. */
+const sortedStatuses = (jira: JiraConfig) => JSON.stringify([...jira.doneStatuses].sort());
+
+/** Los campos de la pantalla que el usuario cambió respecto de lo guardado que ella conoce. */
+function changedFields(saved: JiraConfig, draft: JiraConfig): Partial<JiraConfig> {
+  const changes: Partial<JiraConfig> = {};
+  if (draft.boardId !== saved.boardId) changes.boardId = draft.boardId;
+  if (draft.writeEnabled !== saved.writeEnabled) changes.writeEnabled = draft.writeEnabled;
+  if (sortedStatuses(draft) !== sortedStatuses(saved)) changes.doneStatuses = draft.doneStatuses;
+  return changes;
+}
+
 type Result = { status: 'saved' } | { status: 'failed'; message: string } | null;
 
 function OptionsForm({
@@ -134,15 +146,24 @@ function OptionsForm({
     try {
       // La ruta reemplaza la config entera: se relee para no pisar lo guardado entretanto.
       const { config } = await api.repo(repoId);
-      if (config.jira?.projectKey !== next.projectKey) {
+      const latest = config.jira;
+      if (latest?.projectKey !== next.projectKey) {
         setResult({
           status: 'failed',
           message: 'El proyecto vinculado cambió entretanto. Recarga la página.',
         });
         return;
       }
-      const updated = await api.saveRepoConfig(repoId, { ...config, jira: next });
-      const jira = updated.config.jira ?? next;
+      // Sobre lo recién leído solo van los cambios hechos acá: lo que otro cambió entretanto
+      // (otra pestaña, la API) se conserva, también la escritura.
+      const merged: JiraConfig = {
+        ...latest,
+        ...changedFields(saved, draft),
+        storyPointsField: next.storyPointsField,
+        blockLinkType: next.blockLinkType,
+      };
+      const updated = await api.saveRepoConfig(repoId, { ...config, jira: merged });
+      const jira = updated.config.jira ?? merged;
       setSaved(jira);
       setDraft(jira);
       setResult({ status: 'saved' });
