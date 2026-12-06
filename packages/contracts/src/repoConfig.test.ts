@@ -3,9 +3,11 @@ import {
   CreateRepoBody,
   MAX_REPO_CONTEXT_CHARS,
   REPO_CONTEXT_TEMPLATE,
+  JiraConfig,
   RepoConfig,
   ToolConfig,
   ToolId,
+  defaultJiraConfig,
   defaultRepoConfig,
   isToolEnabled,
 } from './repoConfig.js';
@@ -78,6 +80,58 @@ describe('RepoConfig', () => {
   it('exige jira (puede ser null) y github', () => {
     expect(RepoConfig.safeParse({ ...defaultRepoConfig(), jira: undefined }).success).toBe(false);
     expect(RepoConfig.safeParse({ ...defaultRepoConfig(), github: undefined }).success).toBe(false);
+  });
+});
+
+describe('JiraConfig', () => {
+  it('completa lo que falta en un config.jira anterior, con la escritura apagada', () => {
+    const config = RepoConfig.parse({ ...defaultRepoConfig(), jira: { projectKey: 'DEMO' } });
+    expect(config.jira).toEqual({
+      projectKey: 'DEMO',
+      boardId: null,
+      storyPointsField: null,
+      blockLinkType: 'Blocks',
+      doneStatuses: [],
+      idPattern: '^DEMO-\\d+$',
+      writeEnabled: false,
+    });
+    expect(config.jira).toEqual(defaultJiraConfig('DEMO'));
+  });
+
+  it('el patrón por defecto reconoce solo claves del proyecto', () => {
+    const pattern = new RegExp(defaultJiraConfig('DEMO').idPattern);
+    expect(pattern.test('DEMO-45')).toBe(true);
+    expect(pattern.test('DEMO-x')).toBe(false);
+    expect(pattern.test('OTRO-45')).toBe(false);
+  });
+
+  it('acepta los campos nuevos y conserva sus valores', () => {
+    const jira = {
+      projectKey: 'DEMO',
+      boardId: '12',
+      storyPointsField: 'customfield_10016',
+      blockLinkType: 'Bloquea',
+      doneStatuses: ['Done', 'Released'],
+      idPattern: '^(DEMO|OPS)-[0-9]+$',
+      writeEnabled: true,
+    };
+    expect(JiraConfig.parse(jira)).toEqual(jira);
+  });
+
+  it.each([
+    { boardId: '' },
+    { boardId: 'abc' },
+    { boardId: 12 },
+    { storyPointsField: 'campo con espacios' },
+    { blockLinkType: '' },
+    { doneStatuses: [''] },
+    { doneStatuses: 'Done' },
+    { idPattern: '(' },
+    { idPattern: '' },
+    { idPattern: 'a'.repeat(201) },
+    { writeEnabled: 'si' },
+  ])('rechaza %o', (field) => {
+    expect(JiraConfig.safeParse({ projectKey: 'DEMO', ...field }).success).toBe(false);
   });
 });
 

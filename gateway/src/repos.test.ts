@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Db } from '@atalaya/core';
-import { Repo, RepoListResponse, defaultRepoConfig } from '@atalaya/contracts';
+import { Repo, RepoListResponse, defaultRepoConfig, defaultJiraConfig } from '@atalaya/contracts';
 import { buildApp } from './app.js';
 import { createTestDb } from './test-db.js';
 import { fakeGitHub } from './test-github.js';
@@ -117,7 +117,7 @@ describe('repos', () => {
       const config = {
         ...withTool,
         github: { defaultBranch: 'main' },
-        jira: { projectKey: 'ATAL' },
+        jira: defaultJiraConfig('ATAL'),
       };
       const migrationsBefore = db.prepare('SELECT count(*) AS n FROM core_migrations').get();
       db.prepare("UPDATE gateway_repos SET updated_at = '2000-01-01 00:00:00' WHERE id = ?").run(

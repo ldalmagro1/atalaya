@@ -2,6 +2,7 @@ import {
   GitHubStatus,
   InvalidSettingsResponse,
   JiraCheckResult,
+  JiraOptionsResponse,
   Repo,
   RepoCheckResult,
   RepoDetailView,
@@ -214,6 +215,8 @@ export const api = {
     apiPost(`/repos/${id}/github/check`, RepoCheckResult),
   checkJira: (id: number, projectKey: string): Promise<JiraCheckResult> =>
     apiPost(`/repos/${id}/jira/check`, JiraCheckResult, { projectKey }),
+  jiraOptions: (id: number, signal?: AbortSignal): Promise<JiraOptionsResponse> =>
+    apiGet(`/repos/${id}/jira/options`, JiraOptionsResponse, signal),
   saveRepoConfig: (id: number, config: RepoConfig): Promise<Repo> =>
     apiPut(`/repos/${id}/config`, Repo, config),
   saveRepoTool: (

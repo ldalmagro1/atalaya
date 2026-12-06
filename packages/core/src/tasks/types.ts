@@ -1,0 +1,41 @@
+import type {
+  RepoConfig,
+  SprintHistory,
+  TaskBoard,
+  TaskIssue,
+  TaskIssueChanges,
+  TaskIssueDraft,
+  TaskLink,
+  TaskQuery,
+  TaskSearchResult,
+  TaskSprint,
+  TaskSprintState,
+} from '@atalaya/contracts';
+
+/**
+ * Única puerta de las herramientas al backlog: no saben si detrás hay Jira u otro proveedor.
+ * Cada operación recibe la configuración del repositorio y falla con `AppError`.
+ *
+ * La interfaz está completa desde ATAL-45, pero solo `listBoards` funciona: el resto responde
+ * 501 `TASK_OPERATION_NOT_AVAILABLE` hasta su historia.
+ */
+export interface TaskProvider {
+  // Lectura de issues (ATAL-46).
+  searchIssues(config: RepoConfig, query: TaskQuery): Promise<TaskSearchResult>;
+  getIssue(config: RepoConfig, key: string): Promise<TaskIssue>;
+
+  // Tableros y sprints (ATAL-47).
+  listBoards(config: RepoConfig): Promise<TaskBoard[]>;
+  listSprints(config: RepoConfig, options?: { state?: TaskSprintState }): Promise<TaskSprint[]>;
+  getSprintIssues(config: RepoConfig, sprintId: string): Promise<TaskIssue[]>;
+  getSprintHistory(config: RepoConfig, options?: { lastClosed?: number }): Promise<SprintHistory[]>;
+
+  // Escritura (ATAL-49): solo desde la web, con vista previa y confirmación.
+  createIssue(config: RepoConfig, draft: TaskIssueDraft): Promise<TaskIssue>;
+  updateIssue(config: RepoConfig, key: string, changes: TaskIssueChanges): Promise<void>;
+  createLink(config: RepoConfig, key: string, link: TaskLink): Promise<void>;
+  deleteLink(config: RepoConfig, key: string, link: TaskLink): Promise<void>;
+  moveIssuesToSprint(config: RepoConfig, sprintId: string, keys: string[]): Promise<void>;
+  moveIssuesToBacklog(config: RepoConfig, keys: string[]): Promise<void>;
+  transitionIssue(config: RepoConfig, key: string, statusName: string): Promise<void>;
+}

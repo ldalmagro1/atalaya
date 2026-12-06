@@ -8,7 +8,7 @@ import {
   registerErrorHandling,
   type Db,
   type GitHubApi,
-  type JiraProvider,
+  type JiraSetup,
 } from '@atalaya/core';
 import { PUBLIC_ORIGIN } from '@atalaya/contracts';
 import type { JWTVerifyGetKey } from 'jose';
@@ -63,7 +63,7 @@ export interface BuildAppOptions {
   /** Credenciales de Jira; sin ellas (y sin `jiraProvider`) `jira/check` responde 503. */
   jira?: JiraCredentials | null;
   /** Proveedor de Jira falso para los tests (evita la red). */
-  jiraProvider?: JiraProvider;
+  jiraProvider?: JiraSetup;
   healthTimeoutMs?: number;
   proxyTimeoutMs?: number;
   /** Valores de `Host` aceptados (ver `allowedHosts`); sin ellos no se comprueba (tests). */

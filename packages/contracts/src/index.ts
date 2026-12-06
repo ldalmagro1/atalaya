@@ -41,5 +41,6 @@ export * from './pulls.js';
 export * from './repoConfig.js';
 export * from './review.js';
 export * from './system.js';
+export * from './tasks.js';
 export * from './tools.js';
 export * from './mcp.js';
