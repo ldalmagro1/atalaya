@@ -567,8 +567,11 @@ function Invoke-SecretosDelServicio([string]$node) {
     if (-not $cuenta) { throw "No existe la cuenta ${cuentaServicios}: primero npm run servicio:instalar." }
     Push-Location $raiz
     try {
-        $directorio = (& $node --import tsx scripts\secretos.ts ruta-equipo | Select-Object -First 1)
-        if ($LASTEXITCODE -ne 0 -or -not $directorio) { throw 'No se pudo calcular la carpeta de secretos.' }
+        # Se junta toda la salida: con "Select-Object -First 1" PowerShell corta el proceso antes de
+        # que termine y deja $LASTEXITCODE en -1, aunque la ruta haya salido bien.
+        $salida = @(& $node --import tsx scripts\secretos.ts ruta-equipo)
+        if ($LASTEXITCODE -ne 0 -or -not $salida) { throw 'No se pudo calcular la carpeta de secretos.' }
+        $directorio = "$($salida[-1])".Trim()
         Initialize-CarpetaDeSecretos $directorio $cuenta.SID.Value
         $argumentos = @('--import', 'tsx', 'scripts\secretos.ts', $Operacion)
         if ($Secreto) { $argumentos += $Secreto }
