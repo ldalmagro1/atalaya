@@ -6,8 +6,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 const REPO_ROOT = resolve(import.meta.dirname, '..', '..', '..', '..');
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'coverage', '.claude']);
 const SOURCE_FILE = /\.(ts|tsx|js|jsx|mjs|cjs|mts|cts)$/;
-/** Ruta de la API REST de Jira: solo `packages/core/src/jira/` puede construir esas URLs. */
-const JIRA_API = /\/rest\/api\/\d/;
+/** Rutas de las API de Jira: solo `packages/core/src/jira/` puede construir esas URLs. */
+const JIRA_API = /\/rest\/(?:api|agile)\/\d/;
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -50,6 +50,10 @@ describe('aislamiento de la API de Jira', () => {
     expect(findJiraApiViolations(root)).toEqual([]);
 
     writeFileSync(join(root, 'gateway', 'src', 'malo.ts'), call);
+    expect(findJiraApiViolations(root)).toEqual([join('gateway', 'src', 'malo.ts')]);
+
+    const agile = "fetch('https://ejemplo.atlassian.net/rest/agile/1.0/board');\n";
+    writeFileSync(join(root, 'gateway', 'src', 'malo.ts'), agile);
     expect(findJiraApiViolations(root)).toEqual([join('gateway', 'src', 'malo.ts')]);
   });
 });

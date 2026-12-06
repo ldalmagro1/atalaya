@@ -1,7 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Repo, ResolvedToolConfig } from '@atalaya/contracts';
+import {
+  defaultJiraConfig,
+  type JiraOptionsResponse,
+  type Repo,
+  type ResolvedToolConfig,
+} from '@atalaya/contracts';
 import {
   apiError,
   fakeGateway,
@@ -122,7 +127,7 @@ describe('sección Jira', () => {
     await jira.findByText('La cuenta accede al proyecto.');
     await userEvent.click(button(jira, 'Guardar'));
     expect(await jira.findByText('Proyecto vinculado.')).toBeTruthy();
-    expect(state.repo.config.jira).toEqual({ projectKey: 'DEMO' });
+    expect(state.repo.config.jira).toEqual(defaultJiraConfig('DEMO'));
   });
 
   it('rechaza una clave mal formada sin llamar al gateway', async () => {
@@ -147,7 +152,7 @@ describe('sección Jira', () => {
 
   it('desvincula', async () => {
     const repo = fakeRepo();
-    repo.config.jira = { projectKey: 'DEMO' };
+    repo.config.jira = defaultJiraConfig('DEMO');
     const { state } = setup({ repo });
     const jira = await section('Jira');
     await userEvent.click(await jira.findByRole('button', { name: 'Desvincular' }));
@@ -157,7 +162,7 @@ describe('sección Jira', () => {
 
   it('sin Jira configurado muestra el motivo en vez del formulario y deja desvincular', async () => {
     const repo = fakeRepo();
-    repo.config.jira = { projectKey: 'DEMO' };
+    repo.config.jira = defaultJiraConfig('DEMO');
     setup({
       repo,
       routes: { 'GET /api/health': () => jsonResponse({ ...healthyBody, jiraConfigured: false }) },
@@ -166,6 +171,155 @@ describe('sección Jira', () => {
     expect(await jira.findByText('Falta configurar Jira.')).toBeTruthy();
     expect(jira.queryByLabelText('Clave del proyecto')).toBeNull();
     expect(button(jira, 'Desvincular')).toBeTruthy();
+  });
+});
+
+describe('configuración del proyecto de Jira', () => {
+  const options: JiraOptionsResponse = {
+    boards: [
+      { id: '1', name: 'Tablero demo', type: 'scrum' },
+      { id: '7', name: 'Soporte', type: 'kanban' },
+    ],
+    pointsField: { id: 'customfield_10016', name: 'Story point estimate' },
+    linkTypes: [
+      { name: 'Relates', inward: 'relates to', outward: 'relates to' },
+      { name: 'Impide', inward: 'is blocked by', outward: 'blocks' },
+    ],
+    statuses: [
+      { name: 'To Do', category: 'todo' },
+      { name: 'Done', category: 'done' },
+    ],
+  };
+  const route = 'GET /api/repos/1/jira/options';
+  const linked = (jira = defaultJiraConfig('DEMO')) => {
+    const repo = fakeRepo();
+    repo.config.jira = jira;
+    return repo;
+  };
+  const withOptions = (repo = linked()) =>
+    setup({ repo, routes: { [route]: () => jsonResponse(options) } });
+  const boardList = async () =>
+    (await section('Jira')).findByLabelText<HTMLSelectElement>('Tablero de los sprints');
+
+  it('muestra la escritura apagada y nada que guardar', async () => {
+    withOptions();
+    await boardList();
+    const jira = await section('Jira');
+    expect(
+      jira.getByRole('switch', { name: 'Escritura en Jira' }).getAttribute('aria-checked'),
+    ).toBe('false');
+    expect(jira.getByText(/Cada cambio se confirma antes de aplicarse/)).toBeTruthy();
+    expect(button(jira, 'Guardar configuración').disabled).toBe(true);
+    // Los puntos, el vínculo y el formato de las claves no se eligen.
+    expect(jira.queryAllByRole('combobox')).toHaveLength(1);
+    expect(jira.queryAllByRole('textbox')).toHaveLength(1);
+  });
+
+  it('guarda lo elegido y completa solo los puntos y el vínculo de bloqueo', async () => {
+    const { state, view } = withOptions();
+    await userEvent.selectOptions(await boardList(), 'Soporte (Kanban)');
+    const jira = await section('Jira');
+    await userEvent.click(jira.getByRole('checkbox', { name: /Done/ }));
+    await userEvent.click(jira.getByRole('switch', { name: 'Escritura en Jira' }));
+    await userEvent.click(button(jira, 'Guardar configuración'));
+    expect(await jira.findByText('Configuración de Jira guardada.')).toBeTruthy();
+    expect(state.repo.config.jira).toEqual({
+      ...defaultJiraConfig('DEMO'),
+      boardId: '7',
+      storyPointsField: 'customfield_10016',
+      blockLinkType: 'Impide',
+      doneStatuses: ['Done'],
+      writeEnabled: true,
+    });
+
+    view.unmount();
+    renderApp('/repos/1/settings');
+    expect((await boardList()).value).toBe('7');
+  });
+
+  it('desmarcar lo recién marcado no deja nada que guardar', async () => {
+    withOptions();
+    await boardList();
+    const jira = await section('Jira');
+    const done = jira.getByRole('checkbox', { name: /Done/ });
+    await userEvent.click(done);
+    expect(button(jira, 'Guardar configuración').disabled).toBe(false);
+    await userEvent.click(done);
+    expect(button(jira, 'Guardar configuración').disabled).toBe(true);
+  });
+
+  it('conserva y avisa lo guardado que Jira ya no informa', async () => {
+    withOptions(linked({ ...defaultJiraConfig('DEMO'), boardId: '99', doneStatuses: ['Viejo'] }));
+    const list = await boardList();
+    expect(list.value).toBe('99');
+    expect(list.selectedOptions[0]?.textContent).toContain('no figura en Jira');
+    const jira = await section('Jira');
+    expect(jira.getByRole<HTMLInputElement>('checkbox', { name: /Viejo/ }).checked).toBe(true);
+  });
+
+  it('sin vínculo que se lea «blocked by» ni campo de puntos, quedan Blocks y sin campo', async () => {
+    const { state } = setup({
+      repo: linked(),
+      routes: { [route]: () => jsonResponse({ ...options, pointsField: null, linkTypes: [] }) },
+    });
+    await userEvent.selectOptions(await boardList(), 'Tablero demo (Scrum)');
+    const jira = await section('Jira');
+    await userEvent.click(button(jira, 'Guardar configuración'));
+    await jira.findByText('Configuración de Jira guardada.');
+    expect(state.repo.config.jira).toMatchObject({
+      storyPointsField: null,
+      blockLinkType: 'Blocks',
+    });
+  });
+
+  it('si Jira falla al leer las opciones lo informa y deja reintentar', async () => {
+    let calls = 0;
+    setup({
+      repo: linked(),
+      routes: {
+        [route]: () => (calls++ === 0 ? apiError(502, 'JIRA_AUTH') : jsonResponse(options)),
+      },
+    });
+    const jira = await section('Jira');
+    expect(await jira.findByText(/JIRA_AUTH/)).toBeTruthy();
+    await userEvent.click(button(jira, 'Reintentar'));
+    expect(await boardList()).toBeTruthy();
+  });
+
+  it('no guarda si el proyecto vinculado cambió entretanto', async () => {
+    const { state } = withOptions();
+    await userEvent.selectOptions(await boardList(), 'Soporte (Kanban)');
+    state.repo = { ...state.repo, config: { ...state.repo.config, jira: null } };
+    const jira = await section('Jira');
+    await userEvent.click(button(jira, 'Guardar configuración'));
+    expect(await jira.findByText(/cambió entretanto/)).toBeTruthy();
+    expect(state.repo.config.jira).toBeNull();
+  });
+
+  it('al vincular otro proyecto la configuración vuelve a los valores por defecto', async () => {
+    const { state } = setup({
+      repo: linked({ ...defaultJiraConfig('DEMO'), boardId: '7', writeEnabled: true }),
+      routes: {
+        [route]: () => jsonResponse(options),
+        'POST /api/repos/1/jira/check': () =>
+          jsonResponse({
+            ok: true,
+            projectKey: 'OTRO',
+            projectName: 'Otro',
+            message: 'La cuenta accede al proyecto.',
+          }),
+      },
+    });
+    await boardList();
+    const jira = await section('Jira');
+    const input = jira.getByLabelText('Clave del proyecto');
+    await userEvent.clear(input);
+    await userEvent.type(input, 'OTRO');
+    await userEvent.click(button(jira, 'Verificar'));
+    await jira.findByText('La cuenta accede al proyecto.');
+    await userEvent.click(button(jira, 'Guardar'));
+    expect(await jira.findByRole('heading', { name: 'Configuración de OTRO' })).toBeTruthy();
+    expect(state.repo.config.jira).toEqual(defaultJiraConfig('OTRO'));
   });
 });
 

@@ -1,11 +1,12 @@
 import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
-import { JiraProjectKey, type Repo } from '@atalaya/contracts';
+import { JiraProjectKey, defaultJiraConfig, type Repo } from '@atalaya/contracts';
 import { api } from '../api/client';
 import { describeApiError } from '../api/errorMessages';
 import { usePlatform } from '../hooks/usePlatform';
 import { Button } from './Button';
 import { Notice } from './Notice';
+import { RepoJiraOptions } from './RepoJiraOptions';
 import { SettingsSection } from './SettingsSection';
 import { Spinner } from './Spinner';
 import { fieldClass } from './fieldClass';
@@ -21,7 +22,8 @@ export function RepoJiraSettings({ repo, onSaved }: { repo: Repo; onSaved: () =>
   const { health } = usePlatform();
   const inputId = useId();
   const errorId = useId();
-  const [linked, setLinked] = useState(repo.config.jira?.projectKey ?? null);
+  const [jira, setJira] = useState(repo.config.jira);
+  const linked = jira?.projectKey ?? null;
   const [value, setValue] = useState(linked ?? '');
   const [verified, setVerified] = useState<{ key: string; message: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -59,11 +61,15 @@ export function RepoJiraSettings({ repo, onSaved }: { repo: Repo; onSaved: () =>
     try {
       // La ruta reemplaza la config entera: se relee para no pisar lo guardado entretanto.
       const { config } = await api.repo(repo.id);
-      await api.saveRepoConfig(repo.id, {
-        ...config,
-        jira: projectKey === null ? null : { projectKey },
-      });
-      setLinked(projectKey);
+      // Tablero, estados y escritura son de un proyecto: con otra clave se empieza de nuevo.
+      const next =
+        projectKey === null
+          ? null
+          : config.jira?.projectKey === projectKey
+            ? config.jira
+            : defaultJiraConfig(projectKey);
+      await api.saveRepoConfig(repo.id, { ...config, jira: next });
+      setJira(next);
       setValue(projectKey ?? '');
       setDone(projectKey === null ? 'Proyecto desvinculado.' : 'Proyecto vinculado.');
       onSaved();
@@ -155,6 +161,18 @@ export function RepoJiraSettings({ repo, onSaved }: { repo: Repo; onSaved: () =>
       )}
       {verified && <Notice variant="success">{verified.message}</Notice>}
       {done && <Notice variant="success">{done}</Notice>}
+
+      {configured && jira && (
+        <RepoJiraOptions
+          key={jira.projectKey}
+          repoId={repo.id}
+          initial={jira}
+          onSaved={(updated) => {
+            setJira(updated);
+            onSaved();
+          }}
+        />
+      )}
     </SettingsSection>
   );
 }

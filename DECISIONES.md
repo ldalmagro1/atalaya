@@ -454,3 +454,18 @@ En producción, con el servicio corriendo, `npm run actualizar` fallaba siempre 
 - **Se quita `deliverable` del contrato.** Todo archivo se puede entregar.
 - **Checkboxes.** «Negro» y «blanco» son `text-950` y `background-50`, que se invierten solos entre temas. La casilla es un componente propio (`Checkbox`) porque el tilde nativo no admite los tokens.
 - **Sin dependencias nuevas.**
+
+## ATAL-45
+
+- **`TaskProvider` completo desde ahora (elegido por Lucas).** Solo `listBoards` funciona; el resto responde 501 `TASK_OPERATION_NOT_AVAILABLE` sin llamar a Jira. `SprintHistory` y los tipos de escritura se declaran ya y ATAL-47 y ATAL-49 pueden ajustarlos.
+- **Jira queda detrás de dos interfaces.** Las herramientas usan `TaskProvider` (`createTaskProvider`); el gateway, además, `JiraSetup` para `jira/check` y las opciones. Un test falla si una herramienta importa algo de Jira, y el de ATAL-17 cubre también la API Agile.
+- **Ids de texto en el modelo neutral,** también `config.jira.boardId`, pensando en otro proveedor (SE-001).
+- **Tableros `simple` (elegido por Lucas).** Los de proyectos administrados por el equipo se clasifican pidiendo sus sprints: si Jira los admite es `scrum`; con un 400, `kanban`. Otro fallo es un error, no se adivina.
+- **El campo de puntos no se elige (pedido por Lucas; cambia la historia y su cuarto criterio).** Es siempre el campo personalizado numérico llamado `Story point estimate`; las opciones lo devuelven en `pointsField`. Un proyecto que use `Story Points` u otro queda sin puntos, y la pantalla no lo avisa.
+- **El vínculo de bloqueo tampoco (pedido por Lucas; cambia la historia y su cuarto criterio).** Es el que se lee «blocked by», con preferencia por `Blocks`; si ninguno, `Blocks`.
+- **El patrón de ID no está en la pantalla (pedido por Lucas; cambia la historia).** Queda el valor por defecto; solo se cambia por la API.
+- **Puntos y vínculo se guardan junto con lo demás.** No habilitan solos el botón: se completan al guardar la sección. Un repo en el que no se guardó nunca sigue con `storyPointsField: null`.
+- **Cambiar de proyecto reinicia `config.jira`,** incluida la escritura. Lo hace la web; `PUT config` guarda lo que recibe.
+- **Las opciones son del proyecto ya vinculado:** primero se guarda la clave. Un valor guardado que Jira ya no informa se muestra y se conserva.
+- **Compatibilidad sin migración.** Los valores por defecto los pone zod al leer; `version` sigue en 1.
+- **Sin dependencias nuevas.**

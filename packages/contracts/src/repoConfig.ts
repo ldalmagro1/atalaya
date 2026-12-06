@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { TaskBoard, TaskStatus } from './tasks.js';
 
 /** Id de herramienta: minúsculas, números y guion bajo (igual que en el gateway). */
 export const ToolId = z.string().regex(/^[a-z][a-z0-9_]*$/);
@@ -12,6 +13,71 @@ export type ToolConfig = z.infer<typeof ToolConfig>;
 
 /** Clave de un proyecto de Jira, p. ej. `ATAL`. */
 export const JiraProjectKey = z.string().regex(/^[A-Z][A-Z0-9]+$/);
+
+/** Tipo de vínculo que cuenta como bloqueo si no se elige otro. */
+export const DEFAULT_BLOCK_LINK_TYPE = 'Blocks';
+
+export const MAX_JIRA_ID_PATTERN_CHARS = 200;
+
+/** Formato de ID por defecto: la clave del proyecto, un guion y un número. */
+export function defaultJiraIdPattern(projectKey: string): string {
+  return `^${projectKey}-\\d+$`;
+}
+
+function isRegExp(pattern: string): boolean {
+  try {
+    new RegExp(pattern);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Formato de ID de un issue, como expresión regular. */
+export const JiraIdPattern = z
+  .string()
+  .min(1)
+  .max(MAX_JIRA_ID_PATTERN_CHARS, `No puede superar los ${MAX_JIRA_ID_PATTERN_CHARS} caracteres.`)
+  .refine(isRegExp, 'No es una expresión regular válida.');
+
+const jiraName = z.string().min(1).max(255);
+
+/**
+ * Vínculo de un repositorio con Jira y las particularidades de la instancia. Todo salvo
+ * `projectKey` tiene valor por defecto, así que lo guardado antes sigue siendo válido.
+ */
+export const JiraConfig = z
+  .object({
+    projectKey: JiraProjectKey,
+    /** Tablero de donde salen los sprints. */
+    boardId: z
+      .string()
+      .regex(/^[1-9]\d{0,17}$/)
+      .nullable()
+      .default(null),
+    /** Campo personalizado de puntos; cambia en cada instancia. */
+    storyPointsField: z
+      .string()
+      .regex(/^[A-Za-z][A-Za-z0-9_]{0,99}$/)
+      .nullable()
+      .default(null),
+    blockLinkType: jiraName.default(DEFAULT_BLOCK_LINK_TYPE),
+    /** Estados que cuentan como terminados; vacío usa la categoría `done`. */
+    doneStatuses: z.array(jiraName).max(100).default([]),
+    idPattern: JiraIdPattern.optional(),
+    /** Habilita el servicio de escritura en Jira (ATAL-49). */
+    writeEnabled: z.boolean().default(false),
+  })
+  .transform((jira) => ({
+    ...jira,
+    idPattern: jira.idPattern ?? defaultJiraIdPattern(jira.projectKey),
+  }));
+export type JiraConfig = z.infer<typeof JiraConfig>;
+
+/** Configuración de Jira recién vinculada: todo por defecto, sin escritura. */
+export function defaultJiraConfig(projectKey: string): JiraConfig {
+  return JiraConfig.parse({ projectKey });
+}
 
 /** Máximo del contexto de un repositorio. */
 export const MAX_REPO_CONTEXT_CHARS = 50_000;
@@ -57,7 +123,7 @@ export const RepoConfig = z.object({
       `No puede superar los ${MAX_REPO_DESCRIPTION_CHARS} caracteres.`,
     )
     .optional(),
-  jira: z.object({ projectKey: JiraProjectKey }).nullable(),
+  jira: JiraConfig.nullable(),
   tools: z.record(ToolId, ToolConfig),
 });
 export type RepoConfig = z.infer<typeof RepoConfig>;
@@ -149,3 +215,14 @@ export const JiraCheckResult = z.object({
   message: z.string(),
 });
 export type JiraCheckResult = z.infer<typeof JiraCheckResult>;
+
+/** Respuesta de `GET /api/repos/:id/jira/options`: lo que se puede elegir en la configuración. */
+export const JiraOptionsResponse = z.object({
+  boards: z.array(TaskBoard),
+  /** El campo «Story point estimate», de donde salen los puntos; `null` si Jira no lo tiene. */
+  pointsField: z.object({ id: z.string(), name: z.string() }).nullable(),
+  linkTypes: z.array(z.object({ name: z.string(), inward: z.string(), outward: z.string() })),
+  /** Estados del proyecto, sin repetir. */
+  statuses: z.array(TaskStatus),
+});
+export type JiraOptionsResponse = z.infer<typeof JiraOptionsResponse>;

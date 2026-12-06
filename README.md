@@ -261,6 +261,24 @@ Cada repositorio tiene una sección por herramienta (`enabled` y `settings`) que
 
 El repositorio guarda además dos textos en Markdown: `context` (hasta 50000 caracteres, nace con una plantilla), que las herramientas leen con `GET /internal/repos/:owner/:name` y solo se escribe desde la web, y `description` (hasta 5000), que su página muestra cuando no hay `README.md`. `GET /api/repos/:id/readme` entrega ese archivo de la rama por defecto, o `content: null`. `POST /api/repos/:id/jira/check` comprueba la clave de `{ "projectKey": "…" }` sin guardarla o, sin body, la ya vinculada.
 
+### Jira
+
+`config.jira` es `null` o el vínculo con un proyecto. Solo `projectKey` es obligatorio; el resto tiene valor por defecto:
+
+| Campo              | Por defecto          | Cómo se completa en la web                                        |
+| ------------------ | -------------------- | ----------------------------------------------------------------- |
+| `projectKey`       |                      | Se escribe, se verifica y se guarda                               |
+| `boardId`          | `null`               | Lista de tableros del proyecto                                    |
+| `doneStatuses`     | `[]` (categoría)     | Casillas con los estados del proyecto                             |
+| `writeEnabled`     | `false`              | Interruptor **Escritura en Jira**                                 |
+| `storyPointsField` | `null`               | Solo: el campo `Story point estimate`, al guardar la sección      |
+| `blockLinkType`    | `Blocks`             | Solo: el vínculo que se lee «is blocked by», al guardar           |
+| `idPattern`        | `^<projectKey>-\d+$` | No está en la pantalla; se cambia con `PUT /api/repos/:id/config` |
+
+`GET /api/repos/:id/jira/options` devuelve lo que se puede elegir para el proyecto vinculado: `boards`, `pointsField`, `linkTypes` y `statuses`. Solo lee de Jira. Responde con los errores de `jira/check` (`JIRA_AUTH`, `JIRA_PROJECT_NOT_FOUND`, 503 sin credenciales) y 400 `JIRA_NOT_LINKED` sin vínculo.
+
+Las herramientas no conocen Jira: usan `TaskProvider` (`createTaskProvider` de `@atalaya/core`) y el modelo neutral de `packages/contracts/src/tasks.ts`. Por ahora solo funciona `listBoards`; las demás operaciones responden 501 `TASK_OPERATION_NOT_AVAILABLE` hasta ATAL-46, ATAL-47 y ATAL-49.
+
 ## Lectura de GitHub
 
 Las herramientas leen repositorios y pull requests con `RepoProvider` (`GitHubRepoProvider` de `@atalaya/core`), nunca con Octokit. Cada proceso la crea con `createGitHubClient` y el token de su `config.ts`, después de llamar a `runCoreMigrations(db)`. La única escritura posible es `createCommentReview`, que siempre publica con `event: 'COMMENT'`.

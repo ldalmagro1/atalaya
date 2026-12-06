@@ -1,9 +1,9 @@
 import type { JiraCheckResult } from '@atalaya/contracts';
-import type { JiraProvider } from './types.js';
+import type { JiraSetup } from './types.js';
 
 /** Verifica que el proyecto exista y sea accesible; si no, `getProject` lanza `AppError`. */
 export async function checkJiraProject(
-  jira: JiraProvider,
+  jira: Pick<JiraSetup, 'getProject'>,
   projectKey: string,
 ): Promise<JiraCheckResult> {
   const project = await jira.getProject(projectKey);
