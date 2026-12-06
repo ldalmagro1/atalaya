@@ -251,8 +251,8 @@ export function createIssueWriter({ request, issues }: IssueWriterOptions): Issu
       const other = otherKeyOf(link);
       const shape = linkShape(jira, link.type);
       // `inwardIssue` es el origen del vínculo y `outwardIssue` su destino; en un vínculo «es
-      // bloqueado por» se invierten. Como el sentido no se puede probar sin escribir en Jira,
-      // se lo comprueba leyendo el vínculo recién creado.
+      // bloqueado por» se invierten (probado contra Jira real, ATAL-49). Igual se lee el vínculo
+      // recién creado: si una instancia lo interpretara al revés, falla en lugar de dejarlo mal.
       const [from, to] = shape.direction === 'inward' ? [other, key] : [key, other];
       const body = {
         type: { name: shape.name },
