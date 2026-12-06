@@ -47,46 +47,18 @@ describe('página de repositorio', () => {
     expect(screen.queryByText(/herramientas habilitadas/)).toBeNull();
   });
 
-  it('fija los dos botones de GitHub juntos abajo a la derecha, sin borde', async () => {
+  it('fija «Ver en GitHub» y la configuración abajo a la derecha, sin «Verificar acceso»', async () => {
     fakeGateway(detail({ toolsResolved: {} }));
     renderApp('/repos/1');
     const link = await screen.findByRole('link', { name: 'Ver en GitHub' });
-    const button = screen.getByRole('button', { name: 'Verificar acceso a GitHub' });
+    const settings = screen.getByRole('link', { name: 'Configuración del repositorio' });
     expect(link.getAttribute('href')).toBe('https://github.com/octo-ejemplo/demo');
-    expect(link.parentElement).toBe(button.parentElement);
+    expect(settings.getAttribute('href')).toBe('/repos/1/settings');
+    expect(link.parentElement).toBe(settings.parentElement);
     expect(link.parentElement?.className).toContain('fixed bottom-2 right-3');
-    for (const control of [link, button]) {
-      expect(control.className).toContain('text-base');
-      expect(control.className).not.toMatch(/\bborder\b/);
-    }
-  });
-
-  it('al verificar el acceso vuelve a leer el repo y muestra la rama por defecto', async () => {
-    let checked = false;
-    fakeGateway({
-      'GET /api/repos/1': () => {
-        const repo = fakeRepo();
-        if (checked) repo.config.github.defaultBranch = 'principal';
-        return jsonResponse(repo);
-      },
-      'POST /api/repos/1/github/check': () => {
-        checked = true;
-        return jsonResponse({
-          ok: true,
-          repoFound: true,
-          canReadPulls: true,
-          canReadContents: true,
-          canWritePulls: 'unverified',
-          defaultBranch: 'principal',
-          message: 'Acceso verificado.',
-        });
-      },
-    });
-    renderApp('/repos/1');
-    await userEvent.click(await screen.findByRole('button', { name: 'Verificar acceso a GitHub' }));
-    expect(await screen.findByText('principal')).toBeTruthy();
-    // El resultado sigue a la vista después de releer el repo.
-    expect(screen.getByText('Acceso verificado.')).toBeTruthy();
+    expect(link.className).toContain('text-base');
+    expect(link.className).not.toMatch(/border/);
+    expect(screen.queryByRole('button', { name: 'Verificar acceso a GitHub' })).toBeNull();
   });
 
   it.each(['/repos/abc', '/repos/0', '/repos/1.5', '/repos/99999999999999999999'])(

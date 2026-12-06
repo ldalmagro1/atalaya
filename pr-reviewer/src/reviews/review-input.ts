@@ -5,6 +5,7 @@ import { reviewDocument } from '../mcp/document.js';
 import type { Block } from '../mcp/parts.js';
 import { loadFileContents } from '../pulls/contents.js';
 import { relatedHistory } from './history.js';
+import { loadPreviousReview } from './previous.js';
 import type { ReviewStore } from './store.js';
 
 export interface ReviewInputOptions {
@@ -31,7 +32,10 @@ export async function buildReviewInput(options: ReviewInputOptions): Promise<Blo
     files: included,
     maxChars: options.maxFileChars,
   });
-  const history = relatedHistory(store.acceptedHistory(ref), {
+  const previous = await loadPreviousReview({ store, provider, ref, pull });
+  // La revisión anterior de este mismo PR va en su propio bloque, con más detalle.
+  const otherPulls = store.acceptedHistory(ref).filter((review) => review.prNumber !== pull.number);
+  const history = relatedHistory(otherPulls, {
     // Un lockfile compartido no vincula dos PRs, salvo que se haya pedido revisarlo. El Markdown
     // no vincula nunca: archivos como un registro de decisiones cambian en casi todos.
     files: new Set(
@@ -46,6 +50,7 @@ export async function buildReviewInput(options: ReviewInputOptions): Promise<Blo
     context: repo.config.context,
     pull,
     history,
+    previous,
     focusNote,
     files: included,
     contents,

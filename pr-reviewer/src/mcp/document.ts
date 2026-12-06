@@ -2,12 +2,15 @@ import type { PullDetail, PullFile } from '@atalaya/core';
 import { annotatePatch } from '../diff/annotate.js';
 import { TRUNCATION_MARK, type FileContent } from '../pulls/contents.js';
 import type { HistoryEntry } from '../reviews/history.js';
+import type { PreviousReview } from '../reviews/previous.js';
 import { attribute, block, neutralize, type Block } from './parts.js';
 
 export interface ReviewDocumentInput {
   context: string;
   pull: PullDetail;
   history: HistoryEntry[];
+  /** La revisión anterior de este mismo PR; `null` si es la primera. */
+  previous: PreviousReview | null;
   focusNote: string | null;
   files: PullFile[];
   /** En el mismo orden que `files`. */
@@ -34,12 +37,86 @@ export function fileBlock(file: PullFile, content: string | null): Block {
   );
 }
 
+const FINDING_STATUS = {
+  accepted: 'aceptado por el usuario',
+  pending: 'sin decidir',
+  discarded: 'descartado por el usuario',
+} as const;
+
+const SHORT_SHA = 7;
+/** Commits que se nombran de los que llegaron después de la revisión anterior. */
+export const MAX_LISTED_COMMITS = 30;
+
+/** Lo que se revisó la vez anterior: su resumen y cada hallazgo con lo que decidió el usuario. */
+function previousReviewBlock(previous: PreviousReview): Block {
+  const findings = previous.findings.map((finding) => {
+    const place = finding.file
+      ? ` · ${finding.file}${finding.lineStart === null ? '' : `:${finding.lineStart}`}`
+      : '';
+    return `- [${FINDING_STATUS[finding.status]}] ${finding.severity}${place} · ${finding.title}`;
+  });
+  return block('previous_review', [
+    neutralize(
+      [
+        `Revisión #${previous.id} (${previous.createdAt.slice(0, 10)}) del commit ${previous.headSha} · riesgo: ${previous.risk} · ${previous.published ? 'publicada' : 'borrador sin publicar'}`,
+        `resumen: ${previous.summary}`,
+        findings.length > 0 ? 'hallazgos:' : 'hallazgos: ninguno',
+        ...findings,
+      ].join('\n'),
+    ),
+  ]);
+}
+
+/** Qué cambió desde esa revisión; con diff anotado solo de los archivos que se entregan. */
+function sinceBlock(previous: PreviousReview, delivered: PullFile[]): Block {
+  const { since } = previous;
+  const sha = previous.headSha.slice(0, SHORT_SHA);
+  if (since.kind === 'unchanged') {
+    return block('changes_since_previous_review', [
+      `El PR no tiene commits nuevos desde la revisión anterior (${sha}).`,
+    ]);
+  }
+  if (since.kind === 'rewritten') {
+    return block('changes_since_previous_review', [
+      `El historial del PR se reescribió (rebase o force-push): el commit ${sha} de la revisión anterior ya no es parte de la rama. No hay una lista de cambios desde entonces; revisá el PR completo.`,
+    ]);
+  }
+  if (since.kind === 'unavailable') {
+    return block('changes_since_previous_review', [
+      `No se pudo comparar el PR con el commit ${sha} de la revisión anterior (${since.code}). Revisá el PR completo.`,
+    ]);
+  }
+
+  const wanted = new Set(delivered.map((file) => file.filename));
+  const touched = new Map(since.files.map((file) => [file.filename, file]));
+  const inDelivery = [...touched.values()].filter((file) => wanted.has(file.filename));
+  const commits = since.commits.slice(0, MAX_LISTED_COMMITS);
+  const rest = since.commits.length - commits.length;
+  return block('changes_since_previous_review', [
+    neutralize(
+      [
+        `Commits nuevos desde ${sha}: ${since.commits.length}${since.truncated ? ' o más (GitHub no entregó todos)' : ''}. Pueden incluir cambios traídos de la rama base.`,
+        ...commits.map((commit) => `- ${commit.sha.slice(0, SHORT_SHA)} ${commit.title}`),
+        ...(rest > 0 ? [`… y ${rest} más`] : []),
+        `Archivos que cambiaron desde entonces: ${touched.size}, de los cuales ${inDelivery.length} se entregan en este pedido.`,
+      ].join('\n'),
+    ),
+    ...inDelivery.map((file) =>
+      block(
+        'file',
+        [block('diff', [neutralize(file.patch ? annotatePatch(file.patch).text : '(sin diff)')])],
+        ` path='${attribute(file.filename)}' status='${file.status}'`,
+      ),
+    ),
+  ]);
+}
+
 /**
  * El texto de un PR para revisar, con lo estable primero. Salvo `repo_context` y `user_focus`,
  * todo viene de terceros y pasa por `neutralize`.
  */
 export function reviewDocument(input: ReviewDocumentInput): Block[] {
-  const { context, pull, history, focusNote, files, contents } = input;
+  const { context, pull, history, previous, focusNote, files, contents } = input;
   const metadata = [
     `título: ${pull.title}`,
     `autor: ${pull.author}`,
@@ -58,6 +135,7 @@ export function reviewDocument(input: ReviewDocumentInput): Block[] {
     block('pr_metadata', [neutralize(metadata)]),
     block('pr_description', [neutralize(pull.body?.trim() || '(sin descripcion)')]),
     ...(history.length > 0 ? [block('review_history', [neutralize(past)])] : []),
+    ...(previous ? [previousReviewBlock(previous), sinceBlock(previous, files)] : []),
     ...(focusNote ? [block('user_focus', [focusNote])] : []),
     block(
       'changed_files',

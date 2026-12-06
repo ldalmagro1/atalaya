@@ -8,7 +8,7 @@ export interface Block {
 }
 
 const SECTION_NAMES =
-  'repo_context|pr_metadata|pr_description|review_history|user_focus|changed_files|file|diff|full_content_at_head|files_without_diff';
+  'repo_context|pr_metadata|pr_description|review_history|previous_review|changes_since_previous_review|user_focus|changed_files|file|diff|full_content_at_head|files_without_diff';
 const SECTION_TAG = new RegExp(`<(\\s*/?\\s*)(?=(?:${SECTION_NAMES})(?![\\w-]))`, 'gi');
 
 /**

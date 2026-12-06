@@ -74,6 +74,7 @@ function fakeProvider(overrides: Partial<RepoProvider> = {}) {
     getPull: vi.fn<RepoProvider['getPull']>(async () => PULL),
     listPullFiles: vi.fn<RepoProvider['listPullFiles']>(async () => FILES),
     getFileContent: vi.fn<RepoProvider['getFileContent']>(unused),
+    compareCommits: vi.fn<RepoProvider['compareCommits']>(unused),
     createCommentReview: vi.fn<RepoProvider['createCommentReview']>(unused),
     ...overrides,
   };

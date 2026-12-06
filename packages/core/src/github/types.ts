@@ -27,6 +27,19 @@ export interface PullFile {
   patch: string | null;
 }
 
+/** Lo que cambió entre dos commits de un repositorio. */
+export interface CommitComparison {
+  /** Cómo está `head` respecto de `base`: `behind` y `diverged` son un rebase o un force-push. */
+  status: 'identical' | 'ahead' | 'behind' | 'diverged';
+  aheadBy: number;
+  /** Los commits de `head` que `base` no tiene, del más antiguo al más nuevo. */
+  commits: { sha: string; title: string }[];
+  /** Archivos que cambian entre `base` y `head`. */
+  files: PullFile[];
+  /** GitHub no entrega todo: hay más commits o archivos de los que llegaron. */
+  truncated: boolean;
+}
+
 export interface InlineComment {
   path: string;
   line: number;
@@ -51,6 +64,8 @@ export interface RepoProvider {
   listPullFiles(ref: RepoRef, number: number): Promise<PullFile[]>;
   /** Contenido de un archivo en un commit; `null` si no hay un archivo legible en esa ruta. */
   getFileContent(ref: RepoRef, path: string, sha: string): Promise<string | null>;
+  /** Qué cambió entre dos commits (shas completos): hasta 300 archivos y 300 commits. */
+  compareCommits(ref: RepoRef, base: string, head: string): Promise<CommitComparison>;
   createCommentReview(
     ref: RepoRef,
     number: number,

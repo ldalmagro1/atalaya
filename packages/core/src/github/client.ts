@@ -17,7 +17,7 @@ export interface GitHubApi {
     get(params: RepoParams & Conditional): Promise<{ data: { default_branch: string } }>;
     getContent(params: RepoParams & Conditional & { path: string; ref?: string }): Promise<unknown>;
     compareCommitsWithBasehead(
-      params: RepoParams & { basehead: string },
+      params: RepoParams & { basehead: string; per_page?: number; page?: number },
     ): Promise<{ data: unknown }>;
   };
   pulls: {
