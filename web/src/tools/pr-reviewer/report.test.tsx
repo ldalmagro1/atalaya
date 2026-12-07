@@ -192,16 +192,15 @@ describe('arreglos sugeridos', () => {
   });
 
   it('la vista previa muestra las líneas que el arreglo elimina', async () => {
-    const finding = suggested({
-      status: 'accepted',
-      suggestedChange: { original: 'console.log(1);', replacement: '' },
-    });
+    // La pestaña tiene un arreglo viejo: manda el que llega con la vista previa.
+    const finding = suggested({ status: 'accepted' });
     const state = statefulReview(fakeReview({ findings: [finding] }));
     reviewerGateway({
       ...state.routes,
       [`POST ${API}/reviews/1/publish/preview`]: () =>
         jsonResponse({
           ...plan,
+          inlineChanges: [{ original: 'console.log(1);', replacement: '' }],
           inline: [
             {
               path: 'src/a.ts',
@@ -217,5 +216,6 @@ describe('arreglos sugeridos', () => {
     expect(await screen.findByText('Arreglo propuesto: elimina estas líneas')).toBeTruthy();
     expect(within(screen.getByRole('dialog')).getByText('- console.log(1);')).toBeTruthy();
     expect(screen.getByText('Explicación en línea.')).toBeTruthy();
+    expect(within(screen.getByRole('dialog')).queryByText('- const viejo = 1;')).toBeNull();
   });
 });

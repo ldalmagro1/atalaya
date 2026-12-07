@@ -640,6 +640,7 @@ Corrige un fallo de ATAL-94 descubierto al instalarlo en `C:\atalaya-prod` (deta
 - **Los bloques `suggestion` del texto libre se publican como texto (elegido por Lucas):** solo `suggested_change` genera sugerencias aplicables. Cambia el saneado de ATAL-9.
 - **«Líneas nuevas del diff»** son las agregadas y las de contexto, como en los comentarios en línea. Se exigen `file`, `line_start` y `line_end` tal como llegan, sin completarlos.
 - **Se guardan las líneas originales** junto al reemplazo, para mostrar el antes y el después sin volver a GitHub.
+- **El antes y el después de la vista previa viajan en su respuesta** (`inlineChanges`, de la misma lectura que el plan), no salen de los hallazgos que la web tiene en memoria. No entran en lo que se envía a GitHub.
 - **Un reemplazo vacío borra las líneas;** el texto del reemplazo no se edita desde la web.
 - **El interruptor se guarda en la base,** porque el `previewHash` se calcula en el servidor.
 - **Aspecto (pedido por Lucas):** etiquetas «Trae un arreglo» y «Arreglos sugeridos», el diff destacado, una línea que aclara que aceptar no cambia el código y, en la vista previa, el mismo antes y después en lugar del bloque crudo.

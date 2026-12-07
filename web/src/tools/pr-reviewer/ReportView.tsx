@@ -235,7 +235,6 @@ export function ReportView({
 
       {publishing && (
         <PublishModal
-          findings={review.findings}
           reviewId={review.id}
           onClose={() => setPublishing(false)}
           onPublished={(result) => void published(result)}

@@ -517,6 +517,16 @@ describe('herramientas MCP del revisor', () => {
         ],
       });
       const { findings } = await detail(result.reviewId);
+      db.prepare("UPDATE prreviewer_findings SET status = 'accepted'").run();
+      const preview = await app.inject({
+        method: 'POST',
+        url: `/reviews/${result.reviewId}/publish/preview`,
+        headers: HEADER,
+      });
+      expect(preview.json()).toMatchObject({
+        inlineChanges: [{ replacement: 'mejor', original: 'nuevo' }],
+      });
+      expect(JSON.stringify(preview.json<{ inline: unknown }>().inline)).not.toContain('original');
       expect(findings.map((item) => item.suggestedChange)).toEqual([
         { replacement: 'mejor', original: 'nuevo' },
         undefined,

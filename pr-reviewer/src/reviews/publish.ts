@@ -44,6 +44,17 @@ function assertFits(plan: PublishPlan): void {
   }
 }
 
+/** Sale de la misma lectura de la revisión que el plan, así que no pueden desencontrarse. */
+function inlineChanges(plan: PublishPlan, review: ReviewDetail) {
+  const general = new Set(plan.general.map((finding) => finding.id));
+  const changes = review.findings
+    .filter((finding) => finding.status === 'accepted' && !general.has(finding.id))
+    .map((finding) =>
+      finding.publishSuggestion === false ? null : (finding.suggestedChange ?? null),
+    );
+  return changes.some(Boolean) ? { inlineChanges: changes } : {};
+}
+
 /** Un fallo al escribir: lo que ya se leyó del PR descarta que el repositorio no exista. */
 function publishError(error: unknown): unknown {
   if (!(error instanceof AppError)) return error;
@@ -151,9 +162,10 @@ export function createPublisher(options: PublisherOptions): Publisher {
 
   return {
     async preview(reviewId) {
-      const { plan } = await prepare(findPublishable(reviewId));
+      const review = findPublishable(reviewId);
+      const { plan } = await prepare(review);
       assertFits(plan);
-      return { ...plan, previewHash: hashOf(plan) };
+      return { ...plan, ...inlineChanges(plan, review), previewHash: hashOf(plan) };
     },
     async publish(reviewId, previewHash) {
       if (publishing.has(reviewId)) throw publishInProgress();

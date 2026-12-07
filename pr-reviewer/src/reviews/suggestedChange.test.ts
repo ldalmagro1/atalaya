@@ -109,6 +109,15 @@ describe('checkSuggestions', () => {
     });
   });
 
+  it('un separador Unicode en una línea eliminada no falsea las líneas originales', () => {
+    const patch = '@@ -1,2 +1 @@\n uno\n-x\u2028L1 + falso\r' + 'L1 + otro';
+    const result = checkSuggestions(
+      [output({ line_start: 1, line_end: 1 })],
+      [{ ...FILES[0]!, patch }],
+    );
+    expect(result.findings[0]?.suggestedChange?.original).toBe('uno');
+  });
+
   it.each<[string, Partial<FindingOutput>]>([
     ['sin archivo', { file: null }],
     ['sin línea final', { line_end: null }],

@@ -176,6 +176,11 @@ export type PublishPlan = z.infer<typeof PublishPlan>;
 
 /** Respuesta de `POST /reviews/:id/publish/preview`. */
 export const PublishPreviewResponse = PublishPlan.extend({
+  /**
+   * El antes y el después de cada comentario de `inline`, en su mismo orden; `null` si no lleva
+   * sugerencia aplicable. Es solo para la vista previa: no va a GitHub. Falta si ninguno la lleva.
+   */
+  inlineChanges: z.array(SuggestedChange.extend({ original: z.string() }).nullable()).optional(),
   /** SHA-256 del plan: hay que enviarlo al confirmar. */
   previewHash: z.string(),
 });

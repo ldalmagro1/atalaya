@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import type { Finding, PublishPreviewResponse, PublishResponse } from '@atalaya/contracts';
+import type { PublishPreviewResponse, PublishResponse } from '@atalaya/contracts';
 import { Button } from '../../components/Button';
 import { MarkdownView } from '../../components/MarkdownView';
 import { Modal } from '../../components/Modal';
@@ -16,13 +16,10 @@ const plural = (count: number, one: string, many: string) => `${count} ${count =
 /** Vista previa y confirmación: la única forma de publicar en GitHub. */
 export function PublishModal({
   reviewId,
-  findings,
   onClose,
   onPublished,
 }: {
   reviewId: number;
-  /** Para mostrar cada arreglo sobre las líneas que reemplaza. */
-  findings: Finding[];
   onClose: () => void;
   onPublished: (result: PublishResponse) => void;
 }) {
@@ -65,7 +62,7 @@ export function PublishModal({
         ) : !preview.data || preview.loading ? (
           <Spinner label="Generando la vista previa…" />
         ) : (
-          <Preview plan={preview.data} findings={findings} />
+          <Preview plan={preview.data} />
         )}
         {failure !== null && (
           <Notice
@@ -107,23 +104,9 @@ export function PublishModal({
 /** El bloque aplicable va al final del comentario; la cerca no se repite dentro de él. */
 const SUGGESTION_BLOCK = /\n\n(`{3,})suggestion\n[\s\S]*?\1$/;
 
-/** Los comentarios en línea salen, en orden, de los aceptados que no van al cuerpo. */
-function changesByComment(plan: PublishPreviewResponse, findings: Finding[]) {
-  const general = new Set(plan.general.map((finding) => finding.id));
-  const inline = findings.filter(
-    (finding) => finding.status === 'accepted' && !general.has(finding.id),
-  );
-  return plan.inline.map((comment, index) => {
-    const finding = inline[index];
-    return finding?.file === comment.path && SUGGESTION_BLOCK.test(comment.body)
-      ? finding.suggestedChange
-      : undefined;
-  });
-}
-
-function Preview({ plan, findings }: { plan: PublishPreviewResponse; findings: Finding[] }) {
+function Preview({ plan }: { plan: PublishPreviewResponse }) {
   const { inline, general, invalidLines } = plan.counts;
-  const changes = changesByComment(plan, findings);
+  const changes = plan.inlineChanges ?? [];
   return (
     <div className="space-y-3">
       <p>

@@ -26,8 +26,14 @@ function normalizeReplacement(replacement: string): string {
 
 /** El texto de cada línea del archivo nuevo, tomado de las marcas `L{n}` del diff anotado. */
 function newLines(patch: string): Map<number, string> {
-  const marked = annotatePatch(patch).text.matchAll(/^L(\d+) [+ ] ([^\n]*)$/gm);
-  return new Map([...marked].map(([, line, text = '']) => [Number(line), text]));
+  // Solo `\n` separa filas: con la bandera `m`, un U+2028 o un `\r` del PR abriría una marca falsa.
+  const rows = annotatePatch(patch).text.split('\n');
+  return new Map(
+    rows.flatMap((row) => {
+      const marked = /^L(\d+) [+ ] ([\s\S]*)$/.exec(row);
+      return marked ? [[Number(marked[1]), marked[2] ?? ''] as const] : [];
+    }),
+  );
 }
 
 /** Las líneas que se reemplazan, si todas están en el diff; si no, `null`. */
