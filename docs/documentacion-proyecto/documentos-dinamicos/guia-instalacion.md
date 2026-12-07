@@ -102,7 +102,7 @@ Todas se leen una sola vez al arrancar, en el `config.ts` del servicio que las u
 | `JIRA_OAUTH_CLIENT_ID`, `JIRA_OAUTH_CLIENT_SECRET` | No (las dos o ninguna) | — | App de Atlassian para conectar Jira desde la web (ver «Conectar Jira con OAuth»). |
 | `JIRA_MAX_PAGES` | No | `20` | Páginas de 100 issues que se leen por búsqueda. |
 | `JIRA_CACHE_TTL_SECONDS` | No | `300` | Segundos que se guardan los issues y sprints abiertos. |
-| `MAX_INPUT_CHARS`, `MAX_FILE_CHARS` | No | `300000`, `30000` | Umbral de aviso del texto de un PR y tope del contenido de cada archivo. |
+| `MAX_INPUT_CHARS`, `MAX_FILE_CHARS` | No | `300000`, `30000` | Tamaño de referencia del texto de un PR (la web no lo usa) y tope del contenido de cada archivo. |
 | `WEB_BASE_URL` | No | `http://127.0.0.1:5173` | Origen que sirve la web, para los enlaces a los informes. En la instalación permanente: `http://127.0.0.1:3001` o su dominio. |
 | `ALLOWED_ORIGINS` | No | `http://127.0.0.1:5173,http://localhost:5173` | Orígenes con CORS en el gateway, separados por comas, sin ruta. Con acceso público se suma el dominio publicado. |
 | `UPDATE_REPO` | No | — | Repositorio de Atalaya (`owner/name`) contra cuyo `main` se compara la versión instalada. |

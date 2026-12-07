@@ -28,7 +28,7 @@ Se adopta la alternativa **B**. La alternativa A queda registrada como alcance f
 4. **Las instrucciones de revisión** (el prompt del sistema) se publican como un prompt MCP, para que el usuario las vea y las edite. (*ATAL-8:* el texto vive en `pr-reviewer/src/mcp/prompt.ts` y se edita en el código; la web no lo edita.)
 5. **Los hallazgos que llegan de Claude se validan con zod** antes de guardarse, igual que antes se validaba la salida del modelo.
 6. **El contenido del pull request sigue siendo dato no confiable.** Se entrega marcado como tal y nunca se obedece como instrucción. Como la sesión del usuario puede tener otras herramientas, la defensa principal es la regla 3: ninguna herramienta MCP de Atalaya puede publicar ni modificar nada fuera del borrador local.
-7. **El tamaño de entrada** (`MAX_INPUT_CHARS`) es un umbral de aviso, no un límite (ATAL-93): un PR grande consume más del cupo del plan del usuario, la web lo advierte y la herramienta de lectura lo entrega entero. Nunca se trunca en silencio.
+7. **El tamaño de entrada** (`MAX_INPUT_CHARS`) no es un límite (ATAL-93): un PR grande consume más del cupo del plan del usuario, la web muestra su tamaño y la herramienta de lectura lo entrega entero. Nunca se trunca en silencio.
 
 ## Consecuencias
 

@@ -125,7 +125,7 @@ El `.env` va en la raíz, nunca se sube a Git y cada servicio lee una sola vez, 
 | `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`                              | gateway                 | Opcionales: vincular un proyecto de Jira                                      |
 | `JIRA_OAUTH_CLIENT_ID`, `JIRA_OAUTH_CLIENT_SECRET`                           | gateway                 | Opcionales: conectar Jira con OAuth desde la web                              |
 | `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ACCESS_MCP_AUD`, `ACCESS_ALLOWED_EMAIL` | gateway                 | Solo en la instalación publicada (ADR-004)                                    |
-| `MAX_INPUT_CHARS`, `MAX_FILE_CHARS`                                          | `pr-reviewer`           | Umbral de aviso de tamaño y tope por archivo                                  |
+| `MAX_INPUT_CHARS`, `MAX_FILE_CHARS`                                          | `pr-reviewer`           | Tamaño de referencia (sin uso en la web) y tope por archivo                   |
 | `WEB_BASE_URL`                                                               | gateway y `pr-reviewer` | Origen de la web, para el enlace al informe                                   |
 | `BACKUP_DIR`                                                                 | comandos de producción  | Carpeta de las copias de la base                                              |
 

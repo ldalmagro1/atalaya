@@ -81,14 +81,13 @@ describe('pull requests', () => {
     expect(await screen.findByText('Cambio de ejemplo')).toBeTruthy();
   });
 
-  it('sobre el umbral avisa pero deja copiar, y el aviso se va al destildar; la web no pide ninguna revisión', async () => {
+  it('un pedido grande no muestra avisos de tamaño y deja copiar; la web no pide ninguna revisión', async () => {
     const user = userEvent.setup();
     const fetchMock = reviewerGateway(pullRoutes);
     renderApp('/repos/1?tool=pr_reviewer&tab=pulls');
     await user.click(await screen.findByRole('button', { name: 'Pedir revisión' }));
-    const alert = await screen.findByText(/supera el umbral de 600/);
-    expect(alert.textContent).toMatch(/~\d+ caracteres/);
-    expect(alert.closest('[role="alert"]')).toBeTruthy();
+    expect(await screen.findByText(/caracteres de entrada$/)).toBeTruthy();
+    expect(screen.queryByText(/umbral/)).toBeNull();
     // El diálogo y la lista de archivos se desplazan sin mostrar su barra.
     expect(screen.getByRole('dialog').className).toContain('scrollbar-none');
     expect(checkbox(/grande/).closest('ul')?.className).toContain('scrollbar-none');
@@ -98,7 +97,6 @@ describe('pull requests', () => {
 
     await user.click(checkbox(/grande/));
     expect(await screen.findByText(/1 archivo · ~300 caracteres/)).toBeTruthy();
-    expect(screen.queryByText(/supera el umbral/)).toBeNull();
     expect(copyButtons().every((item) => !item.disabled)).toBe(true);
     await user.click(copyButtons()[0]!);
     expect(await navigator.clipboard.readText()).toBe(
@@ -123,7 +121,7 @@ describe('pull requests', () => {
     reviewerGateway(pullRoutes);
     renderApp('/repos/1?tool=pr_reviewer&tab=pulls');
     await user.click(await screen.findByRole('button', { name: 'Pedir revisión' }));
-    await screen.findByText(/supera el umbral/);
+    await screen.findByText(/caracteres de entrada$/);
     const notes = checkbox(/NOTAS\.md.*ignorado/);
     expect(notes).toMatchObject({ checked: false, disabled: false });
 
@@ -173,7 +171,7 @@ describe('pull requests', () => {
     reviewerGateway(pullRoutes);
     renderApp('/repos/1?tool=pr_reviewer&tab=pulls');
     await user.click(await screen.findByRole('button', { name: 'Pedir revisión' }));
-    await screen.findByText(/supera el umbral/);
+    await screen.findByText(/caracteres de entrada$/);
     const notes = checkbox(/NOTAS\.md/);
     notes.focus();
     await user.keyboard(' ');
