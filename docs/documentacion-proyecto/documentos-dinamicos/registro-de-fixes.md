@@ -165,3 +165,28 @@ Con FIX-05 instalado, `npm run secretos:servicio -- -Operacion migrar` (y `list`
 ### Verificación
 
 Se cargó `Invoke-SecretosDelServicio` desde `tareas.ps1` en una sesión de PowerShell con un `ProgramData` temporal: `list` termina con código 0 y crea la carpeta con administradores y SYSTEM en control total y `atalaya-servicios` solo `(RX)`. Un `migrar` real con DPAPI de equipo guarda los tres valores, `list` los muestra y no queda ningún valor en claro en el disco. Sin probar con la cuenta `atalaya-servicios` en un equipo real.
+
+## FIX-07: una agenda dañada trababa las actualizaciones
+
+**Fecha:** 2026-12-07 · **Rama:** `ATAL-88-sumar-a-la-revision-el-issue-de-jira-vinculado` (a pedido de Lucas, junto con la historia)
+
+### Síntoma
+
+`npm run actualizar` terminaba con `SyntaxError: … is not valid JSON` y la actualización diaria dejaba de correr.
+
+### Causa
+
+`operacion/actualizador/agenda.json` quedó con sus 164 bytes en cero, escrito 79 segundos antes de un arranque del equipo: lo más probable es un apagado antes de que el contenido llegara al disco. `leerAgenda` solo toleraba que el archivo no existiera.
+
+### Cambios
+
+- **`agenda.ts`:** una agenda dañada cuenta como vacía y la tarea lo anota en el log de la actualización.
+- **`coordinacion.ts` y `estado.ts`:** se fuerza la escritura a disco (`flush`) antes de renombrar.
+
+### Verificación
+
+Tests de la agenda llena de ceros, vacía, que no es un objeto y de un error de lectura que se propaga.
+
+### Para recuperar una instalación afectada
+
+La versión instalada no puede actualizarse sola: hay que borrar antes `agenda.json` como administrador.

@@ -81,7 +81,8 @@ async function atender(): Promise<void> {
     return;
   }
   const ahora = Date.now();
-  const agenda: Agenda = { ...leerAgenda(ajustes.agenda), revision: ahora };
+  const avisar = (mensaje: string) => new Registro(ajustes.logActualizacion).linea(mensaje);
+  const agenda: Agenda = { ...leerAgenda(ajustes.agenda, avisar), revision: ahora };
   const pedido = leerPedido(ajustes.pedido);
   const corrida = decidir({
     estado: leerEstado(ajustes.estado),

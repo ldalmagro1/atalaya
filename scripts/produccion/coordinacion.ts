@@ -79,7 +79,8 @@ export function escribirJson(ruta: string, valor: unknown): boolean {
   const temporal = `${ruta}.${process.pid}.tmp`;
   try {
     mkdirSync(dirname(ruta), { recursive: true });
-    writeFileSync(temporal, `${JSON.stringify(valor)}\n`);
+    // `flush`: sin él, un apagón puede dejar el archivo renombrado y lleno de ceros.
+    writeFileSync(temporal, `${JSON.stringify(valor)}\n`, { flush: true });
     for (let intento = 0; ; intento++) {
       try {
         renameSync(temporal, ruta);
