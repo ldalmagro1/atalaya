@@ -50,7 +50,7 @@ El prompt `review_pull_request` lleva el texto fijo de la revisión (cómo traba
 - **Markdown opcional:** sin `files` no se entrega ningún `.md`, `.mdx` ni `.markdown`, para que la documentación del PR no influya sin que se decida. Pedido en `files` (o marcado en el modal) se entrega como cualquier archivo: cuenta para el tamaño del pedido y los códigos de las partes, y es dato no confiable. Nunca vincula PRs en el historial. La parte 1 informa cuántos quedaron afuera.
 - **Aviso de archivos sin diff:** GitHub no envía el diff de los binarios ni de los cambios demasiado grandes. La parte 1 cuenta y nombra los que quedaron sin revisar por eso (hasta 20 nombres, neutralizados), y el prompt pide mencionarlo en el resumen. No cuenta los borrados, las imágenes y fuentes, lo ignorado por otra regla ni lo que solo se renombró o copió (0 líneas cambiadas).
 - **Partes:** cada una mide hasta 40.000 caracteres, para que Claude Code la muestre entera, y termina con un código. `submit_review` exige los códigos de todas: sin ellos no guarda nada. Si el contexto, el historial o el PR cambian a mitad de lectura, hay que releer desde la parte 1.
-- **Umbral de aviso:** si el texto completo supera `MAX_INPUT_CHARS`, el modal de pedido muestra una alerta con el tamaño y el umbral (la revisión consume más de la sesión de Claude y puede ser menos precisa; se pueden destildar archivos), pero no impide nada: `get_pr_for_review` entrega todas las partes sin rechazar por tamaño.
+- **Tamaño:** el modal de pedido muestra el tamaño estimado; no hay aviso ni límite y `get_pr_for_review` entrega todas las partes.
 - **Historial:** hallazgos aceptados de hasta 10 PRs vinculados: comparten archivos, tienen un hallazgo aceptado sobre ellos o se citan como `#N` en el título o la descripción.
 - **Posibles inconvenientes:** un hallazgo sobre un archivo que no se entregó se guarda igual, marcado con `outsideChanges`.
 
@@ -60,7 +60,7 @@ Aparte de lo que envía Atalaya, Claude Code carga el `CLAUDE.md` de la carpeta 
 
 | Límite                         | Valor                                                                                                                                    |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Texto completo de un PR        | `MAX_INPUT_CHARS` (300.000) es solo un umbral de aviso en la web: no limita ni rechaza.                                                  |
+| Texto completo de un PR        | Sin límite: la web solo muestra el tamaño estimado.                                                                                      |
 | Contenido completo por archivo | `MAX_FILE_CHARS` (30.000). Se trunca con la marca `[... truncado ...]`; el diff no se trunca.                                            |
 | Cada parte que recibe Claude   | 40.000 caracteres.                                                                                                                       |
 | Archivos por PR                | 300; si el PR llega al máximo, la parte 1 lo avisa.                                                                                      |
@@ -154,7 +154,7 @@ No hay selección de proveedor ni de modelo de IA: la revisión la hace Claude d
 | `GATEWAY_PORT`     | Puerto del gateway en `127.0.0.1` (`3001`).                                                |
 | `GITHUB_TOKEN`     | Opcional: sin él, el servicio arranca y las rutas de pull requests responden 503.          |
 | `MAX_FILE_CHARS`   | Máximo del contenido completo de cada archivo (`30000`).                                   |
-| `MAX_INPUT_CHARS`  | Umbral a partir del cual la web avisa que el pedido es grande; no lo limita (`300000`).    |
+| `MAX_INPUT_CHARS`  | Se informa como `warnChars`; la web no lo usa y no limita nada (`300000`).                 |
 | `WEB_BASE_URL`     | Origen de la web, sin barra final, para el enlace al informe (`http://127.0.0.1:5173`).    |
 
 Requiere Node 24 o superior (usa `process.loadEnvFile`).

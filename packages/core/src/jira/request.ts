@@ -1,12 +1,20 @@
 import type { ZodType } from 'zod';
 import { AppError } from '../lib/errors.js';
+import {
+  JiraAuthError,
+  jiraReconnectError,
+  jiraScopeError,
+  requiredScopes,
+  type JiraOAuthAuth,
+} from './auth.js';
 import { translateJiraStatus } from './errors.js';
 
 export type JiraFetch = (url: string, init: RequestInit) => Promise<Response>;
 
 export interface JiraRequestOptions {
   baseUrl: string;
-  authorization: string;
+  /** Cabecera fija (token de API) o la conexión OAuth, que se renueva. */
+  authorization: string | JiraOAuthAuth;
   fetchFn: JiraFetch;
   timeoutMs: number;
   /** Espera entre reintentos; se inyecta en los tests para no esperar de verdad. */
@@ -50,13 +58,18 @@ export function createJiraRequest(options: JiraRequestOptions): JiraRequest {
   const sleep =
     options.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
 
-  async function once(path: string, projectKey: string, send: SendOptions): Promise<Response> {
+  async function once(
+    path: string,
+    projectKey: string,
+    send: SendOptions,
+    header: string,
+  ): Promise<Response> {
     const hasBody = send.body !== undefined;
     try {
       return await fetchFn(`${baseUrl}${path}`, {
         method: send.method ?? (hasBody ? 'POST' : 'GET'),
         headers: {
-          Authorization: authorization,
+          Authorization: header,
           Accept: 'application/json',
           ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
         },
@@ -69,19 +82,67 @@ export function createJiraRequest(options: JiraRequestOptions): JiraRequest {
     }
   }
 
+  async function rateLimited(
+    path: string,
+    projectKey: string,
+    sendOptions: SendOptions,
+    header: string,
+  ): Promise<Response> {
+    let response = await once(path, projectKey, sendOptions, header);
+    for (let retry = 0; sendOptions.retry && response.status === 429; retry += 1) {
+      if (retry >= MAX_RATE_LIMIT_RETRIES) break;
+      const wait = retryAfterMs(response.headers.get('retry-after')) ?? BASE_WAIT_MS * 2 ** retry;
+      await sleep(wait);
+      response = await once(path, projectKey, sendOptions, header);
+    }
+    return response;
+  }
+
+  /** Si no se consigue el token, el pedido no se aplicó: no puede quedar «sin confirmar». */
+  const notSent = (token: Promise<string>): Promise<string> =>
+    token.catch((error: unknown) => {
+      if (error instanceof JiraAuthError) throw error;
+      const { code, message, status } =
+        error instanceof AppError ? error : translateJiraStatus(null, '');
+      throw new JiraAuthError(code, message, status);
+    });
+
+  /**
+   * Con OAuth, un permiso que falta es `JIRA_SCOPE_MISSING` y un 401 se reintenta una vez con un
+   * token renovado. Un 401 no aplica nada, así que reintentar una escritura es seguro.
+   */
+  async function withOAuth(
+    auth: JiraOAuthAuth,
+    path: string,
+    projectKey: string,
+    sendOptions: SendOptions,
+  ): Promise<Response> {
+    const method = sendOptions.method ?? (sendOptions.body !== undefined ? 'POST' : 'GET');
+    const required = requiredScopes(method, path);
+    const granted = new Set(auth.scopes());
+    const missing = required.filter((scope) => !granted.has(scope));
+    if (missing.length > 0) throw jiraScopeError(missing);
+
+    const token = await notSent(auth.accessToken());
+    const first = await rateLimited(path, projectKey, sendOptions, `Bearer ${token}`);
+    if (first.status !== 401) return first;
+    // Atlassian responde 401, y no 403, cuando al token le falta un permiso: renovarlo no sirve.
+    const detail = await first.text().catch(() => '');
+    if (/scope does not match/i.test(detail)) throw jiraScopeError(required);
+    const renewed = await notSent(auth.refresh(token));
+    const second = await rateLimited(path, projectKey, sendOptions, `Bearer ${renewed}`);
+    if (second.status === 401) throw jiraReconnectError();
+    return second;
+  }
+
   async function send(
     path: string,
     projectKey: string,
     sendOptions: SendOptions = {},
   ): Promise<Response> {
-    let response = await once(path, projectKey, sendOptions);
-    for (let retry = 0; sendOptions.retry && response.status === 429; retry += 1) {
-      if (retry >= MAX_RATE_LIMIT_RETRIES) break;
-      const wait = retryAfterMs(response.headers.get('retry-after')) ?? BASE_WAIT_MS * 2 ** retry;
-      await sleep(wait);
-      response = await once(path, projectKey, sendOptions);
-    }
-    return response;
+    return typeof authorization === 'string'
+      ? rateLimited(path, projectKey, sendOptions, authorization)
+      : withOAuth(authorization, path, projectKey, sendOptions);
   }
 
   return {

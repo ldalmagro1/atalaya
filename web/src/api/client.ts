@@ -5,6 +5,7 @@ import {
   GitHubStatus,
   InvalidSettingsResponse,
   JiraCheckResult,
+  JiraConnection,
   JiraOptionsResponse,
   Repo,
   RepoCheckResult,
@@ -237,6 +238,12 @@ export const api = {
     apiPost(`/repos/${id}/jira/check`, JiraCheckResult, { projectKey }),
   jiraOptions: (id: number, signal?: AbortSignal): Promise<JiraOptionsResponse> =>
     apiGet(`/repos/${id}/jira/options`, JiraOptionsResponse, signal),
+  jiraConnection: (signal?: AbortSignal): Promise<JiraConnection> =>
+    apiGet('/jira/connection', JiraConnection, signal),
+  selectJiraSite: (cloudId: string): Promise<JiraConnection> =>
+    apiPost('/jira/connection/site', JiraConnection, { cloudId }),
+  disconnectJira: (): Promise<JiraConnection> =>
+    request('/jira/connection', JiraConnection, { method: 'DELETE' }),
   saveRepoConfig: (id: number, config: RepoConfig): Promise<Repo> =>
     apiPut(`/repos/${id}/config`, Repo, config),
   saveRepoTool: (

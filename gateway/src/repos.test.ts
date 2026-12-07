@@ -49,6 +49,7 @@ describe('repos', () => {
         { name: '003_repo_context.sql' },
         { name: '004_backlog_changes.sql' },
         { name: '005_backlog_changes_applying.sql' },
+        { name: '006_jira_connection.sql' },
       ]);
     });
   });

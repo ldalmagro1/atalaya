@@ -99,9 +99,10 @@ Todas se leen una sola vez al arrancar, en el `config.ts` del servicio que las u
 | `BACKUP_DIR` | No | `<clon>-respaldos` | Carpeta de las copias de la base, fuera del clon. |
 | `GITHUB_TOKEN` | No | — | Token de GitHub; sin él las funciones de GitHub avisan que falta. |
 | `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN` | No (las tres o ninguna) | — | Sitio, cuenta y token de Jira. |
+| `JIRA_OAUTH_CLIENT_ID`, `JIRA_OAUTH_CLIENT_SECRET` | No (las dos o ninguna) | — | App de Atlassian para conectar Jira desde la web (ver «Conectar Jira con OAuth»). |
 | `JIRA_MAX_PAGES` | No | `20` | Páginas de 100 issues que se leen por búsqueda. |
 | `JIRA_CACHE_TTL_SECONDS` | No | `300` | Segundos que se guardan los issues y sprints abiertos. |
-| `MAX_INPUT_CHARS`, `MAX_FILE_CHARS` | No | `300000`, `30000` | Umbral de aviso del texto de un PR y tope del contenido de cada archivo. |
+| `MAX_INPUT_CHARS`, `MAX_FILE_CHARS` | No | `300000`, `30000` | Tamaño de referencia del texto de un PR (la web no lo usa) y tope del contenido de cada archivo. |
 | `WEB_BASE_URL` | No | `http://127.0.0.1:5173` | Origen que sirve la web, para los enlaces a los informes. En la instalación permanente: `http://127.0.0.1:3001` o su dominio. |
 | `ALLOWED_ORIGINS` | No | `http://127.0.0.1:5173,http://localhost:5173` | Orígenes con CORS en el gateway, separados por comas, sin ruta. Con acceso público se suma el dominio publicado. |
 | `UPDATE_REPO` | No | — | Repositorio de Atalaya (`owner/name`) contra cuyo `main` se compara la versión instalada. |
@@ -182,7 +183,7 @@ Si ya estaba registrado con otra carpeta, quítalo antes con `claude mcp remove 
 
 ## Guardar los secretos fuera del `.env` (recomendado)
 
-Por defecto los tres secretos (`INTERNAL_TOKEN`, `GITHUB_TOKEN` y `JIRA_API_TOKEN`) viven en el `.env`, en texto plano: una copia de la carpeta o un respaldo los expone. Hay dos alternativas, que se eligen con `SECRETS_BACKEND` en el `.env`. No cambia qué servicio lee qué secreto: el gateway lee los tres y `pr-reviewer`, `INTERNAL_TOKEN` y `GITHUB_TOKEN`.
+Por defecto los secretos (`INTERNAL_TOKEN`, `GITHUB_TOKEN`, `JIRA_API_TOKEN` y `JIRA_OAUTH_CLIENT_SECRET`) viven en el `.env`, en texto plano: una copia de la carpeta o un respaldo los expone. Hay dos alternativas, que se eligen con `SECRETS_BACKEND` en el `.env`. No cambia qué servicio lee qué secreto: el gateway lee todos y `pr-reviewer`, `INTERNAL_TOKEN` y `GITHUB_TOKEN`.
 
 | `SECRETS_BACKEND` | Dónde viven                                                                                  | Cuándo                                                   |
 | ----------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
@@ -192,7 +193,7 @@ Por defecto los tres secretos (`INTERNAL_TOKEN`, `GITHUB_TOKEN` y `JIRA_API_TOKE
 
 **Por qué `machine` y no `os` en la instalación permanente.** El Administrador de credenciales es de cada usuario y su cifrado depende de la contraseña de la cuenta. `instalar` y `comprobar` resetean a propósito la contraseña de `atalaya-servicios`, y eso deja ilegible lo guardado (se comprobó en la instalación real: el almacén quedó vacío y el gateway no arrancó). DPAPI de equipo no depende de ninguna contraseña. Quien puede descifrar es cualquier proceso de ese equipo, así que el control de acceso es la carpeta: solo administradores y SYSTEM escriben, y `atalaya-servicios` solo lee. Una copia del `.env`, del clon o de un respaldo no lleva los secretos, y el archivo copiado a otro equipo no se descifra.
 
-Los comandos son los mismos en ambos: `set <NOMBRE>`, `delete <NOMBRE>`, `list` y `migrar`. El valor se pide sin eco: nunca va como argumento, así que no queda en el historial de la terminal. `list` muestra solo nombres. Los nombres válidos son `GITHUB_TOKEN`, `JIRA_API_TOKEN` e `INTERNAL_TOKEN`; cualquier otro se rechaza.
+Los comandos son los mismos en ambos: `set <NOMBRE>`, `delete <NOMBRE>`, `list` y `migrar`. El valor se pide sin eco: nunca va como argumento, así que no queda en el historial de la terminal. `list` muestra solo nombres. Los nombres válidos son `GITHUB_TOKEN`, `JIRA_API_TOKEN`, `JIRA_OAUTH_CLIENT_SECRET` e `INTERNAL_TOKEN`; cualquier otro se rechaza.
 
 | Comando                     | Almacén                                       | Se corre                           |
 | --------------------------- | --------------------------------------------- | ---------------------------------- |
@@ -209,7 +210,7 @@ npm run secretos:servicio -- -Operacion migrar
 
 Muestra los nombres que va a mover y pide confirmación. Los guarda cifrados, comprueba que se leen igual, deja esos valores vacíos en el `.env` y pone `SECRETS_BACKEND=machine`. Después reinicia: `npm run servicio:detener` y `npm run servicio:iniciar`.
 
-Comprobación: `npm run servicio:estado` informa `Salud: bien`, el `.env` no tiene valores en esas tres líneas y `npm run secretos:servicio -- -Operacion list` muestra los nombres. Si un secreto falta en el almacén pero está en el entorno, el servicio lo usa igual y deja una advertencia en `data/logs/` (sin el valor) para que lo migres. Como prueba de que la contraseña ya no importa, corre `npm run servicio:comprobar` y repite `list`: los nombres siguen ahí.
+Comprobación: `npm run servicio:estado` informa `Salud: bien`, el `.env` no tiene valores en esas líneas y `npm run secretos:servicio -- -Operacion list` muestra los nombres. Si un secreto falta en el almacén pero está en el entorno, el servicio lo usa igual y deja una advertencia en `data/logs/` (sin el valor) para que lo migres. Como prueba de que la contraseña ya no importa, corre `npm run servicio:comprobar` y repite `list`: los nombres siguen ahí.
 
 ### Cargar, rotar y borrar
 
@@ -223,7 +224,26 @@ Los servicios leen los secretos una sola vez al arrancar: tras cambiar uno, `npm
 
 ### Qué pasa al mover la instalación
 
-Los secretos **no viajan** con el clon, el `.env` ni los respaldos: es lo que se busca. En el equipo nuevo (o en otra carpeta del mismo equipo, que cuenta como otra instalación) hay que volver a cargar los tres con `set`, o pegarlos en el `.env` y correr `migrar`. La carpeta se llama como un hash de la ruta del clon, así que dos instalaciones en el mismo equipo no se pisan. `servicio:desinstalar` no borra `%ProgramData%\Atalaya\<id>`: bórrala a mano si ya no la quieres.
+Los secretos **no viajan** con el clon, el `.env` ni los respaldos: es lo que se busca. En el equipo nuevo (o en otra carpeta del mismo equipo, que cuenta como otra instalación) hay que volver a cargarlos con `set`, o pegarlos en el `.env` y correr `migrar`. La carpeta se llama como un hash de la ruta del clon, así que dos instalaciones en el mismo equipo no se pisan. `servicio:desinstalar` no borra `%ProgramData%\Atalaya\<id>`: bórrala a mano si ya no la quieres.
+
+## Conectar Jira con OAuth
+
+Opcional: en lugar del API token, la cuenta de Atlassian se conecta desde la web. Sin esta configuración todo sigue funcionando con el token.
+
+**Registrar la app (una sola vez).** En <https://developer.atlassian.com/console/myapps>:
+
+1. _Create_ → _OAuth 2.0 integration_.
+2. En _Permissions_, agrega **Jira API** y estos permisos:
+   - Lectura: `read:jira-work` (clásico), `read:board-scope:jira-software`, `read:sprint:jira-software` y `read:project:jira` (granulares).
+   - Escritura, solo si vas a habilitarla en algún repositorio: `write:jira-work` (clásico), `write:sprint:jira-software` y `write:board-scope:jira-software` (granulares).
+3. En _Authorization_ → _OAuth 2.0 (3LO)_, la _Callback URL_ es el valor de `WEB_BASE_URL` seguido de `/api/jira/oauth/callback`. Tiene que coincidir exacto: la instalación permanente y la de desarrollo usan direcciones distintas, así que pueden necesitar una app cada una.
+4. En _Settings_, copia el _Client ID_ a `JIRA_OAUTH_CLIENT_ID` del `.env`. El _Secret_ va a `JIRA_OAUTH_CLIENT_SECRET`: en el `.env` o, con `SECRETS_BACKEND=machine`, con `npm run secretos:servicio -- -Operacion set -Secreto JIRA_OAUTH_CLIENT_SECRET` (PowerShell como administrador).
+
+Reinicia el gateway. En la configuración de un repositorio, sección **Jira**, usa **Conectar con Jira**. La conexión es una sola para toda la instalación.
+
+Abre la web desde la misma dirección que `WEB_BASE_URL`: al volver de Atlassian se aterriza ahí.
+
+Los tokens quedan cifrados en `data/jira-oauth.json`, con una clave derivada del client secret. Si rotas el secret o mueves la instalación sin ese archivo, vuelve a conectar. **Desconectar** borra el archivo; el permiso concedido se quita además desde las apps conectadas de tu cuenta de Atlassian.
 
 ## Publicarla con Cloudflare
 

@@ -1,11 +1,17 @@
 import { z } from 'zod';
 
 /**
- * Lista cerrada de secretos de la plataforma (ATAL-94). Los que sume la historia de OAuth de Jira
- * se agregan aquí; ningún otro nombre llega al almacén. Los datos que no son secretos
- * (`JIRA_BASE_URL`, `JIRA_EMAIL`, `ACCESS_*`) siguen en el `.env`.
+ * Lista cerrada de secretos de la plataforma (ATAL-94): ningún otro nombre llega al almacén. Los
+ * datos que no son secretos (`JIRA_BASE_URL`, `JIRA_EMAIL`, `ACCESS_*`) siguen en el `.env`. Los
+ * tokens OAuth de Jira no están aquí porque cambian en cada uso (ATAL-96).
+ * `scripts/windows/tareas.ps1` repite la lista.
  */
-export const SECRET_NAMES = ['GITHUB_TOKEN', 'JIRA_API_TOKEN', 'INTERNAL_TOKEN'] as const;
+export const SECRET_NAMES = [
+  'GITHUB_TOKEN',
+  'JIRA_API_TOKEN',
+  'INTERNAL_TOKEN',
+  'JIRA_OAUTH_CLIENT_SECRET',
+] as const;
 
 export type SecretName = (typeof SECRET_NAMES)[number];
 

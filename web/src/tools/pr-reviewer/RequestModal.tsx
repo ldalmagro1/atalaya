@@ -65,7 +65,6 @@ function RequestForm({ repo, pull }: { repo: Repo; pull: PullDetailResponse }) {
     ? selected.reduce((total, name) => total + (size.files.get(name) ?? 0), size.baseChars) +
       focusChars(focusNote)
     : null;
-  const overThreshold = chars !== null && size !== null && chars > size.warnChars;
   const outdated = size !== null && size.headSha !== pull.headSha;
   const blocked = selected.length === 0 || chars === null;
 
@@ -111,18 +110,11 @@ function RequestForm({ repo, pull }: { repo: Repo; pull: PullDetailResponse }) {
       {error ? (
         <LoadError title="No se pudo medir el pedido." error={error} onRetry={retry} />
       ) : (
-        <p role="status" className={overThreshold ? 'font-bold' : 'text-text-600'}>
-          {chars === null || size === null
+        <p role="status" className="text-text-600">
+          {chars === null
             ? `${count} · calculando el tamaño…`
-            : `${count} · ~${formatNumber(chars)} caracteres de entrada (umbral de aviso ${formatNumber(size.warnChars)})`}
+            : `${count} · ~${formatNumber(chars)} caracteres de entrada`}
         </p>
-      )}
-      {overThreshold && chars !== null && size !== null && (
-        <Notice variant="warning">
-          El pedido mide ~{formatNumber(chars)} caracteres y supera el umbral de{' '}
-          {formatNumber(size.warnChars)}. Puedes copiarlo igual, pero la revisión consumirá mucho
-          más de tu sesión de Claude y puede ser menos precisa. Para achicarlo, destilda archivos.
-        </Notice>
       )}
       {outdated && (
         <Notice variant="warning">

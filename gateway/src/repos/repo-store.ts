@@ -52,6 +52,18 @@ export class RepoStore {
     return rows.map(toRepo);
   }
 
+  /** Algún repositorio tiene la escritura en Jira habilitada; las configs ilegibles no cuentan. */
+  anyJiraWriteEnabled(): boolean {
+    const rows = this.db.prepare<[], RepoRow>(`SELECT ${COLUMNS} FROM gateway_repos`).all();
+    return rows.some((row) => {
+      try {
+        return toRepo(row).config.jira?.writeEnabled === true;
+      } catch {
+        return false;
+      }
+    });
+  }
+
   get(id: number): Repo | null {
     const row = this.db
       .prepare<[number], RepoRow>(`SELECT ${COLUMNS} FROM gateway_repos WHERE id = ?`)

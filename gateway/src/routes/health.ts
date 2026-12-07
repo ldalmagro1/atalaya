@@ -20,7 +20,7 @@ export interface HealthRoutesOptions {
   tools: ToolEntry[];
   healthTimeoutMs: number;
   githubConfigured: boolean;
-  jiraConfigured: boolean;
+  jiraConfigured: () => boolean;
 }
 
 /** `GET /health` (salud agregada) y `GET /tools` (manifiestos). Nunca falla por una herramienta caída. */
@@ -42,7 +42,7 @@ export const healthRoutes: FastifyPluginAsync<HealthRoutesOptions> = async (app,
       ok: statuses.every((status) => status.ok),
       tools: statuses,
       githubConfigured,
-      jiraConfigured,
+      jiraConfigured: jiraConfigured(),
     };
   });
 

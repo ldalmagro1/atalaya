@@ -475,7 +475,7 @@ En producción, con el servicio corriendo, `npm run actualizar` fallaba siempre 
 
 - **`MAX_INPUT_CHARS` pasa de tope a umbral de aviso (cambia ATAL-8, ATAL-10 y el criterio de ATAL-11 sobre `INPUT_TOO_LARGE`).** Conserva el nombre y el valor por defecto (300.000) para no tocar el `.env`. En la web (`PullInputSizeResponse`) el campo se llama `warnChars` en lugar de `maxChars`.
 - **Se quita `INPUT_TOO_LARGE`** y sus textos. `get_pr_for_review` entrega todas las partes; los códigos de las partes siguen siendo obligatorios y completos. `chars` y `max` del error se conservan porque los usa `PUBLISH_TOO_LARGE`.
-- **El modal avisa y no bloquea:** **Copiar** sigue habilitado sobre el umbral. Se mantienen los demás bloqueos (sin archivos marcados o mientras se mide).
+- **El modal no avisa ni bloquea (pedido por Lucas, 2026-12-07; antes mostraba una alerta y el umbral):** solo muestra el tamaño. `warnChars` y `MAX_INPUT_CHARS` se conservan en el contrato y la configuración, sin uso en la web. Se mantienen los demás bloqueos (sin archivos marcados o mientras se mide).
 - **Otros límites revisados:** no hay tope de cantidad de partes ni de códigos, y la respuesta de cada parte sigue en 40.000 caracteres. Queda el tiempo máximo del gateway (30 s por llamada): cada llamada relee los archivos de a 5, así que un PR cerca de los 300 archivos puede acercarse a ese tiempo; no se cambió y no es un rechazo por tamaño. Si ocurriera, se revisa un subconjunto con `files`.
 - **Las entradas de ATAL-8 y ATAL-10 sobre el rechazo por tamaño quedan reemplazadas por esta.** ATAL-87 y ATAL-55 dan por hecho ese rechazo y hay que revisarlas.
 - **Sin dependencias nuevas.**
@@ -619,3 +619,16 @@ Corrige un fallo de ATAL-94 descubierto al instalarlo en `C:\atalaya-prod` (deta
 - **DPAPI por PowerShell, sin módulo nativo.** `[Security.Cryptography.ProtectedData]` con `LocalMachine`, por la ruta completa de `System32`. Datos y entropía van en base64 por la entrada estándar, no por la línea de comandos. Los errores no se reenvían (podrían llevar el dato). Cuesta unos 0,4 s por operación, una vez por secreto al arrancar.
 - **`SECRETS_BACKEND=os` no se recomienda para servicios.** La guía lo dice. Quien ya migró con ATAL-94 tiene el almacén vacío y debe volver a cargar los secretos.
 - **Sin probar en un equipo real:** la carpeta con sus permisos y la lectura por la cuenta `atalaya-servicios`. Sí se probó el cifrado y descifrado reales en Windows (tests y una corrida de extremo a extremo) y la sintaxis de `tareas.ps1`.
+
+## ATAL-96
+
+- **Los tokens OAuth no van al almacén de secretos (se aparta de la historia, aprobado por Lucas).** El almacén de la instalación permanente (`machine`) es de solo lectura para la cuenta del servicio, y los tokens de Atlassian rotan en cada renovación. Van en `data/jira-oauth.json`, junto a la base, cifrados con AES-256-GCM y una clave derivada (HKDF) del client secret, que sí vive en el almacén. No hacen falta carpetas, permisos ni cuentas nuevas. La base, los logs y las respuestas HTTP no los contienen.
+- **Lo que protege y lo que no.** Una copia de `data/` o un respaldo no alcanzan para usar los tokens. Quien tenga además el client secret puede descifrarlos.
+- **Nada de esto impide arrancar.** Un archivo ausente, dañado o cifrado con otro secret se trata como «hay que reconectar».
+- **Sin vuelta silenciosa al token de API.** Con una conexión OAuth guardada se usa esa, aunque haya `JIRA_API_TOKEN`. Si Atlassian rechaza la renovación queda en `needs_reconnect` y Jira falla hasta reconectar o desconectar; solo desconectando se vuelve al token.
+- **Permisos de escritura solo si hacen falta (elegido por Lucas).** Se piden si algún repositorio tiene la escritura habilitada; si se habilita después, la web avisa y ofrece reconectar. Lectura: `offline_access`, `read:jira-work`, `read:board-scope:jira-software`, `read:sprint:jira-software`, `read:project:jira`. Escritura: `write:jira-work`, `write:sprint:jira-software`, `write:board-scope:jira-software`. La lista sale de la documentación; la confirma la verificación manual contra un sitio real.
+- **Permiso faltante.** Antes de escribir se comprueba que esté concedido; en las lecturas, un 401 «scope does not match» de Atlassian se informa como `JIRA_SCOPE_MISSING`, sin renovar el token.
+- **Ruta extra `POST /api/jira/connection/site`** para elegir sitio cuando la cuenta autoriza más de uno.
+- **`GET /internal/jira/credentials` no tiene consumidores todavía:** queda para las herramientas que lean Jira.
+- **La web no lista los permisos concedidos** (pedido de Lucas en la revisión); `GET /api/jira/connection` los sigue informando.
+- **Distribución (sin resolver).** El client secret no puede viajar en un instalador: cualquiera podría extraerlo. Hoy cada instalación registra su propia app. Opciones para después: PKCE sin secret, si Atlassian lo admite para 3LO (no está confirmado), o un servicio propio mínimo que haga el canje del código y la renovación. Cualquiera de las dos obliga además a derivar de otra cosa la clave del archivo de tokens.

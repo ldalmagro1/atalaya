@@ -8,6 +8,7 @@ import type {
   TaskLinkType,
 } from '@atalaya/contracts';
 import { AppError } from '../lib/errors.js';
+import { JiraAuthError } from './auth.js';
 import { IssueCreatedError, jiraQueryMessage, translateWriteStatus } from './errors.js';
 import { ISSUE_KEY, SPRINT_ID, translateType, type IssueReader } from './issues.js';
 import { markdownToSafeAdf } from './markdown.js';
@@ -102,7 +103,8 @@ export function createIssueWriter({ request, issues }: IssueWriterOptions): Issu
     let res: Response;
     try {
       res = await request.send(path, jira.projectKey, options);
-    } catch {
+    } catch (error) {
+      if (error instanceof JiraAuthError) throw error;
       throw translateWriteStatus(null, jira.projectKey);
     }
     if (!res.ok) {

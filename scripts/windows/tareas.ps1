@@ -20,7 +20,7 @@ param(
     # Solo para "secretos".
     [ValidateSet('set', 'delete', 'list', 'migrar')]
     [string]$Operacion,
-    [ValidateSet('GITHUB_TOKEN', 'JIRA_API_TOKEN', 'INTERNAL_TOKEN')]
+    [ValidateSet('GITHUB_TOKEN', 'JIRA_API_TOKEN', 'INTERNAL_TOKEN', 'JIRA_OAUTH_CLIENT_SECRET')]
     [string]$Secreto
 )
 

@@ -38,7 +38,8 @@ export interface BacklogJira {
 export interface BacklogEngineOptions {
   store: BacklogChangeStore;
   repos: { get(id: number): Repo | null };
-  jira: BacklogJira | null;
+  /** Como función cuando las credenciales cambian con el gateway andando (ATAL-96). */
+  jira: BacklogJira | null | (() => BacklogJira | null);
   now?: () => Date;
 }
 
@@ -245,14 +246,15 @@ export function createBacklogEngine(options: BacklogEngineOptions): BacklogEngin
   }
 
   function requireJira(): BacklogJira {
-    if (!jira) {
+    const live = typeof jira === 'function' ? jira() : jira;
+    if (!live) {
       throw new AppError(
         'JIRA_NOT_CONFIGURED',
-        'Faltan credenciales de Jira: defina JIRA_BASE_URL, JIRA_EMAIL y JIRA_API_TOKEN en .env y reinicie el gateway.',
+        'Faltan credenciales de Jira: conecte la cuenta desde la configuración del repositorio, o defina JIRA_BASE_URL, JIRA_EMAIL y JIRA_API_TOKEN y reinicie el gateway.',
         503,
       );
     }
-    return jira;
+    return live;
   }
 
   /** Credenciales, repositorio y escritura habilitada, en ese orden de error. */
