@@ -3,8 +3,10 @@ import type { FormEvent } from 'react';
 import { JiraProjectKey, defaultJiraConfig, type Repo } from '@atalaya/contracts';
 import { api } from '../api/client';
 import { describeApiError } from '../api/errorMessages';
+import { useAsync } from '../hooks/useAsync';
 import { usePlatform } from '../hooks/usePlatform';
 import { Button } from './Button';
+import { JiraConnectionPanel } from './JiraConnectionPanel';
 import { Notice } from './Notice';
 import { RepoJiraOptions } from './RepoJiraOptions';
 import { SettingsSection } from './SettingsSection';
@@ -30,6 +32,7 @@ export function RepoJiraSettings({ repo, onSaved }: { repo: Repo; onSaved: () =>
   const [done, setDone] = useState<string | null>(null);
   const [busy, setBusy] = useState<'checking' | 'saving' | null>(null);
   const key = value.trim();
+  const connection = useAsync((signal) => api.jiraConnection(signal));
 
   const clearResult = () => {
     setVerified(null);
@@ -100,11 +103,23 @@ export function RepoJiraSettings({ repo, onSaved }: { repo: Repo; onSaved: () =>
         )}
       </p>
 
+      {connection.data && (
+        <JiraConnectionPanel
+          repoId={repo.id}
+          connection={connection.data}
+          onChange={() => {
+            clearResult();
+            connection.reload();
+            health.reload();
+          }}
+        />
+      )}
+
       {configured === undefined && <Spinner label="Comprobando la configuración de Jira…" />}
       {configured === null && (
         <Notice variant="warning">No se pudo saber si Jira está configurado en el gateway.</Notice>
       )}
-      {configured === false && (
+      {configured === false && !connection.data?.oauthAvailable && (
         <Notice variant="warning">
           <span className="font-bold">Falta configurar Jira.</span> Define{' '}
           <span className="font-mono text-sm">JIRA_BASE_URL</span>,{' '}
@@ -164,11 +179,13 @@ export function RepoJiraSettings({ repo, onSaved }: { repo: Repo; onSaved: () =>
 
       {configured && jira && (
         <RepoJiraOptions
-          key={jira.projectKey}
+          key={`${jira.projectKey}:${connection.data?.mode}:${connection.data?.status}`}
           repoId={repo.id}
           initial={jira}
           onSaved={(updated) => {
             setJira(updated);
+            // Habilitar la escritura puede dejar la conexión corta de permisos.
+            connection.reload();
             onSaved();
           }}
         />

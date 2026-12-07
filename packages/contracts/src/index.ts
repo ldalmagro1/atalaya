@@ -42,6 +42,7 @@ export type ToolsResponse = z.infer<typeof toolsResponseSchema>;
 export * from './access.js';
 export * from './backlogChanges.js';
 export * from './claude.js';
+export * from './jiraConnection.js';
 export * from './pulls.js';
 export * from './repoConfig.js';
 export * from './review.js';

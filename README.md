@@ -118,19 +118,20 @@ El `.env` va en la raíz, nunca se sube a Git y cada servicio lee una sola vez, 
 | Variable                                                                     | Quién la lee            | Para qué                                                                      |
 | ---------------------------------------------------------------------------- | ----------------------- | ----------------------------------------------------------------------------- |
 | `INTERNAL_TOKEN`                                                             | gateway y `pr-reviewer` | Obligatoria, de 32 caracteres o más: secreto entre el gateway y los servicios |
-| `SECRETS_BACKEND`                                                            | gateway y `pr-reviewer` | `env` (por defecto) o `os`: dónde viven los tres secretos (ATAL-94, abajo)    |
+| `SECRETS_BACKEND`                                                            | gateway y `pr-reviewer` | `env` (por defecto) o `os`: dónde viven los secretos (ATAL-94, abajo)         |
 | `DB_PATH`                                                                    | gateway y `pr-reviewer` | Base SQLite compartida (`./data/atalaya.db`)                                  |
 | `GATEWAY_PORT`, `PR_REVIEWER_PORT`                                           | gateway y `pr-reviewer` | Puertos locales (`3001` y `3101`)                                             |
 | `GITHUB_TOKEN`                                                               | gateway y `pr-reviewer` | Leer repositorios y PRs, y publicar comentarios                               |
 | `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`                              | gateway                 | Opcionales: vincular un proyecto de Jira                                      |
+| `JIRA_OAUTH_CLIENT_ID`, `JIRA_OAUTH_CLIENT_SECRET`                           | gateway                 | Opcionales: conectar Jira con OAuth desde la web                              |
 | `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ACCESS_MCP_AUD`, `ACCESS_ALLOWED_EMAIL` | gateway                 | Solo en la instalación publicada (ADR-004)                                    |
 | `MAX_INPUT_CHARS`, `MAX_FILE_CHARS`                                          | `pr-reviewer`           | Umbral de aviso de tamaño y tope por archivo                                  |
-| `WEB_BASE_URL`                                                               | `pr-reviewer`           | Origen de la web, para el enlace al informe                                   |
+| `WEB_BASE_URL`                                                               | gateway y `pr-reviewer` | Origen de la web, para el enlace al informe                                   |
 | `BACKUP_DIR`                                                                 | comandos de producción  | Carpeta de las copias de la base                                              |
 
 La web no lee ninguna. El servidor MCP no lee el `.env`: solo admite `ATALAYA_GATEWAY_URL` en su registro.
 
-**Secretos fuera del `.env` (solo Windows).** `INTERNAL_TOKEN`, `GITHUB_TOKEN` y `JIRA_API_TOKEN` pueden salir del `.env`: con `SECRETS_BACKEND=machine` (instalación permanente) se leen de un archivo cifrado con DPAPI de equipo en `%ProgramData%\Atalaya\<id>`, que escribe un administrador con `npm run secretos:servicio` y lee la cuenta `atalaya-servicios`; con `SECRETS_BACKEND=os`, del Administrador de credenciales de tu usuario (`npm run secretos -- set|delete|list <NOMBRE>` y `migrar`). `env` es el valor por defecto. Detalle en la guía de instalación.
+**Secretos fuera del `.env` (solo Windows).** `INTERNAL_TOKEN`, `GITHUB_TOKEN`, `JIRA_API_TOKEN` y `JIRA_OAUTH_CLIENT_SECRET` pueden salir del `.env`: con `SECRETS_BACKEND=machine` (instalación permanente) se leen de un archivo cifrado con DPAPI de equipo en `%ProgramData%\Atalaya\<id>`, que escribe un administrador con `npm run secretos:servicio` y lee la cuenta `atalaya-servicios`; con `SECRETS_BACKEND=os`, del Administrador de credenciales de tu usuario (`npm run secretos -- set|delete|list <NOMBRE>` y `migrar`). `env` es el valor por defecto. Detalle en la guía de instalación.
 
 ### Pasos manuales
 

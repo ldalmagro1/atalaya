@@ -8,7 +8,8 @@ import {
   type BacklogChangeListResponse,
   type ChangePreview,
 } from '@atalaya/contracts';
-import { AppError, requireInternalToken } from '@atalaya/core';
+import { requireInternalToken } from '@atalaya/core';
+import { requireWebOrigin } from './web-origin.js';
 import type { BacklogEngine } from '../backlog/engine.js';
 import type { BacklogChangeStore } from '../backlog/store.js';
 import type { RepoStore } from '../repos/repo-store.js';
@@ -42,17 +43,7 @@ export const backlogChangeRoutes: FastifyPluginAsync<BacklogRoutesOptions> = asy
   app,
   { engine, store, repos, allowedOrigins },
 ) => {
-  // Una escritura exige el `Origin` de la web: otro sitio, o un cliente sin él, no puede
-  // disparar un cambio en Jira con la sesión del navegador (ADR-004).
-  app.addHook('onRequest', async (request) => {
-    if (request.method === 'GET' || request.method === 'HEAD' || request.method === 'OPTIONS')
-      return;
-    const { origin, host } = request.headers;
-    const sameOrigin = host !== undefined && origin === `http://${host}`;
-    if (origin === undefined || !(allowedOrigins.includes(origin) || sameOrigin)) {
-      throw new AppError('ORIGIN_NOT_ALLOWED', 'Origen no permitido.', 403);
-    }
-  });
+  requireWebOrigin(app, allowedOrigins);
 
   app.get('/backlog-changes', async (request): Promise<BacklogChangeListResponse> => {
     const { repo } = ListQuery.parse(request.query);

@@ -10,9 +10,9 @@ import {
 import type { RepoStore } from '../repos/repo-store.js';
 import { repoNotFound } from './repos.js';
 
-/** Cliente de Jira del gateway; `null` si faltan las credenciales. */
+/** Cliente de Jira vigente; `null` si faltan las credenciales. */
 export interface JiraOptions {
-  jira: JiraSetup | null;
+  jira: () => JiraSetup | null;
   store: RepoStore;
 }
 
@@ -21,7 +21,7 @@ const IdParams = z.object({ id: z.coerce.number().int().positive() });
 function notConfigured(): AppError {
   return new AppError(
     'JIRA_NOT_CONFIGURED',
-    'Faltan credenciales de Jira: defina JIRA_BASE_URL, JIRA_EMAIL y JIRA_API_TOKEN en .env y reinicie el gateway.',
+    'Faltan credenciales de Jira: conecte la cuenta desde la configuración del repositorio, o defina JIRA_BASE_URL, JIRA_EMAIL y JIRA_API_TOKEN y reinicie el gateway.',
     503,
   );
 }
@@ -44,10 +44,11 @@ function notLinked(repo: Repo): AppError {
 export const jiraRoutes: FastifyPluginAsync<JiraOptions> = async (app, { jira, store }) => {
   /** Credenciales y repositorio, en ese orden de error. */
   function context(id: number): { jira: JiraSetup; repo: Repo } {
-    if (!jira) throw notConfigured();
+    const live = jira();
+    if (!live) throw notConfigured();
     const repo = store.get(id);
     if (!repo) throw repoNotFound(id);
-    return { jira, repo };
+    return { jira: live, repo };
   }
 
   app.post('/repos/:id/jira/check', async (request): Promise<JiraCheckResult> => {

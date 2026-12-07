@@ -16,9 +16,10 @@ let config: ReturnType<typeof loadConfig>;
 try {
   // Los secretos salen del almacén elegido con SECRETS_BACKEND (ATAL-94); `config.ts` sigue
   // leyendo y validando una sola vez, ahora sobre este entorno.
-  const env = await resolveSecretEnv(['INTERNAL_TOKEN', 'GITHUB_TOKEN', 'JIRA_API_TOKEN'], {
-    root: REPO_ROOT,
-  });
+  const env = await resolveSecretEnv(
+    ['INTERNAL_TOKEN', 'GITHUB_TOKEN', 'JIRA_API_TOKEN', 'JIRA_OAUTH_CLIENT_SECRET'],
+    { root: REPO_ROOT },
+  );
   config = loadConfig(env);
 } catch (error) {
   console.error(error instanceof Error ? error.message : 'Configuración inválida del gateway');
@@ -40,6 +41,8 @@ const app = await buildApp({
   tools: registeredTools(config),
   githubToken: config.githubToken,
   jira: config.jira,
+  jiraOAuth: config.jiraOAuth,
+  jiraLimits: config.jiraLimits,
   installDir: REPO_ROOT,
   webDir: config.webDir,
   allowedHosts: allowedHosts(config.port),

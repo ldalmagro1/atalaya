@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { JiraProjectKey, type JiraConfig, type RepoConfig } from '@atalaya/contracts';
 import { AppError } from '../lib/errors.js';
+import type { JiraOAuthAuth } from './auth.js';
 import { translateJiraStatus } from './errors.js';
 import { createHistoryReader } from './history.js';
 import { createIssueReader, DEFAULT_MAX_PAGES } from './issues.js';
@@ -12,11 +13,9 @@ import { createIssueWriter } from './writes.js';
 
 export type { JiraFetch };
 
-export interface CreateJiraProviderOptions {
-  /** `https://<sitio>.atlassian.net`, sin barra final. */
+interface CommonProviderOptions {
+  /** `https://<sitio>.atlassian.net`, sin barra final: con ella se arman los enlaces. */
   baseUrl: string;
-  email: string;
-  apiToken: string;
   /** Para inyectar un cliente falso en los tests; por defecto, `fetch` de Node. */
   fetchFn?: JiraFetch;
   timeoutMs?: number;
@@ -25,6 +24,16 @@ export interface CreateJiraProviderOptions {
   /** Para los tests: espera entre reintentos de un 429. */
   sleep?: (ms: number) => Promise<void>;
 }
+
+/** Con token de API (`basic`) o con una conexión OAuth, que habla con `api.atlassian.com`. */
+export type CreateJiraProviderOptions = CommonProviderOptions &
+  (
+    | { email: string; apiToken: string; oauth?: undefined }
+    | { oauth: JiraOAuthAuth; email?: undefined; apiToken?: undefined }
+  );
+
+export const jiraOAuthApiUrl = (cloudId: string): string =>
+  `https://api.atlassian.com/ex/jira/${encodeURIComponent(cloudId)}`;
 
 const projectSchema = z.object({ key: z.string(), name: z.string() });
 
@@ -51,18 +60,18 @@ function linkedJira(config: RepoConfig): JiraConfig {
  * construye URLs de la API.
  */
 export function createJiraProvider(options: CreateJiraProviderOptions): JiraProvider {
-  const {
-    baseUrl,
-    email,
-    apiToken,
-    fetchFn = fetch,
-    timeoutMs = 10_000,
-    maxPages = DEFAULT_MAX_PAGES,
+  const { baseUrl, fetchFn = fetch, timeoutMs = 10_000, maxPages = DEFAULT_MAX_PAGES } = options;
+  const { sleep, email, apiToken, oauth } = options;
+  if (!baseUrl || (!oauth && (!email || !apiToken))) {
+    throw new Error('Faltan credenciales de Jira');
+  }
+  const inner = createJiraRequest({
+    baseUrl: oauth ? jiraOAuthApiUrl(oauth.cloudId) : baseUrl,
+    authorization: oauth ?? `Basic ${Buffer.from(`${email}:${apiToken}`).toString('base64')}`,
+    fetchFn,
+    timeoutMs,
     sleep,
-  } = options;
-  if (!email || !apiToken || !baseUrl) throw new Error('Faltan credenciales de Jira');
-  const authorization = `Basic ${Buffer.from(`${email}:${apiToken}`).toString('base64')}`;
-  const inner = createJiraRequest({ baseUrl, authorization, fetchFn, timeoutMs, sleep });
+  });
   // Cuenta los pedidos a la API (sin sus reintentos de 429) para informar el costo del historial.
   let calls = 0;
   const request: JiraRequest = {

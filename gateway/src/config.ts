@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
 import {
   DEFAULT_UPDATE_TIME,
@@ -8,6 +8,8 @@ import {
   updateTimeSchema,
 } from '@atalaya/contracts';
 import type { AccessConfig } from './access.js';
+import type { JiraOAuthSettings } from './jira/connection.js';
+import { JIRA_TOKEN_FILE } from './jira/token-file.js';
 
 /** Orígenes con CORS por defecto: la web en desarrollo (ADR-001). */
 export const DEFAULT_ALLOWED_ORIGINS: readonly string[] = [
@@ -50,6 +52,21 @@ const schema = z.object({
   ),
   JIRA_EMAIL: optional(z.string().trim()),
   JIRA_API_TOKEN: optional(z.string().trim()),
+  /** App OAuth de Jira (ATAL-96): con las dos, la web ofrece «Conectar con Jira». */
+  JIRA_OAUTH_CLIENT_ID: optional(z.string().trim()),
+  JIRA_OAUTH_CLIENT_SECRET: optional(z.string().trim()),
+  /** Origen que sirve la web: el callback de OAuth y la vuelta salen de aquí. */
+  WEB_BASE_URL: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z
+      .string()
+      .trim()
+      .refine((value) => /^https?:\/\/[^\s?#]+$/i.test(value) && URL.canParse(value), {
+        message: 'debe ser una URL http o https, sin consulta ni fragmento',
+      })
+      .refine((value) => !value.endsWith('/'), { message: 'no debe terminar en «/»' })
+      .default('http://127.0.0.1:5173'),
+  ),
   /** Tope de páginas de una búsqueda en Jira (ATAL-46), para no recorrer backlogs enormes. */
   JIRA_MAX_PAGES: optional(z.coerce.number().int().min(1).max(1000)),
   /** Vencimiento, en segundos, de los issues y sprints abiertos en la caché de Jira (ATAL-48). */
@@ -127,7 +144,16 @@ export interface JiraCredentials {
   readonly cacheTtlSeconds?: number;
 }
 
+/** Topes de lectura y caché de Jira, valgan las credenciales que valgan. */
+export interface JiraLimits {
+  readonly maxPages?: number;
+  readonly cacheTtlSeconds?: number;
+}
+
 export interface GatewayConfig {
+  /** App OAuth de Jira, o `null` si falta el id o el secreto. El secreto nunca se registra. */
+  readonly jiraOAuth: JiraOAuthSettings | null;
+  readonly jiraLimits: JiraLimits;
   readonly port: number;
   readonly internalToken: string;
   /** Ruta absoluta; una ruta relativa en `.env` se resuelve desde la raíz del repo. */
@@ -173,6 +199,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
     JIRA_BASE_URL,
     JIRA_EMAIL,
     JIRA_API_TOKEN,
+    JIRA_OAUTH_CLIENT_ID,
+    JIRA_OAUTH_CLIENT_SECRET,
+    WEB_BASE_URL,
     JIRA_MAX_PAGES,
     JIRA_CACHE_TTL_SECONDS,
     ACCESS_TEAM_DOMAIN,
@@ -244,6 +273,19 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
     toolPorts: Object.freeze({ pr_reviewer: PR_REVIEWER_PORT }),
     githubToken: GITHUB_TOKEN?.trim() ? GITHUB_TOKEN.trim() : null,
     jira,
+    jiraOAuth:
+      JIRA_OAUTH_CLIENT_ID && JIRA_OAUTH_CLIENT_SECRET
+        ? Object.freeze({
+            clientId: JIRA_OAUTH_CLIENT_ID,
+            clientSecret: JIRA_OAUTH_CLIENT_SECRET,
+            webBaseUrl: WEB_BASE_URL,
+            tokenPath: join(dirname(resolve(REPO_ROOT, DB_PATH)), JIRA_TOKEN_FILE),
+          })
+        : null,
+    jiraLimits: Object.freeze({
+      maxPages: JIRA_MAX_PAGES ?? 20,
+      cacheTtlSeconds: JIRA_CACHE_TTL_SECONDS ?? 300,
+    }),
     access,
     allowedOrigins: Object.freeze(
       ALLOWED_ORIGINS && ALLOWED_ORIGINS.length > 0

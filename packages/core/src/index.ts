@@ -42,7 +42,15 @@ export type {
   RepoRef,
 } from './github/types.js';
 export {
+  JIRA_READ_SCOPES,
+  JIRA_WRITE_SCOPES,
+  JiraAuthError,
+  jiraReconnectError,
+  type JiraOAuthAuth,
+} from './jira/auth.js';
+export {
   createJiraProvider,
+  jiraOAuthApiUrl,
   type CreateJiraProviderOptions,
   type JiraFetch,
 } from './jira/client.js';
