@@ -163,3 +163,59 @@ describe('informe de una revisión', () => {
     expect(screen.queryByText('No se publicó.')).toBeNull();
   });
 });
+
+describe('arreglos sugeridos', () => {
+  const suggested = (rest = {}) =>
+    fakeFinding(1, {
+      severity: 'critical',
+      suggestedChange: { original: 'const viejo = 1;', replacement: 'const nuevo = 2;' },
+      publishSuggestion: true,
+      ...rest,
+    });
+
+  it('la tarjeta muestra el antes y el después, y el interruptor se guarda', async () => {
+    const state = statefulReview(fakeReview({ findings: [suggested()] }));
+    reviewerGateway(state.routes);
+    renderApp(REPORT);
+    expect(await screen.findByText('Arreglos sugeridos')).toBeTruthy();
+    await open(/Críticos \(1\)/);
+    const card = within(screen.getByRole('article'));
+    expect(card.getByText('Trae un arreglo')).toBeTruthy();
+    expect(card.getByText('- const viejo = 1;')).toBeTruthy();
+    expect(card.getByText('+ const nuevo = 2;')).toBeTruthy();
+    const toggle = card.getByRole('switch', { name: 'Publicar como sugerencia aplicable' });
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    await userEvent.click(toggle);
+    expect(await card.findByText(/sube el comentario sin el arreglo/)).toBeTruthy();
+    expect(state.current().findings[0]?.publishSuggestion).toBe(false);
+    expect(state.current().findings[0]?.status).toBe('pending');
+  });
+
+  it('la vista previa muestra las líneas que el arreglo elimina', async () => {
+    // La pestaña tiene un arreglo viejo: manda el que llega con la vista previa.
+    const finding = suggested({ status: 'accepted' });
+    const state = statefulReview(fakeReview({ findings: [finding] }));
+    reviewerGateway({
+      ...state.routes,
+      [`POST ${API}/reviews/1/publish/preview`]: () =>
+        jsonResponse({
+          ...plan,
+          inlineChanges: [{ original: 'console.log(1);', replacement: '' }],
+          inline: [
+            {
+              path: 'src/a.ts',
+              line: 4,
+              side: 'RIGHT',
+              body: 'Explicación en línea.\n\n```suggestion\n```',
+            },
+          ],
+        }),
+    });
+    renderApp(REPORT);
+    await userEvent.click(await findButton(/Vista previa de publicación/));
+    expect(await screen.findByText('Arreglo propuesto: elimina estas líneas')).toBeTruthy();
+    expect(within(screen.getByRole('dialog')).getByText('- console.log(1);')).toBeTruthy();
+    expect(screen.getByText('Explicación en línea.')).toBeTruthy();
+    expect(within(screen.getByRole('dialog')).queryByText('- const viejo = 1;')).toBeNull();
+  });
+});

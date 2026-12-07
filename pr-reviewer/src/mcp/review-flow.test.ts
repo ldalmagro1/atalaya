@@ -494,6 +494,45 @@ describe('herramientas MCP del revisor', () => {
       expect(publish).not.toHaveBeenCalled();
     });
 
+    it('descarta e informa un suggested_change fuera de las líneas del diff', async () => {
+      start();
+      const result = await saveDraft({
+        findings: [
+          finding({ title: 'Dentro', suggested_change: { replacement: 'mejor' } }),
+          finding({
+            title: 'Fuera',
+            line_start: 40,
+            line_end: 41,
+            suggested_change: { replacement: 'mejor' },
+          }),
+        ],
+      });
+      expect(result).toMatchObject({
+        discardedSuggestions: [
+          {
+            title: 'Fuera',
+            file: 'src/a.ts',
+            reason: 'Las líneas citadas no están en el diff entregado.',
+          },
+        ],
+      });
+      const { findings } = await detail(result.reviewId);
+      db.prepare("UPDATE prreviewer_findings SET status = 'accepted'").run();
+      const preview = await app.inject({
+        method: 'POST',
+        url: `/reviews/${result.reviewId}/publish/preview`,
+        headers: HEADER,
+      });
+      expect(preview.json()).toMatchObject({
+        inlineChanges: [{ replacement: 'mejor', original: 'nuevo' }],
+      });
+      expect(JSON.stringify(preview.json<{ inline: unknown }>().inline)).not.toContain('original');
+      expect(findings.map((item) => item.suggestedChange)).toEqual([
+        { replacement: 'mejor', original: 'nuevo' },
+        undefined,
+      ]);
+    });
+
     it('guarda el borrador de una revisión con el Markdown pedido', async () => {
       start();
       const args = { files: ['DECISIONES.md'] };

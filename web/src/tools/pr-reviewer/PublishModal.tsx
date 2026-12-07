@@ -9,6 +9,7 @@ import { useAsync } from '../../hooks/useAsync';
 import { reviewerApi } from './api';
 import { describePublishError, isCode } from './errors';
 import { LoadError } from './shared';
+import { ChangeDiff } from './SuggestedChange';
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
@@ -100,8 +101,12 @@ export function PublishModal({
   );
 }
 
+/** El bloque aplicable va al final del comentario; la cerca no se repite dentro de él. */
+const SUGGESTION_BLOCK = /\n\n(`{3,})suggestion\n[\s\S]*?\1$/;
+
 function Preview({ plan }: { plan: PublishPreviewResponse }) {
   const { inline, general, invalidLines } = plan.counts;
+  const changes = plan.inlineChanges ?? [];
   return (
     <div className="space-y-3">
       <p>
@@ -120,25 +125,38 @@ function Preview({ plan }: { plan: PublishPreviewResponse }) {
         </MarkdownView>
       </div>
       {plan.inline.length > 0 && (
-        <details>
+        <details open={changes.some(Boolean)}>
           <summary className="cursor-pointer rounded-xl font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500">
             Ver los comentarios en línea
           </summary>
           <ul className="mt-2 space-y-2">
-            {plan.inline.map((comment, index) => (
-              <li
-                key={index}
-                className="space-y-2 rounded-xl border border-background-300 bg-background-50 p-3"
-              >
-                <p className="break-all font-mono text-text-600">
-                  {comment.path}:
-                  {comment.start_line ? `${comment.start_line}-${comment.line}` : comment.line}
-                </p>
-                <MarkdownView imagesAsLinks italicCode>
-                  {comment.body}
-                </MarkdownView>
-              </li>
-            ))}
+            {plan.inline.map((comment, index) => {
+              const change = changes[index];
+              return (
+                <li
+                  key={index}
+                  className="space-y-2 rounded-xl border border-background-300 bg-background-50 p-3"
+                >
+                  <p className="break-all font-mono text-text-600">
+                    {comment.path}:
+                    {comment.start_line ? `${comment.start_line}-${comment.line}` : comment.line}
+                  </p>
+                  <MarkdownView imagesAsLinks italicCode>
+                    {change ? comment.body.replace(SUGGESTION_BLOCK, '') : comment.body}
+                  </MarkdownView>
+                  {change && (
+                    <div className="space-y-2 rounded-xl border-2 border-accent-500 bg-accent-500/10 p-3">
+                      <p className="font-bold">
+                        {change.replacement === ''
+                          ? 'Arreglo propuesto: elimina estas líneas'
+                          : 'Arreglo propuesto'}
+                      </p>
+                      <ChangeDiff change={change} />
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </details>
       )}

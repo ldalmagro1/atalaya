@@ -24,6 +24,10 @@ export type Risk = z.infer<typeof Risk>;
 const FindingTitle = z.string().min(3).max(140);
 const FindingExplanation = z.string().min(10);
 
+/** El reemplazo exacto de las líneas citadas. Vacío significa borrarlas. */
+export const SuggestedChange = z.object({ replacement: z.string().max(20_000) });
+export type SuggestedChange = z.infer<typeof SuggestedChange>;
+
 /** Un hallazgo tal como lo entrega Claude: dato de un modelo, siempre se valida. */
 export const FindingOutput = z.object({
   severity: Severity,
@@ -36,6 +40,7 @@ export const FindingOutput = z.object({
   suggestion: z.string().nullable(),
   confidence: Confidence,
   evidence: z.string().nullable(),
+  suggested_change: SuggestedChange.nullable().optional(),
 });
 export type FindingOutput = z.infer<typeof FindingOutput>;
 
@@ -72,6 +77,10 @@ export const Finding = z.object({
   status: FindingStatus,
   /** «Posible inconveniente»: señala un archivo que no se le entregó a Claude. */
   outsideChanges: z.boolean(),
+  /** Solo en los hallazgos con sugerencia aplicable, con las líneas que reemplaza. */
+  suggestedChange: SuggestedChange.extend({ original: z.string() }).optional(),
+  /** El interruptor «Publicar como sugerencia aplicable». */
+  publishSuggestion: z.boolean().optional(),
 });
 export type Finding = z.infer<typeof Finding>;
 
@@ -118,6 +127,7 @@ export const UpdateFindingBody = z
     explanation: FindingExplanation.optional(),
     suggestion: z.string().nullable().optional(),
     severity: Severity.optional(),
+    publishSuggestion: z.boolean().optional(),
   })
   .refine((body) => Object.values(body).some((value) => value !== undefined), {
     message: 'No hay nada que cambiar.',
@@ -166,6 +176,11 @@ export type PublishPlan = z.infer<typeof PublishPlan>;
 
 /** Respuesta de `POST /reviews/:id/publish/preview`. */
 export const PublishPreviewResponse = PublishPlan.extend({
+  /**
+   * El antes y el después de cada comentario de `inline`, en su mismo orden; `null` si no lleva
+   * sugerencia aplicable. Es solo para la vista previa: no va a GitHub. Falta si ninguno la lleva.
+   */
+  inlineChanges: z.array(SuggestedChange.extend({ original: z.string() }).nullable()).optional(),
   /** SHA-256 del plan: hay que enviarlo al confirmar. */
   previewHash: z.string(),
 });

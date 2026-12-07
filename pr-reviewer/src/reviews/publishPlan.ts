@@ -1,5 +1,5 @@
 import type { Finding, PublishInlineComment, PublishPlan, ReviewSummary } from '@atalaya/contracts';
-import { safeBlock, safeLine } from './publishMarkdown.js';
+import { codeBlock, safeBlock, safeLine } from './publishMarkdown.js';
 
 export type PublishedReview = Pick<ReviewSummary, 'summary' | 'reportedModel' | 'headSha'>;
 
@@ -37,9 +37,15 @@ function isInDiff({ start, end }: LineRange, valid: ReadonlySet<number>): boolea
 const label = (finding: Finding) =>
   `**[${finding.severity} · ${finding.category} · confianza ${finding.confidence}]** ${safeLine(finding.title)}`;
 
-function details(finding: Finding): string[] {
+/** `info` es `suggestion` solo en un comentario en línea: fuera de él GitHub no la aplica. */
+function details(finding: Finding, info = ''): string[] {
   const suggestion = finding.suggestion?.trim() ? [safeBlock(finding.suggestion)] : [];
-  return [safeBlock(finding.explanation), ...suggestion];
+  const { suggestedChange, publishSuggestion } = finding;
+  const change =
+    suggestedChange && publishSuggestion !== false
+      ? [codeBlock(suggestedChange.replacement, info)]
+      : [];
+  return [safeBlock(finding.explanation), ...suggestion, ...change];
 }
 
 function inlineComment(
@@ -56,7 +62,7 @@ function inlineComment(
     line: range.end,
     side: 'RIGHT',
     ...(multiline ? { start_line: range.start, start_side: 'RIGHT' as const } : {}),
-    body: [label(finding), ...details(finding)].join('\n\n'),
+    body: [label(finding), ...details(finding, 'suggestion')].join('\n\n'),
   };
 }
 

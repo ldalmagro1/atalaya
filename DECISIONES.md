@@ -632,3 +632,15 @@ Corrige un fallo de ATAL-94 descubierto al instalarlo en `C:\atalaya-prod` (deta
 - **`GET /internal/jira/credentials` no tiene consumidores todavía:** queda para las herramientas que lean Jira.
 - **La web no lista los permisos concedidos** (pedido de Lucas en la revisión); `GET /api/jira/connection` los sigue informando.
 - **Distribución (sin resolver).** El client secret no puede viajar en un instalador: cualquiera podría extraerlo. Hoy cada instalación registra su propia app. Opciones para después: PKCE sin secret, si Atlassian lo admite para 3LO (no está confirmado), o un servicio propio mínimo que haga el canje del código y la renovación. Cualquiera de las dos obliga además a derivar de otra cosa la clave del archivo de tokens.
+
+## ATAL-85
+
+- **El reemplazo se publica exacto (elegido por Lucas).** El saneado que corta `@` y `<` rompería el código al aplicarlo; dentro de un bloque de código GitHub no notifica ni interpreta HTML. La cerca es más larga que cualquiera del reemplazo.
+- **Se descarta un reemplazo con caracteres ocultos (elegido por Lucas):** controles (salvo tabulación y salto de línea), invisibles, de dirección de texto y separadores Unicode. Rechaza también los emojis compuestos con ZWJ.
+- **Los bloques `suggestion` del texto libre se publican como texto (elegido por Lucas):** solo `suggested_change` genera sugerencias aplicables. Cambia el saneado de ATAL-9.
+- **«Líneas nuevas del diff»** son las agregadas y las de contexto, como en los comentarios en línea. Se exigen `file`, `line_start` y `line_end` tal como llegan, sin completarlos.
+- **Se guardan las líneas originales** junto al reemplazo, para mostrar el antes y el después sin volver a GitHub.
+- **El antes y el después de la vista previa viajan en su respuesta** (`inlineChanges`, de la misma lectura que el plan), no salen de los hallazgos que la web tiene en memoria. No entran en lo que se envía a GitHub.
+- **Un reemplazo vacío borra las líneas;** el texto del reemplazo no se edita desde la web.
+- **El interruptor se guarda en la base,** porque el `previewHash` se calcula en el servidor.
+- **Aspecto (pedido por Lucas):** etiquetas «Trae un arreglo» y «Arreglos sugeridos», el diff destacado, una línea que aclara que aceptar no cambia el código y, en la vista previa, el mismo antes y después en lugar del bloque crudo.

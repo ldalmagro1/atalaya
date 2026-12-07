@@ -6,6 +6,7 @@ import { MarkdownView } from '../../components/MarkdownView';
 import { fieldClass } from '../../components/fieldClass';
 import { location } from './format';
 import { CATEGORY, CONFIDENCE, SEVERITY } from './labels';
+import { SuggestedChange } from './SuggestedChange';
 
 interface FindingCardProps {
   finding: Finding;
@@ -40,6 +41,7 @@ export function FindingCard({ finding, editable, busy, onChange }: FindingCardPr
         <Badge variant={CONFIDENCE[finding.confidence].variant}>
           {CONFIDENCE[finding.confidence].text}
         </Badge>
+        {finding.suggestedChange && <Badge variant="success">Trae un arreglo</Badge>}
         {finding.outsideChanges && <Badge variant="major">Posible inconveniente</Badge>}
         {suspicion && <span className="font-bold">Sospecha: verificar</span>}
         {finding.status !== 'pending' && (
@@ -74,6 +76,14 @@ export function FindingCard({ finding, editable, busy, onChange }: FindingCardPr
                 {finding.suggestion}
               </MarkdownView>
             </div>
+          )}
+          {finding.suggestedChange && (
+            <SuggestedChange
+              change={finding.suggestedChange}
+              publish={finding.publishSuggestion !== false}
+              disabled={!editable || busy}
+              onToggle={(publishSuggestion) => void onChange({ publishSuggestion })}
+            />
           )}
           {finding.evidence && (
             <details>

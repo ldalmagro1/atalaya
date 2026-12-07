@@ -5,6 +5,7 @@ import { openRepo, type RepoAccessOptions } from '../repo-access.js';
 import { prepareFindings } from '../reviews/postprocess.js';
 import { buildReviewInput } from '../reviews/review-input.js';
 import { selectFiles } from '../reviews/select-files.js';
+import { checkSuggestions } from '../reviews/suggestions.js';
 import type { ReviewStore } from '../reviews/store.js';
 import { formatPart, noDiffNotice } from './document.js';
 import { createPartCodes, fingerprint } from './part-codes.js';
@@ -176,6 +177,7 @@ export function reviewTools(options: ReviewToolsOptions): McpToolRegistration[] 
       },
       input.partCodes,
     );
+    const suggestions = checkSuggestions(input.findings, included);
     const reviewId = store.create({
       repo: ref,
       prNumber: input.prNumber,
@@ -188,9 +190,13 @@ export function reviewTools(options: ReviewToolsOptions): McpToolRegistration[] 
       files: names,
       summary: input.summary,
       risk: input.risk,
-      findings: prepareFindings(input.findings, new Set(names)),
+      findings: prepareFindings(suggestions.findings, new Set(names)),
     });
-    return { reviewId, url: `${webBaseUrl}/tools/pr_reviewer/reviews/${reviewId}` };
+    return {
+      reviewId,
+      url: `${webBaseUrl}/tools/pr_reviewer/reviews/${reviewId}`,
+      ...(suggestions.discarded.length > 0 && { discardedSuggestions: suggestions.discarded }),
+    };
   };
 
   return [

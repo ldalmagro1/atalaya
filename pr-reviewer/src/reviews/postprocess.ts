@@ -1,12 +1,13 @@
-import { Confidence, Severity, type FindingOutput } from '@atalaya/contracts';
+import { Confidence, Severity } from '@atalaya/contracts';
+import type { CheckedFinding } from './suggestions.js';
 
-export type PreparedFinding = FindingOutput & { outsideChanges: boolean };
+export type PreparedFinding = CheckedFinding & { outsideChanges: boolean };
 
 /** El orden de los enums es el del informe: de critical a nit y de high a low. */
-const severityRank = (finding: FindingOutput) => Severity.options.indexOf(finding.severity);
-const confidenceRank = (finding: FindingOutput) => Confidence.options.indexOf(finding.confidence);
+const severityRank = (finding: CheckedFinding) => Severity.options.indexOf(finding.severity);
+const confidenceRank = (finding: CheckedFinding) => Confidence.options.indexOf(finding.confidence);
 
-function normalizeLines(finding: FindingOutput): FindingOutput {
+function normalizeLines(finding: CheckedFinding): CheckedFinding {
   if (finding.file === null) return { ...finding, line_start: null, line_end: null };
   const start = finding.line_start ?? finding.line_end;
   let end = finding.line_end;
@@ -19,7 +20,7 @@ function normalizeLines(finding: FindingOutput): FindingOutput {
  * descarta: queda marcado como posible inconveniente. Devuelve la lista en el orden del informe.
  */
 export function prepareFindings(
-  findings: FindingOutput[],
+  findings: CheckedFinding[],
   includedFiles: ReadonlySet<string>,
 ): PreparedFinding[] {
   return findings
