@@ -3,7 +3,13 @@ import { writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { decidir, leerPedido, REINTENTO_RECUPERACION_MS, ultimoHorario } from './agenda.ts';
+import {
+  decidir,
+  leerAgenda,
+  leerPedido,
+  REINTENTO_RECUPERACION_MS,
+  ultimoHorario,
+} from './agenda.ts';
 import { leerAjustes, type Ajustes } from './ajustes.ts';
 import { respaldarBase, restaurarBase } from './base.ts';
 import {
@@ -446,5 +452,25 @@ describe('nivelElevado', () => {
     expect(nivelElevado('"Etiqueta","Label","S-1-16-12288",""')).toBe(true);
     expect(nivelElevado('"Etiqueta","Label","S-1-16-16384",""')).toBe(true);
     expect(nivelElevado('"Etiqueta","Label","S-1-16-8192",""')).toBe(false);
+  });
+});
+
+describe('leerAgenda', () => {
+  it.each([
+    ['llena de ceros', String.fromCharCode(0).repeat(164)],
+    ['vacía', ''],
+    ['que no es un objeto', 'null'],
+  ])('trata como vacía una agenda %s y lo avisa', (_caso, contenido) => {
+    const carpeta = mkdtempSync(join(tmpdir(), 'agenda-'));
+    const ruta = join(carpeta, 'agenda.json');
+    writeFileSync(ruta, contenido);
+    const avisos: string[] = [];
+    expect(leerAgenda(ruta, (mensaje) => avisos.push(mensaje))).toEqual({});
+    expect(avisos).toHaveLength(1);
+    rmSync(carpeta, { recursive: true, force: true });
+  });
+
+  it('propaga los errores que no son de contenido', () => {
+    expect(() => leerAgenda(tmpdir())).toThrow(/EISDIR/);
   });
 });

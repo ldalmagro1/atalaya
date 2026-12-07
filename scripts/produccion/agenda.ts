@@ -22,13 +22,20 @@ export type Corrida = 'recuperar' | 'manual' | 'auto';
 /** Una recuperación que falla (por ejemplo, sin red) no se reintenta cada minuto. */
 export const REINTENTO_RECUPERACION_MS = 10 * 60_000;
 
-export function leerAgenda(ruta: string): Agenda {
+/**
+ * Una agenda dañada (un apagón puede dejarla llena de ceros) cuenta como vacía: la tarea la vuelve
+ * a escribir en su siguiente revisión. Los demás errores, como la falta de permisos, se propagan.
+ */
+export function leerAgenda(ruta: string, avisar?: (mensaje: string) => void): Agenda {
   try {
-    return leerJson(ruta) as Agenda;
+    const valor = leerJson(ruta);
+    if (typeof valor === 'object' && valor !== null) return valor as Agenda;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {};
-    throw error;
+    if (!(error instanceof SyntaxError)) throw error;
   }
+  avisar?.(`La agenda ${ruta} está dañada: se empieza de nuevo.`);
+  return {};
 }
 
 /** Identificador del pedido manual, o `null`. Un pedido no dice qué instalar: solo «ahora». */

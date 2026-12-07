@@ -64,6 +64,6 @@ export function leerEstado(ruta: string): Estado {
 /** Escribe y renombra, para que un corte no deje el archivo a medias. */
 export function guardarEstado(ruta: string, estado: Estado): void {
   mkdirSync(dirname(ruta), { recursive: true });
-  writeFileSync(`${ruta}.tmp`, `${JSON.stringify(estado, null, 2)}\n`);
+  writeFileSync(`${ruta}.tmp`, `${JSON.stringify(estado, null, 2)}\n`, { flush: true });
   renameSync(`${ruta}.tmp`, ruta);
 }
