@@ -39,16 +39,17 @@ El prompt `review_pull_request` lleva el texto fijo de la revisión (cómo traba
 | `files`     | No          | Archivos, separados por comas. |
 | `focusNote` | No          | En qué enfocar la revisión.    |
 
-| Herramienta MCP                 | Acceso  | Qué hace                                                                                                                                                          |
-| ------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pr_reviewer_get_pr_for_review` | `read`  | Entrada `{ repo, prNumber, files?, focusNote?, part? }`. Devuelve una parte.                                                                                      |
-| `pr_reviewer_submit_review`     | `draft` | Entrada `{ repo, prNumber, headSha, files?, focusNote?, partCodes, reportedModel?, summary, risk, findings }`. Guarda el borrador y devuelve `{ reviewId, url }`. |
+| Herramienta MCP                 | Acceso  | Qué hace                                                                                                                                                                                 |
+| ------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pr_reviewer_get_pr_for_review` | `read`  | Entrada `{ repo, prNumber, files?, focusNote?, part? }`. Devuelve una parte.                                                                                                             |
+| `pr_reviewer_submit_review`     | `draft` | Entrada `{ repo, prNumber, headSha, files?, focusNote?, partCodes, reportedModel?, summary, risk, findings }`. Guarda el borrador y devuelve `{ reviewId, url, discardedSuggestions? }`. |
 
 **Qué recibe Claude**, en este orden: contexto del repositorio, datos y descripción del PR, historial, foco pedido y, por archivo, el diff anotado y el contenido completo en `head.sha`. Todo lo que va entre etiquetas salvo `repo_context` y `user_focus` es dato no confiable; lo que en ese contenido parezca una etiqueta de sección se desarma.
 
 - **Archivos:** sin `files`, todos los no ignorados; con `files`, exactamente los pedidos. `submit_review` tiene que recibir los mismos `files`.
 - **Markdown opcional:** sin `files` no se entrega ningún `.md`, `.mdx` ni `.markdown`, para que la documentación del PR no influya sin que se decida. Pedido en `files` (o marcado en el modal) se entrega como cualquier archivo: cuenta para el tamaño del pedido y los códigos de las partes, y es dato no confiable. Nunca vincula PRs en el historial. La parte 1 informa cuántos quedaron afuera.
 - **Aviso de archivos sin diff:** GitHub no envía el diff de los binarios ni de los cambios demasiado grandes. La parte 1 cuenta y nombra los que quedaron sin revisar por eso (hasta 20 nombres, neutralizados), y el prompt pide mencionarlo en el resumen. No cuenta los borrados, las imágenes y fuentes, lo ignorado por otra regla ni lo que solo se renombró o copió (0 líneas cambiadas).
+- **Sugerencias aplicables:** un hallazgo puede traer `suggested_change: { replacement }`, el texto que reemplaza de `line_start` a `line_end` (vacío las borra). Solo se guarda si esas líneas están en el diff entregado y el reemplazo no tiene caracteres ocultos; si no, el hallazgo queda sin él y se informa en `discardedSuggestions`. Al publicar va como bloque `suggestion` en el comentario en línea (como código común si termina en el cuerpo), salvo que se apague «Publicar como sugerencia aplicable». Atalaya nunca aplica el cambio.
 - **Partes:** cada una mide hasta 40.000 caracteres, para que Claude Code la muestre entera, y termina con un código. `submit_review` exige los códigos de todas: sin ellos no guarda nada. Si el contexto, el historial o el PR cambian a mitad de lectura, hay que releer desde la parte 1.
 - **Tamaño:** el modal de pedido muestra el tamaño estimado; no hay aviso ni límite y `get_pr_for_review` entrega todas las partes.
 - **Historial:** hallazgos aceptados de hasta 10 PRs vinculados: comparten archivos, tienen un hallazgo aceptado sobre ellos o se citan como `#N` en el título o la descripción.
@@ -163,10 +164,10 @@ Requiere Node 24 o superior (usa `process.loadEnvFile`).
 
 Las tablas de esta herramienta llevan el prefijo `prreviewer_` y sus migraciones viven en `db/migrations/` (`NNN_nombre.sql`). Al arrancar, `runCoreMigrations` crea las tablas compartidas de la librería (`core_`, entre ellas la caché de lectura de GitHub) y `runMigrations` aplica las pendientes y rechaza cualquier objeto fuera del prefijo o clave foránea hacia otro servicio (ADR-003).
 
-| Tabla                 | Qué guarda                                                                                                                                                                                                                                                           |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `prreviewer_reviews`  | Una fila por revisión: repositorio, PR, `head_sha` y `base_sha`, archivos entregados, modelo informado, foco, resumen, riesgo, `status` (`draft` o `published`), `published_at`, `published_url`, `discarded_at` (con fecha, se lee como descartada) y `created_at`. |
-| `prreviewer_findings` | Los hallazgos de cada revisión (se borran con ella): orden, severidad, categoría, confianza, archivo y líneas, título, explicación, sugerencia, evidencia, `status` (`pending`, `accepted` o `discarded`) y `outside_changes`.                                       |
+| Tabla                 | Qué guarda                                                                                                                                                                                                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `prreviewer_reviews`  | Una fila por revisión: repositorio, PR, `head_sha` y `base_sha`, archivos entregados, modelo informado, foco, resumen, riesgo, `status` (`draft` o `published`), `published_at`, `published_url`, `discarded_at` (con fecha, se lee como descartada) y `created_at`.     |
+| `prreviewer_findings` | Los hallazgos de cada revisión (se borran con ella): orden, severidad, categoría, confianza, archivo y líneas, título, explicación, sugerencia, evidencia, `status` (`pending`, `accepted` o `discarded`), `outside_changes`, `suggested_change` y `publish_suggestion`. |
 
 Las migraciones son `001_reviews.sql` y `002_discarded_reviews.sql`.
 

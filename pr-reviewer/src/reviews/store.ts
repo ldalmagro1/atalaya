@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   Finding,
   ReviewSummary,
+  SuggestedChange,
   type FindingStatus,
   type ReviewDetail,
   type UpdateFindingBody,
@@ -26,6 +27,7 @@ export interface NewReview {
 }
 
 const Files = z.array(z.string());
+const StoredSuggestion = SuggestedChange.extend({ original: z.string() });
 
 const REVIEW_COLUMNS = `
   r.id, r.repo_owner AS repoOwner, r.repo_name AS repoName, r.pr_number AS prNumber,
@@ -39,7 +41,8 @@ const REVIEW_COLUMNS = `
 
 const FINDING_COLUMNS = `
   id, idx, severity, category, file, line_start AS lineStart, line_end AS lineEnd, title,
-  explanation, suggestion, confidence, evidence, status, outside_changes AS outsideChanges`;
+  explanation, suggestion, confidence, evidence, status, outside_changes AS outsideChanges,
+  suggested_change AS suggestedChange, publish_suggestion AS publishSuggestion`;
 
 const parseFiles = (json: string): string[] => Files.parse(JSON.parse(json));
 
@@ -49,8 +52,18 @@ function toSummary(row: unknown): ReviewSummary {
 }
 
 function toFinding(row: unknown): Finding {
-  const raw = row as Record<string, unknown>;
-  return Finding.parse({ ...raw, outsideChanges: raw['outsideChanges'] === 1 });
+  const { suggestedChange, publishSuggestion, ...raw } = row as Record<string, unknown> & {
+    suggestedChange: string | null;
+  };
+  return Finding.parse({
+    ...raw,
+    outsideChanges: raw['outsideChanges'] === 1,
+    // Sin sugerencia, el hallazgo queda como antes de existir el campo.
+    ...(suggestedChange !== null && {
+      suggestedChange: StoredSuggestion.parse(JSON.parse(suggestedChange)),
+      publishSuggestion: publishSuggestion === 1,
+    }),
+  });
 }
 
 /** Borradores de revisión y sus hallazgos (tablas `prreviewer_`). */
@@ -72,8 +85,8 @@ export class ReviewStore {
     const insertFinding = this.#db.prepare(
       `INSERT INTO prreviewer_findings
          (review_id, idx, severity, category, file, line_start, line_end, title, explanation,
-          suggestion, confidence, evidence, outside_changes)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          suggestion, confidence, evidence, outside_changes, suggested_change)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     return this.#db.transaction(() => {
       const { lastInsertRowid } = insertReview.run(
@@ -106,6 +119,7 @@ export class ReviewStore {
           finding.confidence,
           finding.evidence,
           finding.outsideChanges ? 1 : 0,
+          finding.suggestedChange ? JSON.stringify(finding.suggestedChange) : null,
         );
       });
       return id;
@@ -160,7 +174,8 @@ export class ReviewStore {
     this.#db
       .prepare(
         `UPDATE prreviewer_findings
-         SET status = ?, title = ?, explanation = ?, suggestion = ?, severity = ?
+         SET status = ?, title = ?, explanation = ?, suggestion = ?, severity = ?,
+             publish_suggestion = ?
          WHERE review_id = ? AND id = ?`,
       )
       .run(
@@ -169,6 +184,7 @@ export class ReviewStore {
         next.explanation,
         next.suggestion,
         next.severity,
+        next.publishSuggestion === false ? 0 : 1,
         reviewId,
         findingId,
       );

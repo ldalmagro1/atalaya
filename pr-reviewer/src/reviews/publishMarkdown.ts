@@ -19,8 +19,17 @@ const INDENTED_FENCE = /^ {1,3}(?=```|~~~)/;
 const OPENING_FENCE = /^(?:(`{3,})[^`]*|(~{3,}).*)$/;
 const CLOSING_FENCE = /^(`{3,}|~{3,})[ \t]*$/;
 
+/**
+ * Bloque `suggestion` escrito en un texto libre, también dentro de listas o citas y con el nombre
+ * disfrazado con entidades: GitHub lo ofrecería para aplicar sin pasar por la validación.
+ */
+const SUGGESTION_FENCE = /(`{3,}|~{3,})[ \t]*(?:suggestion|[^\s`]*&#?[a-z0-9]+;[^\s`]*)/gi;
+
 export function neutralizeText(text: string): string {
-  return text.replace(MENTION, `@${ZERO_WIDTH_SPACE}`).replace(HTML_OPEN, `<${ZERO_WIDTH_SPACE}`);
+  return text
+    .replace(SUGGESTION_FENCE, '$1text')
+    .replace(MENTION, `@${ZERO_WIDTH_SPACE}`)
+    .replace(HTML_OPEN, `<${ZERO_WIDTH_SPACE}`);
 }
 
 /** El bloque de código que quede abierto se cierra al final del texto. */
@@ -44,6 +53,17 @@ function closeFences(text: string): string {
 
 /** Texto de varias líneas, listo para publicar como Markdown. */
 export const safeBlock = (text: string): string => closeFences(neutralizeText(text.trim()));
+
+/**
+ * El reemplazo va tal cual, sin sanear, porque se aplica al código; dentro del bloque GitHub no
+ * notifica ni interpreta HTML. La cerca es más larga que cualquiera que traiga.
+ */
+export function codeBlock(code: string, info = ''): string {
+  const longest = Math.max(2, ...(code.match(/`+/g) ?? []).map((run) => run.length));
+  const fence = '`'.repeat(longest + 1);
+  const content = code === '' || code === '\n' ? code : `${code}\n`;
+  return `${fence}${info}\n${content}${fence}`;
+}
 
 /** Texto que va dentro de una línea. */
 export const safeLine = (text: string): string => neutralizeText(text.replace(/\s+/g, ' ').trim());

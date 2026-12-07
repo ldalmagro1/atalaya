@@ -56,6 +56,8 @@ export function ReportView({
     }
   };
 
+  const fixes = review.findings.filter((finding) => finding.suggestedChange).length;
+
   const update = (finding: Finding, changes: UpdateFindingBody) =>
     run(async () => {
       const saved = await reviewerApi.updateFinding(review.id, finding.id, changes);
@@ -161,7 +163,10 @@ export function ReportView({
 
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3 border-x border-transparent px-3">
-          <h3>Hallazgos ({review.findings.length})</h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3>Hallazgos ({review.findings.length})</h3>
+            {fixes > 0 && <Badge variant="success">Arreglos sugeridos</Badge>}
+          </div>
           {draft && review.findings.length > 0 && (
             <div className="flex flex-wrap gap-2">
               <BulkActions
@@ -230,6 +235,7 @@ export function ReportView({
 
       {publishing && (
         <PublishModal
+          findings={review.findings}
           reviewId={review.id}
           onClose={() => setPublishing(false)}
           onPublished={(result) => void published(result)}
