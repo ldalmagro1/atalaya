@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { defaultJiraConfig, defaultRepoConfig } from '@atalaya/contracts';
+import { AppError } from '../lib/errors.js';
 import { SECRET_NAMES } from '../secrets/names.js';
 import { JIRA_READ_SCOPES, JIRA_WRITE_SCOPES, requiredScopes } from './auth.js';
 import { createJiraProvider, type JiraFetch } from './client.js';
@@ -60,6 +61,27 @@ describe('JiraProvider con OAuth', () => {
     const { jira } = provider(respond(401));
     await expect(jira.moveIssuesToBacklog(config, ['DEMO-1'])).rejects.toMatchObject({
       code: 'JIRA_AUTH',
+    });
+  });
+
+  it.each([
+    ['al pedir el token', 'accessToken'],
+    ['al renovarlo tras un 401', 'refresh'],
+  ] as const)('una escritura con Atlassian caído %s no queda «sin confirmar»', async (_, step) => {
+    const down = () => Promise.reject(new AppError('JIRA_UNAVAILABLE', 'Sin respuesta.', 502));
+    const jira = createJiraProvider({
+      baseUrl: 'https://ejemplo.atlassian.net',
+      fetchFn: respond(401),
+      oauth: {
+        cloudId: 'nube',
+        accessToken: () => Promise.resolve('viejo'),
+        refresh: down,
+        scopes: () => [...JIRA_READ_SCOPES, ...JIRA_WRITE_SCOPES],
+        ...(step === 'accessToken' ? { accessToken: down } : {}),
+      },
+    });
+    await expect(jira.moveIssuesToBacklog(config, ['DEMO-1'])).rejects.toMatchObject({
+      code: 'JIRA_UNAVAILABLE',
     });
   });
 

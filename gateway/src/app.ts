@@ -114,7 +114,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     db,
     oauth: options.jiraOAuth ?? null,
     apiTokenAvailable: Boolean(options.jira),
-    wantsWrite: () => store.list().some((repo) => repo.config.jira?.writeEnabled === true),
+    wantsWrite: () => store.anyJiraWriteEnabled(),
     fetchFn: options.jiraFetch,
     warn: (message) => warn(message),
   });

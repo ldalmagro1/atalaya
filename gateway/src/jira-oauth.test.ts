@@ -287,6 +287,30 @@ describe('Conexión OAuth de Jira', () => {
     expect(await connection()).toMatchObject({ status: 'needs_reconnect' });
   });
 
+  it('quitar la app OAuth un rato no pierde la conexión', async () => {
+    await start();
+    await connect();
+    await app.close();
+    await start({ jiraOAuth: null });
+    expect(await connection()).toMatchObject({ status: 'needs_reconnect' });
+    await app.close();
+    await start();
+    expect(await connection()).toMatchObject({ status: 'connected' });
+  });
+
+  it('un repo con la configuración dañada no rompe la conexión', async () => {
+    await start();
+    await linkedRepo(true);
+    await connect();
+    db.prepare('INSERT INTO gateway_repos (owner, name, config_json) VALUES (?, ?, ?)').run(
+      'acme',
+      'rota',
+      'no es json',
+    );
+    expect(await connection()).toMatchObject({ status: 'connected' });
+    expect((await beginAuthorization()).searchParams.get('scope')).toContain('write:jira-work');
+  });
+
   it('con varios sitios pide elegir uno de los autorizados', async () => {
     atlassian.state.sites = [site(CLOUD, 'ejemplo'), site('otro-id', 'segundo')];
     await start();

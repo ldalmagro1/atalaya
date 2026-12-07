@@ -67,6 +67,15 @@ describe('loadConfig', () => {
     expect(JSON.stringify(config)).not.toContain('valor-ajeno');
   });
 
+  it('WEB_BASE_URL solo se valida con Jira OAuth, y avisa si falta una de sus variables', () => {
+    const env = { INTERNAL_TOKEN: TOKEN, WEB_BASE_URL: 'http://127.0.0.1:3001/' };
+    expect(loadConfig(env)).toMatchObject({ jiraOAuth: null, jiraOAuthIncomplete: false });
+    expect(loadConfig({ ...env, JIRA_OAUTH_CLIENT_ID: 'id' }).jiraOAuthIncomplete).toBe(true);
+    expect(() =>
+      loadConfig({ ...env, JIRA_OAUTH_CLIENT_ID: 'id', JIRA_OAUTH_CLIENT_SECRET: 'secreto' }),
+    ).toThrow(/WEB_BASE_URL: no debe terminar/);
+  });
+
   describe('Access', () => {
     const accessEnv = {
       INTERNAL_TOKEN: TOKEN,

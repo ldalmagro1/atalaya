@@ -56,17 +56,8 @@ const schema = z.object({
   JIRA_OAUTH_CLIENT_ID: optional(z.string().trim()),
   JIRA_OAUTH_CLIENT_SECRET: optional(z.string().trim()),
   /** Origen que sirve la web: el callback de OAuth y la vuelta salen de aquí. */
-  WEB_BASE_URL: z.preprocess(
-    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
-    z
-      .string()
-      .trim()
-      .refine((value) => /^https?:\/\/[^\s?#]+$/i.test(value) && URL.canParse(value), {
-        message: 'debe ser una URL http o https, sin consulta ni fragmento',
-      })
-      .refine((value) => !value.endsWith('/'), { message: 'no debe terminar en «/»' })
-      .default('http://127.0.0.1:5173'),
-  ),
+  /** Se valida solo con OAuth configurado: sin él, el gateway no la usa. */
+  WEB_BASE_URL: optional(z.string().trim()),
   /** Tope de páginas de una búsqueda en Jira (ATAL-46), para no recorrer backlogs enormes. */
   JIRA_MAX_PAGES: optional(z.coerce.number().int().min(1).max(1000)),
   /** Vencimiento, en segundos, de los issues y sprints abiertos en la caché de Jira (ATAL-48). */
@@ -105,6 +96,21 @@ const schema = z.object({
   /** Hora de la corrida diaria del actualizador. */
   UPDATE_TIME: optional(z.string().trim().pipe(updateTimeSchema)),
 });
+
+/** URL `http` o `https` sin barra final, a la que se le agrega una ruta. */
+const webUrl = z
+  .string()
+  .refine((value) => /^https?:\/\/[^\s?#]+$/i.test(value) && URL.canParse(value), {
+    message: 'debe ser una URL http o https, sin consulta ni fragmento',
+  })
+  .refine((value) => !value.endsWith('/'), { message: 'no debe terminar en «/»' });
+
+function oauthWebUrl(value = 'http://127.0.0.1:5173'): string {
+  const result = webUrl.safeParse(value);
+  if (result.success) return result.data;
+  const problems = result.error.issues.map((issue) => issue.message).join('; ');
+  throw new Error(`Configuración inválida del gateway (WEB_BASE_URL: ${problems})`);
+}
 
 /** Cada origen es `http(s)://host[:puerto]`, sin ruta ni barra final. */
 function parseOrigins(value: string, ctx: z.RefinementCtx): string[] {
@@ -153,6 +159,8 @@ export interface JiraLimits {
 export interface GatewayConfig {
   /** App OAuth de Jira, o `null` si falta el id o el secreto. El secreto nunca se registra. */
   readonly jiraOAuth: JiraOAuthSettings | null;
+  /** Está definida una sola de las dos variables de OAuth: se avisa al arrancar. */
+  readonly jiraOAuthIncomplete: boolean;
   readonly jiraLimits: JiraLimits;
   readonly port: number;
   readonly internalToken: string;
@@ -278,10 +286,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
         ? Object.freeze({
             clientId: JIRA_OAUTH_CLIENT_ID,
             clientSecret: JIRA_OAUTH_CLIENT_SECRET,
-            webBaseUrl: WEB_BASE_URL,
+            webBaseUrl: oauthWebUrl(WEB_BASE_URL),
             tokenPath: join(dirname(resolve(REPO_ROOT, DB_PATH)), JIRA_TOKEN_FILE),
           })
         : null,
+    jiraOAuthIncomplete: Boolean(JIRA_OAUTH_CLIENT_ID) !== Boolean(JIRA_OAUTH_CLIENT_SECRET),
     jiraLimits: Object.freeze({
       maxPages: JIRA_MAX_PAGES ?? 20,
       cacheTtlSeconds: JIRA_CACHE_TTL_SECONDS ?? 300,

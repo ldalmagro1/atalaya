@@ -112,7 +112,8 @@ export function createJiraConnection(options: JiraConnectionOptions): JiraConnec
     const row = store.read();
     if (!row || row.status === 'needs_reconnect' || tokens) return row;
     const broken: StoredConnection = { ...row, status: 'needs_reconnect' };
-    store.save(broken);
+    // Sin app configurada no se guarda: al volver las variables, los tokens siguen sirviendo.
+    if (file) store.save(broken);
     return broken;
   }
 

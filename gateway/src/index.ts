@@ -55,4 +55,10 @@ app.addHook('onClose', async () => {
   db.close();
 });
 
+if (config.jiraOAuthIncomplete) {
+  app.log.warn(
+    'Jira OAuth sin activar: JIRA_OAUTH_CLIENT_ID y JIRA_OAUTH_CLIENT_SECRET van las dos o ninguna.',
+  );
+}
+
 await listenLocal(app, config.port);
