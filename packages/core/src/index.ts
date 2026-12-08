@@ -64,7 +64,12 @@ export {
 export { IssueCreatedError, translateJiraStatus } from './jira/errors.js';
 export { checkJiraProject } from './jira/check.js';
 export type { JiraProject, JiraProvider, JiraSetup } from './jira/types.js';
-export { createTaskProvider } from './tasks/provider.js';
+export {
+  createDelegatedTaskProvider,
+  createTaskProvider,
+  type DelegatedTaskProviderOptions,
+  type TaskFetch,
+} from './tasks/provider.js';
 export type { TaskProvider } from './tasks/types.js';
 export {
   createEnvSecretStore,

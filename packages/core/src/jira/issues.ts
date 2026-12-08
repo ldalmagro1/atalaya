@@ -7,6 +7,7 @@ import {
   type TaskQuery,
   type TaskSearchOptions,
   type TaskSearchResult,
+  type TaskStatus,
   type TaskStatusCategory,
 } from '@atalaya/contracts';
 import { AppError } from '../lib/errors.js';
@@ -44,7 +45,15 @@ export const issueTypeSchema = z.looseObject({
   hierarchyLevel: z.number().optional(),
 });
 
-const linkedIssueSchema = z.looseObject({ key: z.string() });
+const statusSchema = z.looseObject({
+  name: z.string(),
+  statusCategory: z.looseObject({ key: z.string() }).nullish(),
+});
+
+const linkedIssueSchema = z.looseObject({
+  key: z.string(),
+  fields: z.looseObject({ status: statusSchema.nullish() }).nullish(),
+});
 
 const rawIssueSchema = z.looseObject({
   id: z.string(),
@@ -53,12 +62,7 @@ const rawIssueSchema = z.looseObject({
     summary: z.string().nullish(),
     description: z.unknown().optional(),
     issuetype: issueTypeSchema.nullish(),
-    status: z
-      .looseObject({
-        name: z.string(),
-        statusCategory: z.looseObject({ key: z.string() }).nullish(),
-      })
-      .nullish(),
+    status: statusSchema.nullish(),
     assignee: z
       .looseObject({ accountId: z.string().optional(), displayName: z.string().optional() })
       .nullish(),
@@ -134,21 +138,42 @@ export function translateType(
   return TYPES[type?.name?.toLowerCase() ?? ''] ?? 'other';
 }
 
+/** Los estados de `doneStatuses` cuentan como terminados, tengan la categoría que tengan. */
+function translateStatus(
+  status: z.infer<typeof statusSchema> | null | undefined,
+  jira: JiraConfig,
+): TaskStatus {
+  const name = status?.name ?? 'Sin estado';
+  const category = jira.doneStatuses.includes(name)
+    ? 'done'
+    : (CATEGORIES[status?.statusCategory?.key ?? ''] ?? 'todo');
+  return { name, category };
+}
+
 /** Solo el tipo de vínculo de bloqueo configurado, `Relates` y `Duplicate`; el resto se descarta. */
-function translateLinks(raw: RawIssue, blockLinkType: string): TaskLink[] {
+function translateLinks(raw: RawIssue, jira: JiraConfig): TaskLink[] {
   const links: TaskLink[] = [];
+  const add = (type: TaskLink['type'], other: z.infer<typeof linkedIssueSchema> | undefined) => {
+    if (!other?.key) return;
+    const status = other.fields?.status;
+    links.push({
+      type,
+      key: other.key,
+      ...(status?.name ? { status: translateStatus(status, jira) } : {}),
+    });
+  };
   for (const link of raw.fields.issuelinks ?? []) {
     const name = link.type.name;
-    const outward = link.outwardIssue?.key;
-    const inward = link.inwardIssue?.key;
-    if (name === blockLinkType) {
-      if (outward) links.push({ type: 'blocks', key: outward });
-      if (inward) links.push({ type: 'is_blocked_by', key: inward });
+    const { outwardIssue: outward, inwardIssue: inward } = link;
+    if (name === jira.blockLinkType) {
+      add('blocks', outward);
+      add('is_blocked_by', inward);
     } else if (name === 'Relates') {
-      for (const key of [outward, inward]) if (key) links.push({ type: 'relates', key });
+      add('relates', outward);
+      add('relates', inward);
     } else if (name === 'Duplicate') {
-      if (outward) links.push({ type: 'duplicates', key: outward });
-      if (inward) links.push({ type: 'is_duplicated_by', key: inward });
+      add('duplicates', outward);
+      add('is_duplicated_by', inward);
     }
   }
   return links;
@@ -177,10 +202,6 @@ export function translateIssue(rawValue: unknown, ctx: Translation): TaskIssue {
   const raw = parsed.data;
   const { fields } = raw;
   const { jira } = ctx;
-  const statusName = fields.status?.name ?? 'Sin estado';
-  const category = jira.doneStatuses.includes(statusName)
-    ? 'done'
-    : (CATEGORIES[fields.status?.statusCategory?.key ?? ''] ?? 'todo');
   const description =
     typeof fields.description === 'string' ? fields.description : adfToMarkdown(fields.description);
   const points = jira.storyPointsField ? (fields[jira.storyPointsField] as unknown) : null;
@@ -192,7 +213,7 @@ export function translateIssue(rawValue: unknown, ctx: Translation): TaskIssue {
     summary: fields.summary ?? '',
     description,
     type: translateType(fields.issuetype),
-    status: { name: statusName, category },
+    status: translateStatus(fields.status, jira),
     points: typeof points === 'number' && Number.isFinite(points) && points >= 0 ? points : null,
     assignee: fields.assignee?.accountId
       ? { id: fields.assignee.accountId, name: fields.assignee.displayName ?? '' }
@@ -201,7 +222,7 @@ export function translateIssue(rawValue: unknown, ctx: Translation): TaskIssue {
     parentKey: fields.parent && !parentIsEpic ? fields.parent.key : null,
     labels: fields.labels ?? [],
     sprintIds: ctx.sprintField ? translateSprintIds(fields[ctx.sprintField]) : [],
-    links: translateLinks(raw, jira.blockLinkType),
+    links: translateLinks(raw, jira),
     createdAt: toIso(fields.created),
     updatedAt: toIso(fields.updated),
     resolvedAt: fields.resolutiondate ? toIso(fields.resolutiondate) : null,

@@ -36,6 +36,7 @@ const schema = z.object({
     .min(32, 'debe tener al menos 32 caracteres'),
   DB_PATH: z.string().min(1).default('./data/atalaya.db'),
   PR_REVIEWER_PORT: port.default(3101),
+  SPRINT_MAP_PORT: port.default(3106),
   /** `1` en producción (lo pone `npm start`): el gateway sirve `web/dist`. */
   SERVE_WEB: optional(z.enum(['0', '1'], { error: 'debe ser 0 o 1' })),
   /** Opcional: sin token, el gateway arranca y las rutas de GitHub lo informan. */
@@ -202,6 +203,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
     INTERNAL_TOKEN,
     DB_PATH,
     PR_REVIEWER_PORT,
+    SPRINT_MAP_PORT,
     SERVE_WEB,
     GITHUB_TOKEN,
     JIRA_BASE_URL,
@@ -278,7 +280,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
     internalToken: INTERNAL_TOKEN,
     dbPath: resolve(REPO_ROOT, DB_PATH),
     webDir: SERVE_WEB === '1' ? resolve(REPO_ROOT, 'web', 'dist') : null,
-    toolPorts: Object.freeze({ pr_reviewer: PR_REVIEWER_PORT }),
+    toolPorts: Object.freeze({ pr_reviewer: PR_REVIEWER_PORT, sprint_map: SPRINT_MAP_PORT }),
     githubToken: GITHUB_TOKEN?.trim() ? GITHUB_TOKEN.trim() : null,
     jira,
     jiraOAuth:

@@ -73,8 +73,8 @@ describe('registrar una herramienta nueva', () => {
   it('con solo sumarla al registro aparece en /api/tools y acepta su configuración', async () => {
     const reviewer = await startService('pr_reviewer');
     const forecast = await startService('forecast');
-    const base = registeredTools({ toolPorts: { pr_reviewer: 1 } });
-    expect(base.map((tool) => tool.id)).toEqual(['pr_reviewer']);
+    const base = registeredTools({ toolPorts: { pr_reviewer: 1, sprint_map: 2 } });
+    expect(base.map((tool) => tool.id)).toEqual(['pr_reviewer', 'sprint_map']);
     const { gateway, id } = await startGateway([reviewer.entry, forecast.entry]);
 
     const list = toolsResponseSchema.parse(

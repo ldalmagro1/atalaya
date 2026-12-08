@@ -27,8 +27,10 @@ const webTools = ['pr-reviewer'];
 const webBase = [
   '@atalaya/gateway',
   '@atalaya/pr-reviewer',
+  '@atalaya/sprint-map',
   '**/gateway/**',
   '**/pr-reviewer/src/**',
+  '**/sprint-map/src/**',
 ];
 
 function webToolRules() {
@@ -55,11 +57,36 @@ export default tseslint.config(
   prettier,
   {
     files: ['pr-reviewer/**/*.{ts,tsx}'],
-    rules: forbid('@atalaya/gateway', '@atalaya/web', '**/gateway/**', '**/web/**'),
+    rules: forbid(
+      '@atalaya/gateway',
+      '@atalaya/web',
+      '@atalaya/sprint-map',
+      '**/gateway/**',
+      '**/web/**',
+      '**/sprint-map/**',
+    ),
+  },
+  {
+    files: ['sprint-map/**/*.{ts,tsx}'],
+    rules: forbid(
+      '@atalaya/gateway',
+      '@atalaya/web',
+      '@atalaya/pr-reviewer',
+      '**/gateway/**',
+      '**/web/**',
+      '**/pr-reviewer/**',
+    ),
   },
   {
     files: ['gateway/**/*.{ts,tsx}'],
-    rules: forbid('@atalaya/pr-reviewer', '@atalaya/web', '**/pr-reviewer/**', '**/web/**'),
+    rules: forbid(
+      '@atalaya/pr-reviewer',
+      '@atalaya/sprint-map',
+      '@atalaya/web',
+      '**/pr-reviewer/**',
+      '**/sprint-map/**',
+      '**/web/**',
+    ),
   },
   {
     files: ['web/**/*.{ts,tsx}'],
