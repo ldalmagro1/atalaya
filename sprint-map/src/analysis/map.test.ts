@@ -26,7 +26,7 @@ describe('el sprint del diseño', () => {
 
   it('cumple el contrato', () => {
     expect(() =>
-      SprintMap.parse({ ...map, warnings: [], readAt: now.toISOString(), stale: false }),
+      SprintMap.parse({ ...map, readAt: now.toISOString(), stale: false }),
     ).not.toThrow();
   });
 
@@ -270,6 +270,30 @@ describe('bloqueos hacia fuera del sprint', () => {
     expect(map.header.issues.total).toBe(1);
     expect(map.actions.blocked).toEqual([{ key: 'DEMO-1', blockedBy: ['DEMO-90', 'OTRO-1'] }]);
     expect(map.criticalPath?.keys).toEqual(['DEMO-90', 'DEMO-1']);
+  });
+
+  it('avisa si no sabe el estado de un bloqueo y no pide terminarlo', () => {
+    expect(map.warnings).toEqual(['BLOCKER_STATUS_UNKNOWN']);
+    const only = analyze([story('DEMO-1', { blockedBy: ['OTRO-1'] })]);
+    expect(only.criticalPath?.keys).toEqual(['OTRO-1', 'DEMO-1']);
+    expect(only.actions.recommendation.unblockKey).toBeNull();
+  });
+
+  it('un bloqueo terminado según el vínculo no frena, aunque no se pueda leer', () => {
+    const blocked = story('DEMO-1');
+    blocked.links = [
+      { type: 'is_blocked_by', key: 'OTRO-1', status: { name: 'Done', category: 'done' } },
+    ];
+    const done = analyze([blocked]);
+    expect(done.actions).toMatchObject({ blocked: [], ready: ['DEMO-1'] });
+    expect(node(done, 'OTRO-1')).toMatchObject({ phase: 'done', title: null });
+    expect(done.warnings).toEqual([]);
+  });
+
+  it('marca bloqueado a un externo que espera por una historia del sprint', () => {
+    const waiting = analyze([story('DEMO-1', { blocks: ['DEMO-90'] })], 2, [story('DEMO-90')]);
+    expect(node(waiting, 'DEMO-90').blocked).toBe(true);
+    expect(waiting.actions.blocked).toEqual([]);
   });
 
   it('épicas, subtareas y relaciones hacia fuera no son nodos', () => {

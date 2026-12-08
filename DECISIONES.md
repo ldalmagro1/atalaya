@@ -653,7 +653,9 @@ Corrige un fallo de ATAL-94 descubierto al instalarlo en `C:\atalaya-prod` (deta
 - **Camino crítico (elegido por Lucas: como el diseño).** Se elige por trabajo pendiente y se le anteponen las historias terminadas que lo bloqueaban; el total las incluye. Una cadena de una sola historia no es un camino. En empate, las claves menores.
 - **Cuello de botella:** más de N dependientes sin terminar, directos o indirectos; N = 2 por defecto (elegido por Lucas), en `bottleneckThreshold`. Para una persona no cuentan sus propias historias. Con 2 dependientes, el ejemplo del diseño no se avisa.
 - **Estados con el nombre de Jira (pedido de Lucas).** `phase` agrega solo el color; «en revisión» se reconoce por el nombre, porque Jira no tiene esa categoría.
-- **Nodos:** sin épicas ni subtareas. Un nodo externo de otro proyecto de Jira queda sin título ni estado, y cuenta como no terminado.
+- **Nodos:** sin épicas ni subtareas. Un nodo externo de otro proyecto de Jira queda sin título.
 - **Puntos:** se mide por cantidad si ninguna historia del sprint tiene puntos; si no, una sin estimar pesa 0.
 - **Días hábiles:** lunes a viernes, contando hoy, hora local, sin feriados.
 - **`refresh=true` va en la query.** `SPRINT_MAP_PORT` tiene valor por defecto para que una instalación anterior arranque al actualizarse.
+- **El estado viaja en el vínculo (revisión del PR).** `TaskLink.status` (opcional) sale de `issuelinks`, así un bloqueo de otro proyecto ya terminado no frena. Si aun así no se conoce, cuenta como pendiente, se avisa con `BLOCKER_STATUS_UNKNOWN` y no se recomienda terminarlo.
+- **Claves que no se pueden leer (revisión del PR).** La búsqueda rechazada se parte en mitades hasta aislarlas y el mapa avisa con `ISSUES_NOT_READABLE`.

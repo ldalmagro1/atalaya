@@ -28,7 +28,12 @@ export const TaskLinkType = z.enum([
 export type TaskLinkType = z.infer<typeof TaskLinkType>;
 
 /** Vínculo de un issue con otro, visto desde el primero. */
-export const TaskLink = z.object({ type: TaskLinkType, key: id });
+export const TaskLink = z.object({
+  type: TaskLinkType,
+  key: id,
+  /** Estado del otro issue, si el proveedor lo entrega junto al vínculo. Escribir lo ignora. */
+  status: TaskStatus.optional(),
+});
 export type TaskLink = z.infer<typeof TaskLink>;
 
 export const TaskAssignee = z.object({ id, name: z.string() });

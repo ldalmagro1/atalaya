@@ -52,11 +52,14 @@ export function buildAdvice(input: AdviceInput): {
     .filter((node) => !node.external && node.category !== 'done')
     .sort((a, b) => compareKeys(a.key, b.key));
 
-  const blockedList = own.flatMap((node) => {
-    const blockedBy = graph.prev.get(node.key)!.filter(pending);
-    return blockedBy.length > 0 ? [{ key: node.key, blockedBy }] : [];
-  });
-  const blocked = new Set(blockedList.map((entry) => entry.key));
+  const blockersOf = (key: string) => graph.prev.get(key)!.filter(pending);
+  // También los externos se marcan; las listas del panel son solo de las historias del sprint.
+  const blocked = new Set(
+    input.nodes.map((node) => node.key).filter((key) => pending(key) && blockersOf(key).length > 0),
+  );
+  const blockedList = own
+    .filter((node) => blocked.has(node.key))
+    .map((node) => ({ key: node.key, blockedBy: blockersOf(node.key) }));
 
   // Una historia terminada ya no frena a nadie: la dependencia no la atraviesa.
   const dependents = new Map(
@@ -108,7 +111,8 @@ export function buildAdvice(input: AdviceInput): {
     )[0] ?? null;
 
   const unblock = criticalKeys
-    .filter((key) => pending(key) && !blocked.has(key))
+    // No se pide terminar algo cuyo estado no se conoce.
+    .filter((key) => pending(key) && !blocked.has(key) && byKey.get(key)!.category !== null)
     .map((key) => ({
       key,
       count: reachable(graph.next, key, pending).filter((other) => critical.has(other)).length,

@@ -21,7 +21,8 @@ A través del gateway, en `/api/tools/sprint_map/…`. Los schemas están en
 ## Cómo se calcula
 
 - **Nodos:** historias, tareas y bugs del sprint (sin épicas ni subtareas). Un bloqueo hacia fuera
-  del sprint aparece como nodo externo; si es de otro proyecto de Jira, solo con su clave.
+  del sprint aparece como nodo externo; si es de otro proyecto de Jira, sin título. Su estado sale
+  del vínculo; si no se conoce, cuenta como pendiente (`warnings`: `BLOCKER_STATUS_UNKNOWN`).
 - **Bloqueada:** sin terminar y con un bloqueo directo sin terminar.
 - **Camino crítico:** la cadena con más trabajo pendiente, precedida por las historias terminadas
   que la bloqueaban; el total las incluye. Sin puntos, se mide por cantidad.

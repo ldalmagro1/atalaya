@@ -5,6 +5,7 @@ import type {
   SprintMapRef,
   TaskIssue,
   TaskSprint,
+  TaskStatus,
 } from '@atalaya/contracts';
 import { buildAdvice } from './advice.js';
 import { criticalPath } from './critical-path.js';
@@ -12,7 +13,10 @@ import { buildGraph, compareKeys, condense, reachable, type Edge } from './graph
 import { assignLayers, orderLayers } from './layers.js';
 import { buildHeader, initials, phaseOf } from './progress.js';
 
-export type MapAnalysis = Omit<SprintMap, 'warnings' | 'readAt' | 'stale'>;
+export type MapAnalysis = Omit<SprintMap, 'readAt' | 'stale'>;
+
+/** Hay un bloqueo del que no se sabe si terminó: se lo cuenta como pendiente. */
+export const WARNING_BLOCKER_STATUS_UNKNOWN = 'BLOCKER_STATUS_UNKNOWN';
 
 export interface MapInput {
   sprint: TaskSprint;
@@ -28,12 +32,25 @@ export function sprintStories(issues: TaskIssue[]): TaskIssue[] {
   return issues.filter((issue) => issue.type !== 'epic' && issue.type !== 'subtask');
 }
 
-export function toRef(key: string, issue: TaskIssue | undefined): SprintMapRef {
+/** Lo que los vínculos dicen del estado de otros issues, aunque no se puedan leer. */
+export function linkStatuses(issues: TaskIssue[]): Map<string, TaskStatus> {
+  return new Map(
+    issues.flatMap((issue) =>
+      issue.links.flatMap((link) => (link.status ? [[link.key, link.status] as const] : [])),
+    ),
+  );
+}
+
+export function toRef(
+  key: string,
+  issue: TaskIssue | undefined,
+  linked?: TaskStatus,
+): SprintMapRef {
   return {
     key,
     title: issue?.summary ?? null,
     url: issue?.url ?? null,
-    status: issue?.status ?? null,
+    status: issue?.status ?? linked ?? null,
   };
 }
 
@@ -78,11 +95,13 @@ export function analyzeSprint(input: MapInput): MapAnalysis {
   const header = buildHeader(sprint, stories, now);
 
   const issueOf = (key: string) => inside.get(key) ?? related.get(key);
+  const linked = linkStatuses(stories);
+  const statusOf = (key: string) => issueOf(key)?.status ?? linked.get(key);
   const weight = (key: string) => (header.unit === 'points' ? (issueOf(key)?.points ?? 0) : 1);
   const path = criticalPath({
     condensed,
     weight,
-    done: (key) => issueOf(key)?.status.category === 'done',
+    done: (key) => statusOf(key)?.category === 'done',
   });
 
   const base = graph.keys.map((key) => {
@@ -91,9 +110,9 @@ export function analyzeSprint(input: MapInput): MapAnalysis {
       ? { ...issue.assignee, initials: initials(issue.assignee.name) }
       : null;
     return {
-      ...toRef(key, issue),
+      ...toRef(key, issue, linked.get(key)),
       external: !inside.has(key),
-      category: issue?.status.category ?? null,
+      category: statusOf(key)?.category ?? null,
       points: issue?.points ?? null,
       assignee,
     };
@@ -152,7 +171,10 @@ export function analyzeSprint(input: MapInput): MapAnalysis {
     })),
   ].sort((a, b) => compareKeys(a.from, b.from) || compareKeys(a.to, b.to));
 
+  const unknown = blocks.some(([from]) => !statusOf(from));
+
   return {
+    warnings: unknown ? [WARNING_BLOCKER_STATUS_UNKNOWN] : [],
     header,
     nodes,
     edges,

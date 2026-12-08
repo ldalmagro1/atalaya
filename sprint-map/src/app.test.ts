@@ -49,6 +49,16 @@ const ISSUES = [
   }),
   raw('DEMO-9', [blocks('outwardIssue', 'DEMO-1')]),
   raw('DEMO-50', [], { issuetype: { name: 'Epic' } }),
+  raw('DEMO-2', [
+    {
+      type: { name: 'Blocks' },
+      inwardIssue: {
+        key: 'DEMO-8',
+        fields: { status: { name: 'Done', statusCategory: { key: 'done' } } },
+      },
+    },
+    blocks('inwardIssue', 'DEMO-9'),
+  ]),
 ];
 
 interface World {
@@ -58,6 +68,8 @@ interface World {
   apiToken?: boolean;
   /** Estado con el que Jira rechaza todo pedido. */
   jiraStatus?: () => number | null;
+  /** Clave que Jira no deja ver: rechaza toda búsqueda que la incluya. */
+  hidden?: string;
 }
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
@@ -123,6 +135,9 @@ function setup(world: World = {}) {
       if (pathname.endsWith('/search/jql')) {
         const { jql } = JSON.parse(String(init.body)) as { jql: string };
         const wanted = /key in \(([^)]*)\)/.exec(jql)?.[1]?.split(', ');
+        if (world.hidden && wanted?.includes(world.hidden)) {
+          return json(400, { errorMessages: ['Una clave no existe.'] });
+        }
         const issues = ISSUES.filter((issue) =>
           wanted ? wanted.includes(issue.key) : issue.key === 'DEMO-1',
         );
@@ -180,6 +195,29 @@ describe('servicio del mapa', () => {
     ]);
     expect(body).toMatchObject({ stale: false, warnings: [] });
     expect(new SnapshotStore(db).read('Ejemplo/Repo', '7')).toEqual(body);
+  });
+
+  it('una clave que no se puede ver no deja sin datos a las demás', async () => {
+    const { get } = setup({ hidden: 'DEMO-8' });
+    const { body } = await get('/issues/DEMO-2?repo=ejemplo/repo');
+    expect(body.blockedBy).toMatchObject([
+      { key: 'DEMO-8', title: null, status: { name: 'Done', category: 'done' } },
+      { key: 'DEMO-9', title: 'Historia DEMO-9' },
+    ]);
+  });
+
+  it('avisa en el mapa si no pudo leer un issue', async () => {
+    const { get } = setup({ hidden: 'DEMO-9' });
+    const { body } = await get('/maps?repo=ejemplo/repo');
+    expect(body.warnings).toEqual(['ISSUES_NOT_READABLE', 'BLOCKER_STATUS_UNKNOWN']);
+    expect(body.nodes[0]).toMatchObject({ key: 'DEMO-1', epic: { title: 'Historia DEMO-50' } });
+  });
+
+  it('el detalle no lee issues de otro proyecto', async () => {
+    const { get, calls } = setup();
+    const { status, body } = await get('/issues/OTRO-1?repo=ejemplo/repo');
+    expect([status, body.code]).toEqual([404, 'JIRA_ISSUE_NOT_FOUND']);
+    expect(calls).toEqual([]);
   });
 
   it('lista los sprints del tablero', async () => {

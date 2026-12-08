@@ -9,10 +9,13 @@ import type {
   TaskSprint,
 } from '@atalaya/contracts';
 import { AppError, type CachedTaskReader } from '@atalaya/core';
-import { analyzeSprint, blockEdges, sprintStories, toRef } from './analysis/map.js';
+import { analyzeSprint, blockEdges, linkStatuses, sprintStories, toRef } from './analysis/map.js';
 import { compareKeys } from './analysis/graph.js';
 
 const KEYS_PER_SEARCH = 100;
+
+/** Alguna clave nombrada por el sprint no se pudo leer: queda sin título. */
+export const WARNING_ISSUES_NOT_READABLE = 'ISSUES_NOT_READABLE';
 
 /** De cuándo es el conjunto: la lectura más vieja, y si alguna salió de la caché sin Jira. */
 function freshness(reads: Cached<unknown>[]): { readAt: string; stale: boolean } {
@@ -24,33 +27,42 @@ function freshness(reads: Cached<unknown>[]): { readAt: string; stale: boolean }
 
 /**
  * Issues sueltos por clave (bloqueos de otro sprint, épicas, vínculos). La búsqueda solo alcanza
- * al proyecto vinculado; lo que no se pueda ver queda sin datos, sin romper el resto.
+ * al proyecto vinculado. Jira rechaza la búsqueda entera si una clave no se puede ver: se parte en
+ * mitades hasta aislarla, para que las demás no se queden sin datos.
  */
 async function readByKeys(
   reader: CachedTaskReader,
   config: RepoConfig,
   keys: string[],
   read: TaskReadOptions,
-): Promise<{ issues: Map<string, TaskIssue>; reads: Cached<unknown>[] }> {
+): Promise<{ issues: Map<string, TaskIssue>; reads: Cached<unknown>[]; unreadable: boolean }> {
   const prefix = `${config.jira?.projectKey}-`;
   const own = [...new Set(keys)].filter((key) => key.startsWith(prefix)).sort(compareKeys);
   const issues = new Map<string, TaskIssue>();
   const reads: Cached<unknown>[] = [];
-  for (let from = 0; from < own.length; from += KEYS_PER_SEARCH) {
+  let unreadable = false;
+
+  async function search(batch: string[]): Promise<void> {
     try {
-      const found = await reader.searchIssues(
-        config,
-        { scope: 'keys', keys: own.slice(from, from + KEYS_PER_SEARCH) },
-        read,
-      );
+      const found = await reader.searchIssues(config, { scope: 'keys', keys: batch }, read);
       reads.push(found);
       for (const issue of found.data.issues) issues.set(issue.key, issue);
     } catch (error) {
-      // Jira rechaza toda la búsqueda si una clave no se puede ver.
       if (!(error instanceof AppError) || error.code !== 'JIRA_QUERY_INVALID') throw error;
+      if (batch.length === 1) {
+        unreadable = true;
+        return;
+      }
+      const half = Math.ceil(batch.length / 2);
+      await search(batch.slice(0, half));
+      await search(batch.slice(half));
     }
   }
-  return { issues, reads };
+
+  for (let from = 0; from < own.length; from += KEYS_PER_SEARCH) {
+    await search(own.slice(from, from + KEYS_PER_SEARCH));
+  }
+  return { issues, reads, unreadable };
 }
 
 export async function readSprints(
@@ -98,15 +110,20 @@ export async function readMap(
   );
   const epics = await readByKeys(reader, config, epicKeys, read);
 
+  const analysis = analyzeSprint({
+    sprint,
+    issues: search.data.issues,
+    related: new Map([...external.issues, ...epics.issues]),
+    threshold,
+    now,
+  });
   return {
-    ...analyzeSprint({
-      sprint,
-      issues: search.data.issues,
-      related: new Map([...external.issues, ...epics.issues]),
-      threshold,
-      now,
-    }),
-    warnings: search.data.warnings ?? [],
+    ...analysis,
+    warnings: [
+      ...(search.data.warnings ?? []),
+      ...(external.unreadable || epics.unreadable ? [WARNING_ISSUES_NOT_READABLE] : []),
+      ...analysis.warnings,
+    ],
     ...freshness([sprints, search, ...external.reads, ...epics.reads]),
   };
 }
@@ -152,7 +169,8 @@ export async function readIssueDetail(
     [...blockedBy, ...blocking, ...(issue.epicKey ? [issue.epicKey] : [])],
     read,
   );
-  const ref = (other: string) => toRef(other, others.issues.get(other));
+  const statuses = linkStatuses([issue]);
+  const ref = (other: string) => toRef(other, others.issues.get(other), statuses.get(other));
   return {
     issue,
     epic: issue.epicKey ? ref(issue.epicKey) : null,
