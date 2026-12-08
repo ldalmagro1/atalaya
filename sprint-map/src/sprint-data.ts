@@ -1,0 +1,164 @@
+import type {
+  Cached,
+  RepoConfig,
+  SprintMap,
+  SprintMapIssueDetail,
+  SprintMapSprintsResponse,
+  TaskIssue,
+  TaskReadOptions,
+  TaskSprint,
+} from '@atalaya/contracts';
+import { AppError, type CachedTaskReader } from '@atalaya/core';
+import { analyzeSprint, blockEdges, sprintStories, toRef } from './analysis/map.js';
+import { compareKeys } from './analysis/graph.js';
+
+const KEYS_PER_SEARCH = 100;
+
+/** De cuándo es el conjunto: la lectura más vieja, y si alguna salió de la caché sin Jira. */
+function freshness(reads: Cached<unknown>[]): { readAt: string; stale: boolean } {
+  return {
+    readAt: reads.map((read) => read.cachedAt).sort()[0]!,
+    stale: reads.some((read) => read.stale),
+  };
+}
+
+/**
+ * Issues sueltos por clave (bloqueos de otro sprint, épicas, vínculos). La búsqueda solo alcanza
+ * al proyecto vinculado; lo que no se pueda ver queda sin datos, sin romper el resto.
+ */
+async function readByKeys(
+  reader: CachedTaskReader,
+  config: RepoConfig,
+  keys: string[],
+  read: TaskReadOptions,
+): Promise<{ issues: Map<string, TaskIssue>; reads: Cached<unknown>[] }> {
+  const prefix = `${config.jira?.projectKey}-`;
+  const own = [...new Set(keys)].filter((key) => key.startsWith(prefix)).sort(compareKeys);
+  const issues = new Map<string, TaskIssue>();
+  const reads: Cached<unknown>[] = [];
+  for (let from = 0; from < own.length; from += KEYS_PER_SEARCH) {
+    try {
+      const found = await reader.searchIssues(
+        config,
+        { scope: 'keys', keys: own.slice(from, from + KEYS_PER_SEARCH) },
+        read,
+      );
+      reads.push(found);
+      for (const issue of found.data.issues) issues.set(issue.key, issue);
+    } catch (error) {
+      // Jira rechaza toda la búsqueda si una clave no se puede ver.
+      if (!(error instanceof AppError) || error.code !== 'JIRA_QUERY_INVALID') throw error;
+    }
+  }
+  return { issues, reads };
+}
+
+export async function readSprints(
+  reader: CachedTaskReader,
+  config: RepoConfig,
+  read: TaskReadOptions,
+): Promise<SprintMapSprintsResponse> {
+  const sprints = await reader.listSprints(config, read);
+  return { sprints: sprints.data, ...freshness([sprints]) };
+}
+
+function findSprint(sprints: TaskSprint[], wanted: string): TaskSprint {
+  const sprint =
+    wanted === 'active'
+      ? sprints.find((candidate) => candidate.state === 'active')
+      : sprints.find((candidate) => candidate.id === wanted);
+  if (sprint) return sprint;
+  throw new AppError(
+    'SPRINT_NOT_FOUND',
+    wanted === 'active'
+      ? 'El tablero no tiene un sprint activo: elija otro sprint.'
+      : `El sprint ${wanted} no está en el tablero configurado.`,
+    404,
+  );
+}
+
+export async function readMap(
+  reader: CachedTaskReader,
+  config: RepoConfig,
+  options: { sprint: string; threshold: number; now: Date; read: TaskReadOptions },
+): Promise<SprintMap> {
+  const { read, threshold, now } = options;
+  const sprints = await reader.listSprints(config, read);
+  const sprint = findSprint(sprints.data, options.sprint);
+  const search = await reader.searchIssues(config, { scope: 'sprint', sprintId: sprint.id }, read);
+
+  const stories = sprintStories(search.data.issues);
+  const inside = new Set(stories.map((issue) => issue.key));
+  const outside = blockEdges(stories)
+    .flat()
+    .filter((key) => !inside.has(key));
+  const external = await readByKeys(reader, config, outside, read);
+  const epicKeys = [...stories, ...external.issues.values()].flatMap(
+    (issue) => issue.epicKey ?? [],
+  );
+  const epics = await readByKeys(reader, config, epicKeys, read);
+
+  return {
+    ...analyzeSprint({
+      sprint,
+      issues: search.data.issues,
+      related: new Map([...external.issues, ...epics.issues]),
+      threshold,
+      now,
+    }),
+    warnings: search.data.warnings ?? [],
+    ...freshness([sprints, search, ...external.reads, ...epics.reads]),
+  };
+}
+
+/** El sprint que se muestra de un issue: el activo en que esté o, si no, el último. */
+async function sprintOf(
+  reader: CachedTaskReader,
+  config: RepoConfig,
+  issue: TaskIssue,
+  read: TaskReadOptions,
+): Promise<SprintMapIssueDetail['sprint']> {
+  if (issue.sprintIds.length === 0 || !config.jira?.boardId) return null;
+  let sprints: TaskSprint[];
+  try {
+    sprints = (await reader.listSprints(config, read)).data;
+  } catch (error) {
+    // Un tablero mal configurado no impide ver la historia.
+    if (error instanceof AppError && error.code.startsWith('JIRA_BOARD_')) return null;
+    throw error;
+  }
+  const mine = sprints.filter((sprint) => issue.sprintIds.includes(sprint.id));
+  const chosen = mine.find((sprint) => sprint.state === 'active') ?? mine.at(-1);
+  return chosen ? { id: chosen.id, name: chosen.name } : null;
+}
+
+export async function readIssueDetail(
+  reader: CachedTaskReader,
+  config: RepoConfig,
+  key: string,
+  read: TaskReadOptions,
+): Promise<SprintMapIssueDetail> {
+  const found = await reader.getIssue(config, key, read);
+  const issue = found.data;
+  const linked = (type: 'blocks' | 'is_blocked_by') =>
+    [...new Set(issue.links.filter((link) => link.type === type).map((link) => link.key))].sort(
+      compareKeys,
+    );
+  const blockedBy = linked('is_blocked_by');
+  const blocking = linked('blocks');
+  const others = await readByKeys(
+    reader,
+    config,
+    [...blockedBy, ...blocking, ...(issue.epicKey ? [issue.epicKey] : [])],
+    read,
+  );
+  const ref = (other: string) => toRef(other, others.issues.get(other));
+  return {
+    issue,
+    epic: issue.epicKey ? ref(issue.epicKey) : null,
+    sprint: await sprintOf(reader, config, issue, read),
+    blockedBy: blockedBy.map(ref),
+    blocking: blocking.map(ref),
+    ...freshness([found, ...others.reads]),
+  };
+}

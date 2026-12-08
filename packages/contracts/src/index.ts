@@ -46,6 +46,7 @@ export * from './jiraConnection.js';
 export * from './pulls.js';
 export * from './repoConfig.js';
 export * from './review.js';
+export * from './sprintMap.js';
 export * from './system.js';
 export * from './tasks.js';
 export * from './tools.js';

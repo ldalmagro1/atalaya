@@ -8,7 +8,7 @@ describe('loadConfig', () => {
   it('aplica los valores por defecto y resuelve DB_PATH desde la raíz del repo', () => {
     const config = loadConfig({ INTERNAL_TOKEN: TOKEN });
     expect(config.port).toBe(3001);
-    expect(config.toolPorts).toEqual({ pr_reviewer: 3101 });
+    expect(config.toolPorts).toEqual({ pr_reviewer: 3101, sprint_map: 3106 });
     expect(config.dbPath).toBe(resolve(REPO_ROOT, './data/atalaya.db'));
   });
 

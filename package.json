@@ -10,10 +10,11 @@
     "gateway",
     "web",
     "pr-reviewer",
+    "sprint-map",
     "packages/*"
   ],
   "scripts": {
-    "dev": "concurrently -n gateway,web,pr-reviewer -c blue,green,magenta \"npm run dev -w @atalaya/gateway\" \"npm run dev -w @atalaya/web\" \"npm run dev -w @atalaya/pr-reviewer\"",
+    "dev": "concurrently -n gateway,web,pr-reviewer,sprint-map -c blue,green,magenta,cyan \"npm run dev -w @atalaya/gateway\" \"npm run dev -w @atalaya/web\" \"npm run dev -w @atalaya/pr-reviewer\" \"npm run dev -w @atalaya/sprint-map\"",
     "build": "npm run build --workspaces --if-present && node scripts/compilar-servicios.mjs",
     "prod": "npm run build && npm start",
     "start": "node scripts/produccion/servicio.ts",

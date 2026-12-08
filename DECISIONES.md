@@ -644,3 +644,16 @@ Corrige un fallo de ATAL-94 descubierto al instalarlo en `C:\atalaya-prod` (deta
 - **Un reemplazo vacío borra las líneas;** el texto del reemplazo no se edita desde la web.
 - **El interruptor se guarda en la base,** porque el `previewHash` se calcula en el servidor.
 - **Aspecto (pedido por Lucas):** etiquetas «Trae un arreglo» y «Arreglos sugeridos», el diff destacado, una línea que aclara que aceptar no cambia el código y, en la vista previa, el mismo antes y después en lugar del bloque crudo.
+
+## ATAL-75
+
+- **Jira por OAuth y por token de API (elegido por Lucas; se aparta de la historia, que decía solo `JIRA_*`).** `sprint-map` pide el token OAuth al gateway (`/internal/jira/credentials`) y usa el token de API solo si responde `JIRA_NOT_CONNECTED`. El gateway no informa los permisos: se asumen los de lectura y, si falta uno, responde Atlassian. Tampoco puede forzar una renovación: ante un 401 se vuelve a pedir y, si es el mismo token, se pide reconectar.
+- **Fallos del token de API.** Jira a veces trata un token inválido como anónimo y responde «no existe»: esos errores avisan además que revise el token.
+- **Ante ambigüedades vale el diseño enlazado (pedido de Lucas).**
+- **Camino crítico (elegido por Lucas: como el diseño).** Se elige por trabajo pendiente y se le anteponen las historias terminadas que lo bloqueaban; el total las incluye. Una cadena de una sola historia no es un camino. En empate, las claves menores.
+- **Cuello de botella:** más de N dependientes sin terminar, directos o indirectos; N = 2 por defecto (elegido por Lucas), en `bottleneckThreshold`. Para una persona no cuentan sus propias historias. Con 2 dependientes, el ejemplo del diseño no se avisa.
+- **Estados con el nombre de Jira (pedido de Lucas).** `phase` agrega solo el color; «en revisión» se reconoce por el nombre, porque Jira no tiene esa categoría.
+- **Nodos:** sin épicas ni subtareas. Un nodo externo de otro proyecto de Jira queda sin título ni estado, y cuenta como no terminado.
+- **Puntos:** se mide por cantidad si ninguna historia del sprint tiene puntos; si no, una sin estimar pesa 0.
+- **Días hábiles:** lunes a viernes, contando hoy, hora local, sin feriados.
+- **`refresh=true` va en la query.** `SPRINT_MAP_PORT` tiene valor por defecto para que una instalación anterior arranque al actualizarse.

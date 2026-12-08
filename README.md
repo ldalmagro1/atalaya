@@ -19,7 +19,7 @@ Los equipos chicos gestionan su trabajo en plataformas que no avisan si una hist
 | Forecast de sprint           | Probabilidad de cerrar el sprint, por simulación de Monte Carlo                                                                                               | Planeada                   |
 | Matriz de trazabilidad       | Cruza requerimientos, commits y pruebas, y marca los huecos                                                                                                   | Planeada                   |
 | Visualizador de dependencias | Grafo de dependencias entre módulos, con ciclos y acoplamiento                                                                                                | Planeada                   |
-| Mapa del sprint              | Las historias del sprint como diagrama, con bloqueos y camino crítico                                                                                         | Planeada                   |
+| Mapa del sprint              | Las historias del sprint como diagrama, con bloqueos y camino crítico                                                                                         | Servicio listo, sin web    |
 | Verificador de aceptación    | Prueba de punta a punta los criterios de aceptación contra la app corriendo, con Playwright y un agente con navegador; se corre bajo pedido o cada N fusiones | Idea, por refinar (SE-009) |
 
 ## Cómo está pensado
@@ -120,7 +120,7 @@ El `.env` va en la raíz, nunca se sube a Git y cada servicio lee una sola vez, 
 | `INTERNAL_TOKEN`                                                             | gateway y `pr-reviewer` | Obligatoria, de 32 caracteres o más: secreto entre el gateway y los servicios |
 | `SECRETS_BACKEND`                                                            | gateway y `pr-reviewer` | `env` (por defecto) o `os`: dónde viven los secretos (ATAL-94, abajo)         |
 | `DB_PATH`                                                                    | gateway y `pr-reviewer` | Base SQLite compartida (`./data/atalaya.db`)                                  |
-| `GATEWAY_PORT`, `PR_REVIEWER_PORT`                                           | gateway y `pr-reviewer` | Puertos locales (`3001` y `3101`)                                             |
+| `GATEWAY_PORT`, `PR_REVIEWER_PORT`, `SPRINT_MAP_PORT`                        | gateway y cada servicio | Puertos locales (`3001`, `3101` y `3106`)                                     |
 | `GITHUB_TOKEN`                                                               | gateway y `pr-reviewer` | Leer repositorios y PRs, y publicar comentarios                               |
 | `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`                              | gateway                 | Opcionales: vincular un proyecto de Jira                                      |
 | `JIRA_OAUTH_CLIENT_ID`, `JIRA_OAUTH_CLIENT_SECRET`                           | gateway                 | Opcionales: conectar Jira con OAuth desde la web                              |
@@ -242,6 +242,7 @@ atalaya/
 ├─ gateway/         @atalaya/gateway      único punto de entrada
 ├─ web/             @atalaya/web          app React + Vite
 ├─ pr-reviewer/     @atalaya/pr-reviewer  primera herramienta
+├─ sprint-map/      @atalaya/sprint-map   mapa del sprint
 ├─ packages/
 │  ├─ contracts/    @atalaya/contracts    tipos y schemas compartidos
 │  └─ core/         @atalaya/core         librería compartida
