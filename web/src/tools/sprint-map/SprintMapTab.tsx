@@ -11,7 +11,8 @@ import { Diagram } from './Diagram';
 import { highlighted, type ActionList, type Focus } from './highlight';
 import type { GroupBy } from './layout';
 import { TOOL_ID } from './paths';
-import { ACTIVE_SPRINT, SprintHeader } from './SprintHeader';
+import { SprintHeader } from './SprintHeader';
+import { ACTIVE_SPRINT, SprintPicker } from './SprintPicker';
 import { StoryPanel } from './StoryPanel';
 import { useSprintMap } from './useSprintMap';
 
@@ -93,15 +94,24 @@ export function SprintMapTab({ repo }: { repo: Repo }) {
         ? `${LIST_LABEL[focus.list]}: ${highlight.size} resaltadas.`
         : null;
 
-  if (state.status === 'loading') return <Spinner label="Leyendo el sprint…" />;
-  if (state.status === 'error') {
+  if (state.status !== 'ready') {
+    // El selector sigue a la vista: si el sprint elegido falla se puede elegir otro o volver al activo.
     return (
-      <ErrorBox title="No se pudo cargar el mapa del sprint">
-        <p>{describeApiError(state.error)}</p>
-        <Button variant="secondary" className="mt-2" onClick={reload}>
-          Reintentar
-        </Button>
-      </ErrorBox>
+      <div className="space-y-6">
+        <div className="flex justify-end">
+          <SprintPicker sprints={sprints} sprint={sprint} onSprint={changeSprint} />
+        </div>
+        {state.status === 'loading' ? (
+          <Spinner label="Leyendo el sprint…" />
+        ) : (
+          <ErrorBox title="No se pudo cargar el mapa del sprint">
+            <p>{describeApiError(state.error)}</p>
+            <Button variant="secondary" className="mt-2" onClick={reload}>
+              Reintentar
+            </Button>
+          </ErrorBox>
+        )}
+      </div>
     );
   }
 

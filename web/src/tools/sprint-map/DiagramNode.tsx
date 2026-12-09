@@ -1,7 +1,8 @@
 import { memo } from 'react';
 import type { SprintMapNode } from '@atalaya/contracts';
 import { NODE_HEIGHT, NODE_WIDTH } from './layout';
-import { PHASE_FILL } from './status';
+import type { SprintMapPhase } from '@atalaya/contracts';
+import { PHASE_BORDER, PHASE_FILL } from './status';
 
 export type NodeEmphasis = 'normal' | 'dim' | 'selected';
 
@@ -22,6 +23,17 @@ export function nodeSummary(node: SprintMapNode): string {
   return [points, status, who].filter(Boolean).join(' · ');
 }
 
+/** Ancho y color del borde de un nodo; siempre exactamente uno de cada. */
+export function nodeBorder(
+  selected: boolean,
+  blocked: boolean,
+  phase: SprintMapPhase | 'none',
+): string {
+  if (selected) return 'border-[3px] border-accent-600';
+  if (blocked) return 'border-2 border-text-900';
+  return `border ${PHASE_BORDER[phase]}`;
+}
+
 interface Props {
   node: SprintMapNode;
   x: number;
@@ -31,8 +43,9 @@ interface Props {
 }
 
 function DiagramNodeView({ node, x, y, emphasis, onSelect }: Props) {
-  const border = emphasis === 'selected' ? 'border-[3px] border-accent-600' : '';
-  const blocked = node.blocked && emphasis !== 'selected' ? 'border-2 border-text-900' : '';
+  const phase = node.phase ?? 'none';
+  // Un solo color y un solo ancho de borde: el de seleccionada, el de bloqueada o el del estado.
+  const border = nodeBorder(emphasis === 'selected', node.blocked, phase);
   const external = node.external ? 'border-dashed' : '';
   const dim = emphasis === 'dim' ? 'opacity-35' : '';
   return (
@@ -43,7 +56,7 @@ function DiagramNodeView({ node, x, y, emphasis, onSelect }: Props) {
       title={node.title ?? node.key}
       onClick={() => onSelect(node.key)}
       style={{ left: x, top: y, width: NODE_WIDTH, height: NODE_HEIGHT }}
-      className={`absolute flex flex-col items-start gap-0.5 rounded-xl border px-3 py-2 text-left text-sm font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 ${PHASE_FILL[node.phase ?? 'none']} ${external} ${blocked} ${border} ${dim}`}
+      className={`absolute flex flex-col items-start gap-0.5 rounded-xl px-3 py-2 text-left text-sm font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 ${PHASE_FILL[phase]} ${border} ${external} ${dim}`}
     >
       <span className="flex w-full items-center justify-between gap-2">
         <strong className="font-bold">{node.key}</strong>

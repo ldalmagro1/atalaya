@@ -2,9 +2,9 @@ import { render, renderHook, screen, waitFor, within } from '@testing-library/re
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SprintMap } from '@atalaya/contracts';
-import { apiError, jsonResponse } from '../../test-gateway';
+import { apiError, jsonResponse, renderApp } from '../../test-gateway';
 import { ActionsCard, RisksCard } from './Cards';
-import { nodeSummary } from './DiagramNode';
+import { DiagramNode, nodeBorder, nodeSummary } from './DiagramNode';
 import {
   API,
   REPO,
@@ -19,6 +19,7 @@ import { businessDays, formatDate, formatRange, timeAgo } from './format';
 import { legendItems } from './Legend';
 import { phaseOf } from './status';
 import { SprintHeader } from './SprintHeader';
+import { SprintPicker } from './SprintPicker';
 import { StoryPanel } from './StoryPanel';
 import { useSprintMap } from './useSprintMap';
 
@@ -377,5 +378,86 @@ describe('formato', () => {
     expect(formatRange('2026-12-01T12:00:00Z', null)).toBe('desde el 1 de diciembre');
     expect(timeAgo('xx', Date.now())).toBe('hace un tiempo');
     expect(businessDays(0)).toBe('0 días hábiles restantes');
+  });
+});
+
+describe('borde de los nodos', () => {
+  const colors = (classes: string) =>
+    classes.split(' ').filter((name) => /^border-(?!2$|\[|dashed$)/.test(name));
+  const widths = (classes: string) =>
+    classes
+      .split(' ')
+      .filter((name) => name === 'border' || name === 'border-2' || /^border-\[\d/.test(name));
+
+  it('lleva un solo color y un solo ancho, en cualquier estado', () => {
+    for (const phase of ['todo', 'in_progress', 'in_review', 'done', 'none'] as const) {
+      for (const [selected, blocked] of [
+        [false, false],
+        [false, true],
+        [true, false],
+        [true, true],
+      ] as const) {
+        const classes = nodeBorder(selected, blocked, phase);
+        expect(colors(classes), `${phase} ${selected} ${blocked}`).toHaveLength(1);
+        expect(widths(classes), `${phase} ${selected} ${blocked}`).toHaveLength(1);
+      }
+    }
+  });
+
+  it('seleccionada gana a bloqueada, y bloqueada gana al color del estado', () => {
+    expect(nodeBorder(true, true, 'in_progress')).toContain('border-accent-600');
+    expect(nodeBorder(false, true, 'in_progress')).toContain('border-text-900');
+    expect(nodeBorder(false, true, 'in_progress')).not.toContain('secondary');
+    expect(nodeBorder(false, false, 'in_review')).toContain('border-primary-300');
+  });
+
+  it('el nodo dibujado no mezcla el color del estado con el de bloqueada', () => {
+    render(
+      <DiagramNode
+        node={fakeNode('A', { phase: 'in_progress', blocked: true })}
+        x={0}
+        y={0}
+        emphasis="normal"
+        onSelect={() => undefined}
+      />,
+    );
+    const classes = document.querySelector('[data-node-key="A"]')!.className;
+    expect(colors(classes)).toEqual(['border-text-900']);
+    expect(widths(classes)).toEqual(['border-2']);
+  });
+});
+
+describe('selector de sprint si el sprint falla', () => {
+  it('sigue a la vista cargando y con error, y permite volver al activo', async () => {
+    const user = userEvent.setup();
+    const bad = `${API}/maps?${REPO}&sprint=8`;
+    sprintMapGateway({
+      [`GET ${API}/maps?${REPO}&sprint=active`]: () =>
+        jsonResponse(fakeMap({ readAt: minutesAgo(0) })),
+      [`GET ${bad}`]: () => apiError(404, 'NOT_FOUND'),
+    });
+    renderApp('/repos/1?tool=sprint_map');
+    await screen.findByRole('heading', { name: 'Sprint 7' });
+
+    await user.click(screen.getByRole('button', { name: /^Sprint/ }));
+    await user.click(screen.getByRole('option', { name: 'Sprint 8 (próximo)' }));
+    expect(await screen.findByText('No se pudo cargar el mapa del sprint')).toBeTruthy();
+    // El selector está, con el sprint elegido, y desde él se vuelve al activo.
+    const picker = screen.getByRole('button', { name: /^Sprint/ });
+    expect(picker.textContent).toContain('Sprint 8 (próximo)');
+    await user.click(picker);
+    await user.click(screen.getByRole('option', { name: 'Sprint activo' }));
+    expect(await screen.findByRole('heading', { name: 'Sprint 7' })).toBeTruthy();
+  });
+
+  it('un sprint que la lista no trae se nombra por su id', async () => {
+    const user = userEvent.setup();
+    render(<SprintPicker sprints={[]} sprint="42" onSprint={() => undefined} />);
+    expect(screen.getByRole('button', { name: /^Sprint/ }).textContent).toContain('Sprint 42');
+    await user.click(screen.getByRole('button', { name: /^Sprint/ }));
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Sprint activo',
+      'Sprint 42',
+    ]);
   });
 });

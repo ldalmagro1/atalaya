@@ -6,11 +6,24 @@ import type { SprintMapPhase } from '@atalaya/contracts';
  * lo único que lo distingue.
  */
 export const PHASE_FILL: Record<SprintMapPhase | 'none', string> = {
-  done: 'bg-accent-100 text-accent-900 border-background-300',
-  in_progress: 'bg-secondary-100 text-secondary-900 border-secondary-300',
-  in_review: 'bg-primary-200 text-primary-900 border-primary-300',
-  todo: 'bg-background-50 text-text-900 border-background-300',
-  none: 'bg-background-50 text-text-900 border-background-300',
+  done: 'bg-accent-100 text-accent-900',
+  in_progress: 'bg-secondary-100 text-secondary-900',
+  in_review: 'bg-primary-200 text-primary-900',
+  todo: 'bg-background-50 text-text-900',
+  none: 'bg-background-50 text-text-900',
+};
+
+/**
+ * El borde de cada estado, aparte del fondo: un elemento lleva UN solo color de borde. Con dos
+ * utilidades de color en la misma clase gana la que Tailwind genera después, no la que va después
+ * en el atributo, así que el nodo elige uno solo (ver `DiagramNode`).
+ */
+export const PHASE_BORDER: Record<SprintMapPhase | 'none', string> = {
+  done: 'border-background-300',
+  in_progress: 'border-secondary-300',
+  in_review: 'border-primary-300',
+  todo: 'border-background-300',
+  none: 'border-background-300',
 };
 
 export const PHASE_LABEL: Record<SprintMapPhase, string> = {

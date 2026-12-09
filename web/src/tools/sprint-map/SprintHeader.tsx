@@ -1,11 +1,6 @@
 import type { SprintMap, TaskSprint } from '@atalaya/contracts';
-import { MenuSelect } from '../../components/MenuSelect';
 import { businessDays, formatRange } from './format';
-
-const STATE_LABEL = { future: 'próximo', active: 'activo', closed: 'cerrado' } as const;
-
-/** Id para pedir el sprint activo sin conocerlo. */
-export const ACTIVE_SPRINT = 'active';
+import { SprintPicker } from './SprintPicker';
 
 export function SprintHeader({
   header,
@@ -24,20 +19,6 @@ export function SprintHeader({
   const measure = header.unit === 'points' && header.points ? header.points : header.issues;
   const percent =
     measure.total > 0 ? Math.min(100, Math.round((measure.done / measure.total) * 100)) : 0;
-  const actives = sprints.filter((entry) => entry.state === 'active');
-  // Con un único sprint activo, la opción «activo» ya lo nombra.
-  const listed =
-    actives.length === 1 ? sprints.filter((entry) => entry.state !== 'active') : sprints;
-  const known = sprint === ACTIVE_SPRINT || sprints.some((entry) => entry.id === sprint);
-  const options = [
-    { value: ACTIVE_SPRINT, label: 'Sprint activo' },
-    ...(known ? [] : [{ value: sprint, label: header.sprint.name }]),
-    ...listed.map((entry) => ({
-      value: entry.id,
-      label: `${entry.name} (${STATE_LABEL[entry.state]})`,
-    })),
-  ];
-
   return (
     <section aria-label="Sprint" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
@@ -70,12 +51,11 @@ export function SprintHeader({
           </span>
         </div>
         <div className="flex flex-none items-center gap-2">
-          <MenuSelect
-            label="Sprint"
-            value={sprint}
-            options={options}
-            onChange={onSprint}
-            align="right"
+          <SprintPicker
+            sprints={sprints}
+            sprint={sprint}
+            onSprint={onSprint}
+            name={header.sprint.name}
           />
           {/* Aquí va «Generar resumen con Claude» (ATAL-80). */}
         </div>

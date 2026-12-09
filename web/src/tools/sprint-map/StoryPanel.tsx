@@ -9,7 +9,7 @@ import { Spinner } from '../../components/Spinner';
 import { useAsync } from '../../hooks/useAsync';
 import { sprintMapApi, type RepoRef } from './api';
 import { formatDate, timeAgo } from './format';
-import { PHASE_FILL, phaseOf } from './status';
+import { PHASE_BORDER, PHASE_FILL, phaseOf } from './status';
 
 const TYPE_LABEL: Record<string, string> = {
   story: 'Historia',
@@ -37,7 +37,11 @@ function StateBadge({
   }
   if (!status) return null;
   const phase = node?.phase ?? phaseOf(status);
-  return <span className={`${badge} ${PHASE_FILL[phase ?? 'none']}`}>{status.name}</span>;
+  return (
+    <span className={`${badge} ${PHASE_FILL[phase ?? 'none']} ${PHASE_BORDER[phase ?? 'none']}`}>
+      {status.name}
+    </span>
+  );
 }
 
 function LinkList({
@@ -243,7 +247,9 @@ export function StoryPanel({ repo, storyKey, nodes, onOpen, onClose }: Props) {
           <section className="space-y-3">
             <h3 className="font-heading text-xl font-bold">Descripción</h3>
             {issue.description ? (
-              <MarkdownView imagesAsLinks>{issue.description}</MarkdownView>
+              <MarkdownView imagesAsLinks taskCheckboxes>
+                {issue.description}
+              </MarkdownView>
             ) : (
               <p className="text-text-600">Sin descripción.</p>
             )}
