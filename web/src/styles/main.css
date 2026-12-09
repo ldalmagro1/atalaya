@@ -151,4 +151,15 @@
   .scrollbar-none::-webkit-scrollbar {
     display: none;
   }
+  /*
+   * Barra fina y transparente: conserva su lugar, así que al mostrarla (con la clase de abajo) el
+   * contenido no se corre. Se usa donde la barra solo debe verse mientras se interactúa.
+   */
+  .scrollbar-faded {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+  .scrollbar-faded-visible {
+    scrollbar-color: rgb(var(--background-500)) transparent;
+  }
 }
