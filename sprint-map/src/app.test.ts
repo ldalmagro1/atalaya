@@ -174,7 +174,7 @@ describe('servicio del mapa', () => {
     const { get, app } = setup();
     expect((await get('/internal/manifest')).body).toMatchObject({
       id: 'sprint_map',
-      defaultSettings: { bottleneckThreshold: 2 },
+      defaultSettings: { bottleneckThreshold: 2, staleAfterMinutes: 5 },
     });
     const invalid = await app.inject({
       method: 'POST',

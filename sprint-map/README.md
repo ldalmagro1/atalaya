@@ -29,6 +29,8 @@ A través del gateway, en `/api/tools/sprint_map/…`. Los schemas están en
 - **Cuello de botella:** una historia o persona de la que dependen más de N historias sin terminar,
   directa o indirectamente. N es `bottleneckThreshold` en la configuración de la herramienta del
   repositorio (por defecto 2).
+- **Lectura vieja:** `staleAfterMinutes` (por defecto 5) lo usa la web, no el servicio: al abrir el
+  mapa, si la instantánea que entrega tiene más de esos minutos, vuelve a pedirlo con `refresh=true`.
 - **En revisión:** estado sin terminar cuyo nombre contiene «review» o «revisión».
 - **Días hábiles:** de lunes a viernes, contando hoy, en la hora local; sin feriados.
 

@@ -14,9 +14,13 @@ const readAt = z.iso.datetime({ offset: true });
 /** Dependientes a partir de los cuales (si son más) hay un cuello de botella. */
 export const DEFAULT_BOTTLENECK_THRESHOLD = 2;
 
+/** Minutos desde la lectura a partir de los cuales la web vuelve a leer el mapa de Jira. */
+export const DEFAULT_STALE_AFTER_MINUTES = 5;
+
 /** Configuración de la herramienta por repositorio. */
 export const SprintMapSettings = z.strictObject({
   bottleneckThreshold: z.number().int().min(1).max(100).default(DEFAULT_BOTTLENECK_THRESHOLD),
+  staleAfterMinutes: z.number().int().min(1).max(1440).default(DEFAULT_STALE_AFTER_MINUTES),
 });
 export type SprintMapSettings = z.infer<typeof SprintMapSettings>;
 
