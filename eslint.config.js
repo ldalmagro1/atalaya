@@ -20,7 +20,7 @@ const onlyRegistry = (regex) => ({
 
 // Herramientas con carpeta en web/src/tools/<toolId>/. Al sumar una herramienta nueva, agregar su id
 // aquí: no puede importar de la carpeta de otra (ver web/src/tools/README.md).
-const webTools = ['pr-reviewer'];
+const webTools = ['pr-reviewer', 'sprint-map'];
 
 // Lo que la web nunca importa: otros servicios. Se excluye `src/` porque web/src/tools/pr-reviewer/
 // es código de la web y sí se importa por ruta relativa.

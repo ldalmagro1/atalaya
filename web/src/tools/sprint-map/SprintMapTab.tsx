@@ -1,0 +1,167 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { SprintMapSettings, type Repo, type TaskSprint } from '@atalaya/contracts';
+import { describeApiError } from '../../api/errorMessages';
+import { Button } from '../../components/Button';
+import { ErrorBox } from '../../components/ErrorBox';
+import { Notice } from '../../components/Notice';
+import { Spinner } from '../../components/Spinner';
+import { sprintMapApi } from './api';
+import { ActionsCard, RisksCard } from './Cards';
+import { Diagram } from './Diagram';
+import { highlighted, type ActionList, type Focus } from './highlight';
+import type { GroupBy } from './layout';
+import { TOOL_ID } from './paths';
+import { ACTIVE_SPRINT, SprintHeader } from './SprintHeader';
+import { StoryPanel } from './StoryPanel';
+import { useSprintMap } from './useSprintMap';
+
+const LIST_LABEL: Record<ActionList, string> = {
+  blocked: 'Bloqueadas',
+  ready: 'Listas para empezar',
+  unestimated: 'Sin estimar',
+  unassigned: 'Sin responsable',
+};
+
+/** Los avisos que el servicio entrega como código. */
+const WARNINGS: Record<string, string> = {
+  BLOCKER_STATUS_UNKNOWN:
+    'No se conoce el estado de algún bloqueo de otro proyecto: se cuenta como pendiente.',
+  ISSUES_NOT_READABLE: 'Jira no dejó leer algunas historias: figuran solo con su clave.',
+};
+
+export function SprintMapTab({ repo }: { repo: Repo }) {
+  const settings = useMemo(() => {
+    const raw = (repo as { toolsResolved?: Record<string, { settings?: unknown }> })
+      .toolsResolved?.[TOOL_ID]?.settings;
+    const parsed = SprintMapSettings.safeParse(raw ?? {});
+    return parsed.success ? parsed.data : SprintMapSettings.parse({});
+  }, [repo]);
+
+  const [sprint, setSprint] = useState(ACTIVE_SPRINT);
+  const [group, setGroup] = useState<GroupBy>('none');
+  const [focus, setFocus] = useState<Focus | null>(null);
+  const [sprints, setSprints] = useState<TaskSprint[]>([]);
+  const container = useRef<HTMLDivElement>(null);
+  const { state, reload } = useSprintMap(repo, sprint, settings.staleAfterMinutes);
+
+  // La lista de sprints solo alimenta el selector: si falla, queda el activo.
+  useEffect(() => {
+    const controller = new AbortController();
+    sprintMapApi.sprints(repo, controller.signal).then(
+      (response) => setSprints(response.sprints),
+      () => undefined,
+    );
+    return () => controller.abort();
+  }, [repo.owner, repo.name]);
+
+  const changeSprint = (next: string) => {
+    setSprint(next);
+    setFocus(null);
+  };
+
+  const map = state.status === 'ready' ? state.map : null;
+  const nodes = useMemo(() => new Map((map?.nodes ?? []).map((node) => [node.key, node])), [map]);
+  const highlight = useMemo(() => (map ? highlighted(map, focus) : null), [map, focus]);
+  const storyKey = focus?.kind === 'story' ? focus.key : null;
+
+  const focusRef = useRef(focus);
+  focusRef.current = focus;
+  const closePanel = useCallback((restoreFocus: boolean) => {
+    const open = focusRef.current;
+    setFocus(null);
+    if (!restoreFocus || open?.kind !== 'story') return;
+    // El foco vuelve al nodo, si el mapa lo dibuja.
+    const nodeButtons = container.current?.querySelectorAll<HTMLElement>('[data-node-key]') ?? [];
+    Array.from(nodeButtons)
+      .find((button) => button.dataset.nodeKey === open.key)
+      ?.focus();
+  }, []);
+
+  const openStory = useCallback((key: string) => setFocus({ kind: 'story', key }), []);
+  const toggleList = useCallback(
+    (list: ActionList) =>
+      setFocus((current) =>
+        current?.kind === 'list' && current.list === list ? null : { kind: 'list', list },
+      ),
+    [],
+  );
+
+  const note =
+    focus?.kind === 'story' && highlight
+      ? `Cadena de ${focus.key} resaltada: lo que la bloquea y lo que espera por ella.`
+      : focus?.kind === 'list' && highlight
+        ? `${LIST_LABEL[focus.list]}: ${highlight.size} resaltadas.`
+        : null;
+
+  if (state.status === 'loading') return <Spinner label="Leyendo el sprint…" />;
+  if (state.status === 'error') {
+    return (
+      <ErrorBox title="No se pudo cargar el mapa del sprint">
+        <p>{describeApiError(state.error)}</p>
+        <Button variant="secondary" className="mt-2" onClick={reload}>
+          Reintentar
+        </Button>
+      </ErrorBox>
+    );
+  }
+
+  const { map: current } = state;
+  const warnings = current.warnings.map((code) => WARNINGS[code] ?? code);
+  return (
+    <div ref={container}>
+      <div
+        // Con el panel abierto, la página se corre para que el mapa no quede tapado.
+        className={`space-y-6 ${storyKey ? 'mr-[max(0px,calc(30rem-(100vw-100%)/2))]' : ''}`}
+      >
+        <SprintHeader
+          header={current.header}
+          sprints={sprints}
+          sprint={sprint}
+          onSprint={changeSprint}
+          refreshing={state.refreshing}
+        />
+        {state.refreshFailed && (
+          <Notice variant="warning">
+            No se pudo actualizar desde Jira: se muestra la última lectura guardada.
+          </Notice>
+        )}
+        {current.stale && !state.refreshFailed && (
+          <Notice variant="warning">
+            Jira no respondió: se muestra la última lectura guardada.
+          </Notice>
+        )}
+        {warnings.map((warning) => (
+          <Notice key={warning} variant="info">
+            {warning}
+          </Notice>
+        ))}
+        <Diagram
+          map={current}
+          group={group}
+          onGroup={setGroup}
+          highlight={highlight}
+          highlightNote={note}
+          selectedKey={storyKey}
+          onSelect={openStory}
+        />
+        <section className="grid grid-cols-[repeat(auto-fit,minmax(17.5rem,1fr))] items-stretch gap-6">
+          <ActionsCard
+            map={current}
+            active={focus?.kind === 'list' ? focus.list : null}
+            onToggle={toggleList}
+          />
+          <RisksCard map={current} />
+        </section>
+      </div>
+      {storyKey && (
+        <StoryPanel
+          repo={repo}
+          storyKey={storyKey}
+          nodes={nodes}
+          onOpen={openStory}
+          onClose={closePanel}
+        />
+      )}
+    </div>
+  );
+}
