@@ -1,6 +1,7 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, type ComponentPropsWithoutRef } from 'react';
 import Markdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { Checkbox } from './Checkbox';
 
 /** react-markdown pasa `node` a cada componente; no debe llegar al DOM como atributo. */
 function withoutNode<T extends { node?: unknown }>(props: T): Omit<T, 'node'> {
@@ -39,10 +40,16 @@ export function MarkdownView({
   repoUrl,
   imagesAsLinks = repoUrl !== undefined,
   italicCode = false,
+  taskCheckboxes = false,
 }: {
   children: string;
   /** Para texto de un tercero o de un modelo: no se descarga ninguna imagen. */
   imagesAsLinks?: boolean;
+  /**
+   * Las listas de tareas (`- [ ]`) se dibujan con casillas de solo lectura y sin viñetas. Por
+   * defecto no: un texto de un PR o de un archivo conserva el aspecto de siempre.
+   */
+  taskCheckboxes?: boolean;
   /** El código en línea en cursiva y con la fuente del texto; los bloques no cambian. */
   italicCode?: boolean;
   /**
@@ -81,7 +88,38 @@ export function MarkdownView({
             return <code className={`font-mono ${className}`} {...rest} />;
           },
           // El preflight de Tailwind quita viñetas, numeración y bordes: se restituyen.
-          ul: (props) => <ul {...withoutNode(props)} className="list-disc space-y-1 pl-6" />,
+          ul: (props) => {
+            const tasks =
+              taskCheckboxes && String(props.className ?? '').includes('contains-task-list');
+            const { className, ...rest } = withoutNode(props);
+            void className;
+            return (
+              <ul
+                {...rest}
+                className={tasks ? 'list-none space-y-2 pl-0' : 'list-disc space-y-1 pl-6'}
+              />
+            );
+          },
+          ...(taskCheckboxes && {
+            li: (props: ComponentPropsWithoutRef<'li'> & { node?: unknown }) => {
+              const tasks = String(props.className ?? '').includes('task-list-item');
+              const { className, ...rest } = withoutNode(props);
+              void className;
+              return <li {...rest} className={tasks ? 'flex items-start gap-2' : undefined} />;
+            },
+            // Las casillas son de solo lectura: este texto no se edita desde aquí.
+            input: (props: ComponentPropsWithoutRef<'input'> & { node?: unknown }) =>
+              props.type === 'checkbox' ? (
+                <span className="mt-1 inline-flex">
+                  <Checkbox
+                    checked={props.checked === true}
+                    disabled
+                    readOnly
+                    aria-label={props.checked === true ? 'Marcada' : 'Sin marcar'}
+                  />
+                </span>
+              ) : null,
+          }),
           ol: (props) => <ol {...withoutNode(props)} className="list-decimal space-y-1 pl-6" />,
           blockquote: (props) => (
             <blockquote
