@@ -59,6 +59,11 @@ describe('medición del pedido de revisión', () => {
     getFileContent,
     compareCommits: unused,
     createCommentReview: unused,
+    listBranches: unused,
+    listCommits: unused,
+    listPullRequests: unused,
+    getTree: unused,
+    getBlobContent: unused,
   };
 
   beforeEach(() => {

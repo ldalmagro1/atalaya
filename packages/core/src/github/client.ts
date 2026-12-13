@@ -19,14 +19,25 @@ export interface GitHubApi {
     compareCommitsWithBasehead(
       params: RepoParams & { basehead: string; per_page?: number; page?: number },
     ): Promise<{ data: unknown }>;
+    listBranches(
+      params: RepoParams & Conditional & { per_page: number; page: number },
+    ): Promise<unknown>;
+    listCommits(
+      params: RepoParams & { sha: string; since?: string; per_page: number; page: number },
+    ): Promise<unknown>;
+  };
+  git: {
+    getTree(params: RepoParams & { tree_sha: string; recursive: 'true' }): Promise<unknown>;
+    getBlob(params: RepoParams & { file_sha: string }): Promise<unknown>;
   };
   pulls: {
     list(
       params: RepoParams &
         Conditional & {
           per_page: number;
-          state?: 'open';
-          sort?: 'updated';
+          page?: number;
+          state?: 'open' | 'all';
+          sort?: 'updated' | 'created';
           direction?: 'desc';
         },
     ): Promise<unknown>;

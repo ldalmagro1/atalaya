@@ -28,9 +28,11 @@ const webBase = [
   '@atalaya/gateway',
   '@atalaya/pr-reviewer',
   '@atalaya/sprint-map',
+  '@atalaya/trace-matrix',
   '**/gateway/**',
   '**/pr-reviewer/src/**',
   '**/sprint-map/src/**',
+  '**/trace-matrix/src/**',
 ];
 
 function webToolRules() {
@@ -61,9 +63,11 @@ export default tseslint.config(
       '@atalaya/gateway',
       '@atalaya/web',
       '@atalaya/sprint-map',
+      '@atalaya/trace-matrix',
       '**/gateway/**',
       '**/web/**',
       '**/sprint-map/**',
+      '**/trace-matrix/**',
     ),
   },
   {
@@ -72,9 +76,24 @@ export default tseslint.config(
       '@atalaya/gateway',
       '@atalaya/web',
       '@atalaya/pr-reviewer',
+      '@atalaya/trace-matrix',
       '**/gateway/**',
       '**/web/**',
       '**/pr-reviewer/**',
+      '**/trace-matrix/**',
+    ),
+  },
+  {
+    files: ['trace-matrix/**/*.{ts,tsx}'],
+    rules: forbid(
+      '@atalaya/gateway',
+      '@atalaya/web',
+      '@atalaya/pr-reviewer',
+      '@atalaya/sprint-map',
+      '**/gateway/**',
+      '**/web/**',
+      '**/pr-reviewer/**',
+      '**/sprint-map/**',
     ),
   },
   {
@@ -82,9 +101,11 @@ export default tseslint.config(
     rules: forbid(
       '@atalaya/pr-reviewer',
       '@atalaya/sprint-map',
+      '@atalaya/trace-matrix',
       '@atalaya/web',
       '**/pr-reviewer/**',
       '**/sprint-map/**',
+      '**/trace-matrix/**',
       '**/web/**',
     ),
   },

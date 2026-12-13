@@ -40,6 +40,48 @@ export interface CommitComparison {
   truncated: boolean;
 }
 
+/** Una lista que puede haber llegado al tope de páginas: `truncated` avisa que hay más. */
+export interface CappedList<T> {
+  items: T[];
+  truncated: boolean;
+}
+
+export interface BranchSummary {
+  name: string;
+  /** Sha del último commit de la rama. */
+  sha: string;
+}
+
+export interface CommitSummary {
+  sha: string;
+  /** Mensaje completo, no solo la primera línea. */
+  message: string;
+  htmlUrl: string;
+}
+
+/** PR de cualquier estado, con lo necesario para buscar referencias en él. */
+export interface PullRequestSummary extends PullSummary {
+  state: 'open' | 'closed';
+  merged: boolean;
+  body: string | null;
+  headRef: string;
+  baseRef: string;
+}
+
+/** Archivo de un árbol; las carpetas y los submódulos no se incluyen. */
+export interface TreeFile {
+  path: string;
+  /** Sha del blob: el mismo contenido tiene el mismo sha en cualquier commit. */
+  sha: string;
+  size: number;
+}
+
+export interface RepoTree {
+  files: TreeFile[];
+  /** GitHub cortó el árbol recursivo (más de 100.000 entradas o 7 MB). */
+  truncated: boolean;
+}
+
 export interface InlineComment {
   path: string;
   line: number;
@@ -64,6 +106,25 @@ export interface RepoProvider {
   listPullFiles(ref: RepoRef, number: number): Promise<PullFile[]>;
   /** Contenido de un archivo en un commit; `null` si no hay un archivo legible en esa ruta. */
   getFileContent(ref: RepoRef, path: string, sha: string): Promise<string | null>;
+  /** Ramas del repositorio, en páginas de 100 y hasta 1.000. */
+  listBranches(ref: RepoRef): Promise<CappedList<BranchSummary>>;
+  /**
+   * Commits alcanzables desde un sha completo (inmutable, así que se cachea sin vencimiento),
+   * del más nuevo al más antiguo, en páginas de 100 y hasta 1.000.
+   */
+  listCommits(
+    ref: RepoRef,
+    options: { ref: string; since?: string },
+  ): Promise<CappedList<CommitSummary>>;
+  /** PRs de cualquier estado, del creado más recientemente al más antiguo, hasta 1.000. */
+  listPullRequests(
+    ref: RepoRef,
+    options: { state: 'all' },
+  ): Promise<CappedList<PullRequestSummary>>;
+  /** Árbol recursivo de un commit (sha completo): solo los archivos. */
+  getTree(ref: RepoRef, sha: string): Promise<RepoTree>;
+  /** Contenido de un blob por su sha; `null` si supera 1 MB. */
+  getBlobContent(ref: RepoRef, blobSha: string): Promise<string | null>;
   /** Qué cambió entre dos commits (shas completos): hasta 300 archivos y 300 commits. */
   compareCommits(ref: RepoRef, base: string, head: string): Promise<CommitComparison>;
   createCommentReview(

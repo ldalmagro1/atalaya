@@ -1,0 +1,171 @@
+{
+  "repo": {
+    "default_branch": "main",
+    "html_url": "https://github.com/acme/api"
+  },
+  "branches": [
+    {
+      "name": "main",
+      "commit": {
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "protected": true
+    },
+    {
+      "name": "feature/DEMO-12-login",
+      "commit": {
+        "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "protected": false
+    },
+    {
+      "name": "demo_7-arreglo",
+      "commit": {
+        "sha": "cccccccccccccccccccccccccccccccccccccccc"
+      },
+      "protected": false
+    },
+    {
+      "name": "dependabot/npm/demo-8",
+      "commit": {
+        "sha": "cccccccccccccccccccccccccccccccccccccccc"
+      },
+      "protected": false
+    },
+    {
+      "name": "DMO-5-tipeo",
+      "commit": {
+        "sha": "cccccccccccccccccccccccccccccccccccccccc"
+      },
+      "protected": false
+    }
+  ],
+  "commits": [
+    {
+      "sha": "1111111111111111111111111111111111111111",
+      "html_url": "https://github.com/acme/api/commit/1111111111111111111111111111111111111111",
+      "commit": {
+        "message": "DEMO-1: inicio\n\nCierra DEMO-2 y demo-3",
+        "author": {
+          "name": "Ana Prueba",
+          "email": "ana@example.com"
+        }
+      }
+    },
+    {
+      "sha": "2222222222222222222222222222222222222222",
+      "html_url": "https://github.com/acme/api/commit/2222222222222222222222222222222222222222",
+      "commit": {
+        "message": "Responde HTTP-200 en el estado",
+        "author": {
+          "name": "Beto Prueba",
+          "email": "beto@example.com"
+        }
+      }
+    },
+    {
+      "sha": "3333333333333333333333333333333333333333",
+      "html_url": "https://github.com/acme/api/commit/3333333333333333333333333333333333333333",
+      "commit": {
+        "message": "DEMO_4 sin guion",
+        "author": {
+          "name": "Ana Prueba",
+          "email": "ana@example.com"
+        }
+      }
+    }
+  ],
+  "pulls": [
+    {
+      "number": 2,
+      "title": "Arreglo",
+      "user": null,
+      "updated_at": "2026-01-03T00:00:00Z",
+      "html_url": "https://github.com/acme/api/pull/2",
+      "state": "open",
+      "merged_at": null,
+      "body": null,
+      "head": {
+        "ref": "demo_7-arreglo"
+      },
+      "base": {
+        "ref": "main"
+      }
+    },
+    {
+      "number": 1,
+      "title": "DEMO-12 inicio de sesión",
+      "user": {
+        "login": "ana-prueba"
+      },
+      "updated_at": "2026-01-02T00:00:00Z",
+      "html_url": "https://github.com/acme/api/pull/1",
+      "state": "closed",
+      "merged_at": "2026-01-02T00:00:00Z",
+      "body": "Relacionado con DEMO-13.",
+      "head": {
+        "ref": "feature/DEMO-12-login"
+      },
+      "base": {
+        "ref": "main"
+      }
+    }
+  ],
+  "tree": {
+    "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "truncated": false,
+    "tree": [
+      {
+        "path": "src",
+        "type": "tree",
+        "sha": "4444444444444444444444444444444444444444"
+      },
+      {
+        "path": "src/app.ts",
+        "type": "blob",
+        "sha": "5555555555555555555555555555555555555555",
+        "size": 120
+      },
+      {
+        "path": "src/login.test.ts",
+        "type": "blob",
+        "sha": "6666666666666666666666666666666666666666",
+        "size": 363
+      },
+      {
+        "path": "tests/test_pagos.py",
+        "type": "blob",
+        "sha": "7777777777777777777777777777777777777777",
+        "size": 126
+      },
+      {
+        "path": "tests/enorme.test.ts",
+        "type": "blob",
+        "sha": "8888888888888888888888888888888888888888",
+        "size": 2000000
+      }
+    ]
+  },
+  "blobs": {
+    "5555555555555555555555555555555555555555": {
+      "encoding": "base64",
+      "size": 120,
+      "content": "Ly8gREVNTy01MCBubyBlcyB1bmEgcHJ1ZWJhCg=="
+    },
+    "6666666666666666666666666666666666666666": {
+      "encoding": "base64",
+      "size": 363,
+      "content": "aW1wb3J0IHsgZGVzY3JpYmUsIGV4cGVjdCwgaXQgfSBmcm9tICd2aXRlc3QnOwoKLy8gQ3VicmUgREVNTy0xMiB5IGVsIGNhc28gZGUgZGVtb18xNQpkZXNjcmliZSgnREVNTy0xMiBpbmljaW8gZGUgc2VzacOzbicsICgpID0+IHsKICBpdCgncmVjaGF6YSBsYSBjbGF2ZSB2YWPDrWEnLCAoKSA9PiB7CiAgICBjb25zdCBkYXRvcyA9IHsgY2xhdmU6ICdERU1PLTk5JyB9OwogICAgZXhwZWN0KGRhdG9zKS50b0JlRGVmaW5lZCgpOwogIH0pOwogIC8qIFJlZ3Jlc2nDs24gZGUgREVNTy0xNAogICAgIHkgdGFtYmnDqW4gZGUgREVNTy0xNiAqLwogIHRlc3Quc2tpcChgRE1PLTE3IGNvbiB1biBlcnJvciBkZSB0aXBlb2AsICgpID0+IHt9KTsKfSk7Cg=="
+    },
+    "7777777777777777777777777777777777777777": {
+      "encoding": "base64",
+      "size": 126,
+      "content": "IiIiUHJ1ZWJhcyBkZSBERU1PLTIwLiIiIgppbXBvcnQgcHl0ZXN0CgoKQHB5dGVzdC5tYXJrLmlzc3VlKCJERU1PLTIxIikKZGVmIHRlc3RfZGVtb18yMl9wYWdhKCk6CiAgICBhc3NlcnQgY29icmFyKCJERU1PLTk4IikK"
+    },
+    "8888888888888888888888888888888888888888": {
+      "encoding": "base64",
+      "size": 2000000,
+      "content": ""
+    }
+  }
+}

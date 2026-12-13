@@ -34,12 +34,18 @@ export { checkRepoAccess, getAuthStatus } from './github/check.js';
 export { compareWithBranch, type BranchComparison } from './github/compare.js';
 export { GitHubRepoProvider } from './github/repo-provider.js';
 export type {
+  BranchSummary,
+  CappedList,
+  CommitSummary,
   InlineComment,
   PullDetail,
   PullFile,
+  PullRequestSummary,
   PullSummary,
   RepoProvider,
   RepoRef,
+  RepoTree,
+  TreeFile,
 } from './github/types.js';
 export {
   JIRA_READ_SCOPES,

@@ -18,7 +18,16 @@ export function fakeApi(overrides: Overrides = {}): GitHubApi {
       compareCommitsWithBasehead: vi
         .fn()
         .mockResolvedValue({ data: { status: 'identical', ahead_by: 0, commits: [] } }),
+      listBranches: vi.fn().mockResolvedValue({ data: [] }),
+      listCommits: vi.fn().mockResolvedValue({ data: [] }),
       ...overrides.repos,
+    },
+    git: {
+      getTree: vi
+        .fn()
+        .mockResolvedValue({ data: { sha: 'a'.repeat(40), tree: [], truncated: false } }),
+      getBlob: vi.fn().mockResolvedValue({ data: { content: '', encoding: 'base64', size: 0 } }),
+      ...overrides.git,
     },
     pulls: {
       list: vi.fn().mockResolvedValue({ data: [] }),

@@ -49,5 +49,6 @@ export * from './review.js';
 export * from './sprintMap.js';
 export * from './system.js';
 export * from './tasks.js';
+export * from './traceMatrix.js';
 export * from './tools.js';
 export * from './mcp.js';

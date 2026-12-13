@@ -697,3 +697,21 @@ Corrige un fallo de ATAL-94 descubierto al instalarlo en `C:\atalaya-prod` (deta
 - **Neutralización local.** El texto de Jira se envuelve en `<sprint_content>` y se neutralizan las etiquetas con una función propia del servicio, porque las herramientas no pueden importar de `pr-reviewer`.
 - **Acceso al repositorio compartido.** `openRepo` y el parámetro `repo` pasaron de `routes.ts` a `repo-access.ts` para usarlos también en las herramientas MCP y en `/summaries/latest`.
 - **Sin dependencias nuevas.**
+
+## ATAL-63
+
+- **Archivos de prueba en caché por sha de blob (elegido por Lucas).** `getBlobContent` guarda el contenido por sha del blob, que no cambia: un archivo que no se tocó no se vuelve a pedir aunque la rama avance. Commits y árbol se guardan por sha del commit. Ramas, PRs y el repositorio se revalidan con ETag, así que un segundo escaneo sin cambios solo hace tres pedidos condicionales que responden 304.
+- **Keys parecidas en una tabla aparte (elegido por Lucas).** `tracematrix_similar_refs` guarda la key encontrada y la que probablemente se quiso escribir, para los hallazgos de ATAL-64. Cuenta como parecida la key con la clave del proyecto y otro separador (`DEMO_4`), sin separador (`DEMO4`, solo si la clave es de letras) o con una letra de diferencia (`DMO-5`), siempre que la sugerida cumpla el patrón.
+- **`_` como separador también en pruebas de Python (elegido por Lucas).** Vale en nombres de rama, en la rama origen de un PR y en los nombres `test_*` y `Test*` de Python. En mensajes, títulos y comentarios un `DEMO_4` no es una referencia: es una key parecida.
+- **Las variables `JIRA_*` del servicio quedan para ATAL-64 (elegido por Lucas).** Este servicio todavía no lee Jira.
+- **`GATEWAY_PORT` en el servicio.** Lo necesita para pedir al gateway el repositorio y su configuración, igual que el mapa del sprint.
+- **Escaneo síncrono.** `POST /scans` recorre y guarda en el mismo pedido. Los archivos de prueba se leen de a 5.
+- **Topes con aviso.** Hasta 1000 ramas, commits y PRs (10 páginas de 100) y archivos de hasta 1 MB; si GitHub recorta el árbol o algo queda afuera, el resumen lo dice en `warnings` en lugar de fallar.
+- **Commits y pruebas solo de la rama base.** `baseBranch`, o la rama principal configurada en el repositorio, o la de GitHub. Las ramas sin fusionar aportan su nombre y su PR, no sus commits.
+- **Últimos 3 escaneos por repositorio.** Al guardar uno se borran los anteriores y sus referencias de forma explícita, sin depender de que la conexión active las claves foráneas.
+- **En las pruebas solo nombres, comentarios y etiquetas.** Un ID que la prueba usa como dato (`{ clave: 'DEMO-99' }`) no cuenta.
+- **`ignoreBranches` y `testGlobs` con globs de `node:path` (`matchesGlob`).** Sin dependencias nuevas.
+- **Patrón de ID adaptado al texto.** Se le quitan las anclas `^` y `$` (respetando clases y escapes), se busca sin distinguir mayúsculas y el ID no puede estar pegado a otra letra o número (`HTTP-200` no es un ID).
+- **La configuración de la herramienta vive en `@atalaya/contracts`** (`TraceMatrixSettings`), como la del mapa del sprint, para que la web la use después.
+- **Puerto 3104.**
+- **Cobertura del servicio.** Medida en 97 % de líneas y 83 % de ramas; los umbrales quedan en 95 y 80.

@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DEFAULT_TRACE_TEST_GLOBS,
+  TraceMatrixSettings,
+  TraceScanRequest,
+  TraceScanSummary,
+} from './traceMatrix.js';
+
+describe('TraceMatrixSettings', () => {
+  it('completa los valores por defecto', () => {
+    expect(TraceMatrixSettings.parse({})).toEqual({
+      testGlobs: DEFAULT_TRACE_TEST_GLOBS,
+      baseBranch: null,
+      ignoreBranches: [],
+    });
+  });
+
+  it('acepta una configuración propia', () => {
+    const settings = { testGlobs: ['e2e/**'], baseBranch: 'develop', ignoreBranches: ['bot/**'] };
+    expect(TraceMatrixSettings.parse(settings)).toEqual(settings);
+  });
+
+  it.each([
+    { testGlobs: [] },
+    { testGlobs: [' '] },
+    { baseBranch: '' },
+    { ignoreBranches: ['x'.repeat(201)] },
+    { otra: true },
+  ])('rechaza %j', (settings) => {
+    expect(TraceMatrixSettings.safeParse(settings).success).toBe(false);
+  });
+});
+
+describe('TraceScanRequest', () => {
+  it('pide el repositorio y nada más', () => {
+    expect(TraceScanRequest.safeParse({ repo: 'acme/api' }).success).toBe(true);
+    expect(TraceScanRequest.safeParse({ repo: 'acme/api', x: 1 }).success).toBe(false);
+  });
+});
+
+describe('TraceScanSummary', () => {
+  it('valida el resumen de un escaneo', () => {
+    const summary = {
+      scanId: 1,
+      repo: 'acme/api',
+      baseBranch: 'main',
+      headSha: 'a'.repeat(40),
+      scannedAt: '2026-12-13T15:00:00.000Z',
+      refs: { branch: 1, commit: 2, pull_request: 0, test: 3 },
+      issues: 4,
+      similarRefs: 0,
+      testFiles: 2,
+      warnings: ['TREE_TRUNCATED'],
+    };
+    expect(TraceScanSummary.parse(summary)).toEqual(summary);
+    expect(TraceScanSummary.safeParse({ ...summary, warnings: ['OTRO'] }).success).toBe(false);
+  });
+});

@@ -13,7 +13,7 @@ export const TOOL_ID_PATTERN = /^[a-z][a-z0-9_]*$/;
  * (y su puerto en `config.ts`) más su carpeta en la raíz.
  */
 export function registeredTools(config: Pick<GatewayConfig, 'toolPorts'>): ToolEntry[] {
-  return ['pr_reviewer', 'sprint_map'].map((id) => ({
+  return ['pr_reviewer', 'sprint_map', 'trace_matrix'].map((id) => ({
     id,
     baseUrl: `http://127.0.0.1:${config.toolPorts[id]}`,
   }));

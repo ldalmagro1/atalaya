@@ -18,7 +18,12 @@ import { rutaSistema } from './produccion/programas.ts';
 import { crearCopia, listarCopias } from './produccion/respaldo.ts';
 
 /** Puertos propios: no chocan con `npm run dev` ni con una instalación permanente. */
-const PUERTOS = { GATEWAY_PORT: 3901, PR_REVIEWER_PORT: 3911, SPRINT_MAP_PORT: 3916 };
+const PUERTOS = {
+  GATEWAY_PORT: 3901,
+  PR_REVIEWER_PORT: 3911,
+  SPRINT_MAP_PORT: 3916,
+  TRACE_MATRIX_PORT: 3914,
+};
 const PLAZO_ARRANQUE_MS = 30_000;
 const BASE_URL = `http://127.0.0.1:${PUERTOS.GATEWAY_PORT}`;
 
@@ -351,6 +356,7 @@ async function main(): Promise<void> {
     GATEWAY_PORT: String(PUERTOS.GATEWAY_PORT),
     PR_REVIEWER_PORT: String(PUERTOS.PR_REVIEWER_PORT),
     SPRINT_MAP_PORT: String(PUERTOS.SPRINT_MAP_PORT),
+    TRACE_MATRIX_PORT: String(PUERTOS.TRACE_MATRIX_PORT),
     DB_PATH: join(temporal, 'atalaya.db'),
     BACKUP_DIR: join(temporal, 'respaldos'),
     INTERNAL_TOKEN: randomBytes(32).toString('hex'),
