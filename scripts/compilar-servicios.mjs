@@ -8,7 +8,7 @@ import { build } from 'esbuild';
 const RAIZ = resolve(import.meta.dirname, '..');
 
 // Al sumar un servicio nuevo, agregarlo aquí y en `scripts/produccion/servicios.ts`.
-const SERVICIOS = ['gateway', 'pr-reviewer', 'sprint-map'];
+const SERVICIOS = ['gateway', 'pr-reviewer', 'sprint-map', 'trace-matrix'];
 
 const soloWorkspaces = {
   name: 'solo-workspaces',

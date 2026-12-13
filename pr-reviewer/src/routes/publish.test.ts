@@ -55,7 +55,15 @@ function fakeGitHub() {
   const unused = () => Promise.reject(new Error('no se usa'));
   const api: GitHubApi = {
     users: { getAuthenticated: unused },
-    repos: { get: unused, getContent: unused, compareCommitsWithBasehead: unused },
+    repos: {
+      get: unused,
+      getContent: unused,
+      compareCommitsWithBasehead: unused,
+      listBranches: unused,
+      getBranch: unused,
+      listCommits: unused,
+    },
+    git: { getTree: unused, getBlob: unused },
     pulls: {
       list: async () => ({ data: [] }),
       get: async () => ({

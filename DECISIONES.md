@@ -697,3 +697,31 @@ Corrige un fallo de ATAL-94 descubierto al instalarlo en `C:\atalaya-prod` (deta
 - **Neutralización local.** El texto de Jira se envuelve en `<sprint_content>` y se neutralizan las etiquetas con una función propia del servicio, porque las herramientas no pueden importar de `pr-reviewer`.
 - **Acceso al repositorio compartido.** `openRepo` y el parámetro `repo` pasaron de `routes.ts` a `repo-access.ts` para usarlos también en las herramientas MCP y en `/summaries/latest`.
 - **Sin dependencias nuevas.**
+
+## ATAL-63
+
+- **Archivos de prueba en caché por sha de blob (elegido por Lucas).** `getBlobContent` guarda el contenido por sha del blob, que no cambia: un archivo que no se tocó no se vuelve a pedir aunque la rama avance. Commits y árbol se guardan por sha del commit. Ramas, PRs y el repositorio se revalidan con ETag, así que un segundo escaneo sin cambios solo hace tres pedidos condicionales que responden 304.
+- **Keys parecidas en una tabla aparte (elegido por Lucas).** `tracematrix_similar_refs` guarda la key encontrada y la que probablemente se quiso escribir, para los hallazgos de ATAL-64. Cuenta como parecida la key con la clave del proyecto y otro separador (`DEMO_4`), sin separador (`DEMO4`, solo si la clave es de letras) o con una letra de diferencia (`DMO-5`), siempre que la sugerida cumpla el patrón.
+- **`_` como separador también en pruebas de Python (elegido por Lucas).** Vale en nombres de rama, en la rama origen de un PR y en los nombres `test_*` y `Test*` de Python. En mensajes, títulos y comentarios un `DEMO_4` no es una referencia: es una key parecida.
+- **Las variables `JIRA_*` del servicio quedan para ATAL-64 (elegido por Lucas).** Este servicio todavía no lee Jira.
+- **`GATEWAY_PORT` en el servicio.** Lo necesita para pedir al gateway el repositorio y su configuración, igual que el mapa del sprint.
+- **Escaneo en segundo plano (elegido por Lucas).** `POST /scans` responde 202 con el escaneo en `running` y `GET /scans/:id` devuelve `running`, `done` con el resumen o `failed` con el error, así ningún escaneo choca con el corte de 30 s del gateway (`proxyTimeoutMs`). Las comprobaciones que no usan GitHub (repositorio, herramienta, Jira, token) siguen fallando en el mismo pedido; la rama base inexistente y los errores de GitHub terminan en `failed`. Los archivos de prueba se leen de a 5.
+- **Un escaneo en curso por repositorio (elegido por Lucas).** Un segundo `POST` mientras corre devuelve el mismo `scanId` con 202. Un índice único parcial lo garantiza en la base.
+- **Escaneos cortados por un reinicio.** Al arrancar, los que quedaron en `running` pasan a `failed` con `SCAN_INTERRUPTED`. Al cerrar, el servicio espera los escaneos en curso antes de cerrar la base (`preClose`).
+- **Solo el último escaneo fallido por repositorio (elegido por Lucas).** Alcanza para ver qué pasó sin acumular filas; los terminados siguen siendo los últimos 3.
+- **La migración `001_scans.sql` se modificó en el mismo PR (elegido por Lucas).** Todavía no estaba fusionada ni había bases que la tuvieran aplicada.
+- **Un error inesperado se guarda con un mensaje genérico (`SCAN_FAILED`).** El detalle va al log, no a la respuesta.
+- **Hasta 1000 archivos de prueba por escaneo.** Los demás salen como `TEST_FILES_TRUNCATED`. Los de más de 1 MB (según el árbol) y los de extensiones binarias no se piden y salen como `TEST_FILES_SKIPPED`.
+- **La caché de commits, árbol y archivos no crece sin límite.** De commits y árbol se guarda solo el último sha pedido por repositorio; al guardar un árbol nuevo se borran los archivos que ya no están en él.
+- **Rama base fuera de la lista.** Si la lista de ramas llegó recortada (más de 1000) y la base no está, se pide sola con `getBranch`.
+- **Lectura de pruebas con strings y comentarios separados.** Se recorre el archivo una vez separando strings (también template literals con `${}`, regex y, en Python, prefijos y comillas triples) y comentarios, y se buscan las declaraciones sobre el texto completo, así valen las que ocupan varias líneas y la segunda llamada de `.each`. `.test(` después de un punto es un método, no una prueba. En Python, un string triple es docstring solo si abre una sentencia.
+- **Decoradores de etiqueta por nombre.** Solo cuentan los decoradores cuyo último nombre es de etiqueta (`issue`, `tag`, `link`, `story`, `testcase`, `jira`, etc.); `@pytest.mark.parametrize` y otros llevan datos de la prueba y no se leen.
+- **Topes con aviso.** Hasta 1000 ramas, commits y PRs (10 páginas de 100) y archivos de hasta 1 MB; si GitHub recorta el árbol o algo queda afuera, el resumen lo dice en `warnings` en lugar de fallar.
+- **Commits y pruebas solo de la rama base.** `baseBranch`, o la rama principal configurada en el repositorio, o la de GitHub. Las ramas sin fusionar aportan su nombre y su PR, no sus commits.
+- **Últimos 3 escaneos por repositorio.** Al guardar uno se borran los anteriores y sus referencias de forma explícita, sin depender de que la conexión active las claves foráneas.
+- **En las pruebas solo nombres, comentarios y etiquetas.** Un ID que la prueba usa como dato (`{ clave: 'DEMO-99' }`) no cuenta.
+- **`ignoreBranches` y `testGlobs` con globs de `node:path` (`matchesGlob`).** Sin dependencias nuevas.
+- **Patrón de ID adaptado al texto.** Se le quitan las anclas `^` y `$` (respetando clases y escapes), se busca sin distinguir mayúsculas y el ID no puede estar pegado a otra letra o número (`HTTP-200` no es un ID).
+- **La configuración de la herramienta vive en `@atalaya/contracts`** (`TraceMatrixSettings`), como la del mapa del sprint, para que la web la use después.
+- **Puerto 3104.**
+- **Cobertura del servicio.** Medida en 97 % de líneas y 83 % de ramas en la primera versión; los umbrales quedan en 95 y 80.

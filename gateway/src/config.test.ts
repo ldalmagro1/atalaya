@@ -8,7 +8,7 @@ describe('loadConfig', () => {
   it('aplica los valores por defecto y resuelve DB_PATH desde la raíz del repo', () => {
     const config = loadConfig({ INTERNAL_TOKEN: TOKEN });
     expect(config.port).toBe(3001);
-    expect(config.toolPorts).toEqual({ pr_reviewer: 3101, sprint_map: 3106 });
+    expect(config.toolPorts).toEqual({ pr_reviewer: 3101, sprint_map: 3106, trace_matrix: 3104 });
     expect(config.dbPath).toBe(resolve(REPO_ROOT, './data/atalaya.db'));
   });
 
@@ -17,10 +17,12 @@ describe('loadConfig', () => {
       INTERNAL_TOKEN: TOKEN,
       GATEWAY_PORT: '4000',
       PR_REVIEWER_PORT: '4100',
+      TRACE_MATRIX_PORT: '4104',
       DB_PATH: './otra/base.db',
     });
     expect(config.port).toBe(4000);
     expect(config.toolPorts.pr_reviewer).toBe(4100);
+    expect(config.toolPorts.trace_matrix).toBe(4104);
     expect(config.dbPath).toBe(resolve(REPO_ROOT, './otra/base.db'));
   });
 

@@ -6,13 +6,18 @@ import { GitHubCache } from './cache.js';
 import type { GitHubApi } from './client.js';
 import { classifyGitHubError, translateGitHubError } from './errors.js';
 import type {
+  BranchSummary,
+  CappedList,
   CommitComparison,
+  CommitSummary,
   InlineComment,
   PullDetail,
   PullFile,
+  PullRequestSummary,
   PullSummary,
   RepoProvider,
   RepoRef,
+  RepoTree,
 } from './types.js';
 
 const PULLS_PER_PAGE = 50;
@@ -20,6 +25,11 @@ const FILES_PER_PAGE = 100;
 const MAX_FILE_PAGES = 3;
 const COMPARE_PER_PAGE = 100;
 const MAX_COMPARE_PAGES = 3;
+/** Ramas, commits y PRs de todos los estados: páginas de 100, hasta 1.000 de cada uno. */
+const LIST_PER_PAGE = 100;
+const MAX_LIST_PAGES = 10;
+/** Igual que `getFileContent`: GitHub no entrega el contenido de un archivo más grande. */
+export const MAX_BLOB_BYTES = 1024 * 1024;
 
 // --- Entrada de quien llama ---
 
@@ -36,6 +46,14 @@ const FilePath = z
   .refine((path) => path.split('/').every((part) => part !== '.' && part !== '..'), {
     message: 'ruta de archivo inválida',
   });
+/** Git no admite `..` en un nombre de rama; tampoco segmentos `.`, que cambiarían la URL. */
+const BranchName = z
+  .string()
+  .min(1)
+  .max(255)
+  .refine((name) => !name.includes('..') && name.split('/').every((part) => part !== '.'), {
+    message: 'nombre de rama inválido',
+  });
 /** Las claves desconocidas se descartan: a GitHub solo llega lo que figura aquí. */
 const Comment = z.object({
   path: z.string().min(1),
@@ -46,6 +64,8 @@ const Comment = z.object({
   body: z.string().min(1),
 }) satisfies z.ZodType<InlineComment>;
 const ReviewInput = z.object({ commitId: Sha, body: z.string(), comments: z.array(Comment) });
+const CommitsOptions = z.object({ ref: Sha, since: z.iso.datetime({ offset: true }).optional() });
+const PullRequestsOptions = z.object({ state: z.literal('all') });
 
 // --- Respuestas de GitHub (dato de un tercero) y su forma en la caché ---
 
@@ -76,6 +96,35 @@ const PullFilePayload = z.object({
 }) satisfies z.ZodType<PullFile>;
 
 const ContentPayload = z.object({ content: z.string().nullable() });
+
+const BranchPayload = z.object({
+  name: z.string(),
+  sha: z.string(),
+}) satisfies z.ZodType<BranchSummary>;
+
+const CommitPayload = z.object({
+  sha: z.string(),
+  message: z.string(),
+  htmlUrl: z.string(),
+}) satisfies z.ZodType<CommitSummary>;
+
+const CommitListPayload = z.object({
+  items: z.array(CommitPayload),
+  truncated: z.boolean(),
+}) satisfies z.ZodType<CappedList<CommitSummary>>;
+
+const PullRequestPayload = PullSummaryPayload.extend({
+  state: z.enum(['open', 'closed']),
+  merged: z.boolean(),
+  body: z.string().nullable(),
+  headRef: z.string(),
+  baseRef: z.string(),
+}) satisfies z.ZodType<PullRequestSummary>;
+
+const TreePayload = z.object({
+  files: z.array(z.object({ path: z.string(), sha: z.string(), size: z.number() })),
+  truncated: z.boolean(),
+}) satisfies z.ZodType<RepoTree>;
 
 const RawRepo = z
   .object({ default_branch: z.string(), html_url: z.string() })
@@ -130,6 +179,58 @@ const RawComparison = z.object({
   commits: z.array(z.object({ sha: z.string(), commit: z.object({ message: z.string() }) })),
   files: z.array(RawPullFile).optional(),
 });
+
+const RawBranch = z
+  .object({ name: z.string(), commit: z.object({ sha: z.string() }) })
+  .transform((branch) => ({ name: branch.name, sha: branch.commit.sha }));
+
+const RawCommit = z
+  .object({ sha: z.string(), html_url: z.string(), commit: z.object({ message: z.string() }) })
+  .transform((commit) => ({
+    sha: commit.sha,
+    message: commit.commit.message,
+    htmlUrl: commit.html_url,
+  }));
+
+const RawPullRequest = z
+  .object({
+    ...rawPullShape,
+    state: z.enum(['open', 'closed']),
+    merged_at: z.string().nullable(),
+    body: z.string().nullable(),
+    head: z.object({ ref: z.string() }),
+    base: z.object({ ref: z.string() }),
+  })
+  .transform((pull) => ({
+    ...toSummary(pull),
+    state: pull.state,
+    merged: pull.merged_at !== null,
+    body: pull.body,
+    headRef: pull.head.ref,
+    baseRef: pull.base.ref,
+  }));
+
+/** Solo los blobs: las carpetas (`tree`) y los submódulos (`commit`) se descartan. */
+const RawTree = z
+  .object({
+    tree: z.array(
+      z.object({
+        path: z.string(),
+        type: z.string(),
+        sha: z.string(),
+        size: z.number().optional(),
+      }),
+    ),
+    truncated: z.boolean(),
+  })
+  .transform((tree) => ({
+    files: tree.tree
+      .filter((entry) => entry.type === 'blob')
+      .map(({ path, sha, size }) => ({ path, sha, size: size ?? 0 })),
+    truncated: tree.truncated,
+  }));
+
+const RawBlob = z.object({ encoding: z.string(), content: z.string(), size: z.number() });
 
 /** Un submódulo o un enlace simbólico llegan sin `encoding` ni `content`. */
 const RawContent = z.object({
@@ -282,6 +383,144 @@ export class GitHubRepoProvider implements RepoProvider {
     return content;
   }
 
+  async listBranches(ref: RepoRef): Promise<CappedList<BranchSummary>> {
+    const repo = Ref.parse(ref);
+    return this.#conditionalPages(
+      `${repoPrefix(repo)}branches`,
+      BranchPayload,
+      RawBranch,
+      (page, headers) =>
+        this.#api.repos.listBranches({ ...params(repo), per_page: LIST_PER_PAGE, page, headers }),
+    );
+  }
+
+  async getBranch(ref: RepoRef, name: string): Promise<BranchSummary | null> {
+    const repo = Ref.parse(ref);
+    const branch = BranchName.parse(name);
+    try {
+      const response = await this.#api.repos.getBranch({ ...params(repo), branch });
+      return RawBranch.parse(Response.parse(response).data);
+    } catch (error) {
+      if (statusOf(error) === 404) return null;
+      throw translateGitHubError(error);
+    }
+  }
+
+  async listCommits(
+    ref: RepoRef,
+    options: { ref: string; since?: string },
+  ): Promise<CappedList<CommitSummary>> {
+    const repo = Ref.parse(ref);
+    const { ref: rawSha, since } = CommitsOptions.parse(options);
+    const sha = rawSha.toLowerCase();
+    // La historia de un sha no cambia: se guarda entera y sin vencimiento. Solo se guarda la del
+    // último sha pedido, así la caché no crece con cada commit nuevo de la rama.
+    const prefix = `${repoPrefix(repo)}commits:`;
+    const key = `${prefix}${sha}:${since ?? ''}`;
+    const cached = this.#cache.read(key, CommitListPayload);
+    if (cached) return cached.payload;
+
+    const items: CommitSummary[] = [];
+    let truncated = false;
+    for (let page = 1; page <= MAX_LIST_PAGES; page += 1) {
+      let batch: CommitSummary[];
+      try {
+        const response = await this.#api.repos.listCommits({
+          ...params(repo),
+          sha,
+          ...(since ? { since } : {}),
+          per_page: LIST_PER_PAGE,
+          page,
+        });
+        batch = z.array(RawCommit).parse(Response.parse(response).data);
+      } catch (error) {
+        throw translateGitHubError(error);
+      }
+      items.push(...batch);
+      if (batch.length < LIST_PER_PAGE) break;
+      truncated = page === MAX_LIST_PAGES;
+    }
+    const value = { items, truncated };
+    this.#cache.retain(prefix, []);
+    this.#cache.write(key, null, value);
+    return value;
+  }
+
+  async listPullRequests(
+    ref: RepoRef,
+    options: { state: 'all' },
+  ): Promise<CappedList<PullRequestSummary>> {
+    const repo = Ref.parse(ref);
+    const { state } = PullRequestsOptions.parse(options);
+    return this.#conditionalPages(
+      `${repoPrefix(repo)}pulls-${state}`,
+      PullRequestPayload,
+      RawPullRequest,
+      (page, headers) =>
+        this.#api.pulls.list({
+          ...params(repo),
+          state,
+          sort: 'created',
+          direction: 'desc',
+          per_page: LIST_PER_PAGE,
+          page,
+          headers,
+        }),
+    );
+  }
+
+  async getTree(ref: RepoRef, sha: string): Promise<RepoTree> {
+    const repo = Ref.parse(ref);
+    const commit = Sha.parse(sha).toLowerCase();
+    const key = `${repoPrefix(repo)}tree:${commit}`;
+    const cached = this.#cache.read(key, TreePayload);
+    if (cached) return cached.payload;
+
+    let tree: RepoTree;
+    try {
+      const response = await this.#api.git.getTree({
+        ...params(repo),
+        tree_sha: commit,
+        recursive: 'true',
+      });
+      tree = RawTree.parse(Response.parse(response).data);
+    } catch (error) {
+      throw translateGitHubError(error);
+    }
+    // Solo se guarda el último árbol, y de los blobs, los que siguen en él: lo demás ya no se
+    // vuelve a leer y la caché no crece con cada commit.
+    this.#cache.retain(`${repoPrefix(repo)}tree:`, []);
+    this.#cache.retain(
+      `${repoPrefix(repo)}blob:`,
+      tree.files.map((file) => `${repoPrefix(repo)}blob:${file.sha.toLowerCase()}`),
+    );
+    this.#cache.write(key, null, tree);
+    return tree;
+  }
+
+  async getBlobContent(ref: RepoRef, blobSha: string): Promise<string | null> {
+    const repo = Ref.parse(ref);
+    const sha = Sha.parse(blobSha).toLowerCase();
+    // Un blob es su contenido: el mismo sha en otro commit no se vuelve a pedir.
+    const key = `${repoPrefix(repo)}blob:${sha}`;
+    const cached = this.#cache.read(key, ContentPayload);
+    if (cached) return cached.payload.content;
+
+    let content: string | null;
+    try {
+      const response = await this.#api.git.getBlob({ ...params(repo), file_sha: sha });
+      const blob = RawBlob.parse(Response.parse(response).data);
+      content =
+        blob.size > MAX_BLOB_BYTES || blob.encoding !== 'base64'
+          ? null
+          : Buffer.from(blob.content, 'base64').toString('utf8');
+    } catch (error) {
+      throw translateGitHubError(error);
+    }
+    this.#cache.write(key, null, { content });
+    return content;
+  }
+
   async compareCommits(ref: RepoRef, base: string, head: string): Promise<CommitComparison> {
     const repo = Ref.parse(ref);
     const basehead = `${Sha.parse(base).toLowerCase()}...${Sha.parse(head).toLowerCase()}`;
@@ -353,6 +592,32 @@ export class GitHubRepoProvider implements RepoProvider {
   /** Borra la caché de un repo o, sin argumento, toda. */
   clearCache(ref?: RepoRef): void {
     this.#cache.clear(ref ? repoPrefix(Ref.parse(ref)) : '');
+  }
+
+  /**
+   * Lista paginada con `If-None-Match` en cada página, hasta `MAX_LIST_PAGES`. Si cambia una
+   * página, las siguientes también se revalidan contra su propio ETag.
+   */
+  async #conditionalPages<T>(
+    key: string,
+    payload: z.ZodType<T>,
+    raw: z.ZodType<T>,
+    request: (page: number, headers: Record<string, string>) => Promise<unknown>,
+  ): Promise<CappedList<T>> {
+    const items: T[] = [];
+    let truncated = false;
+    for (let page = 1; page <= MAX_LIST_PAGES; page += 1) {
+      const batch = await this.#conditional(
+        `${key}:${page}`,
+        z.array(payload),
+        z.array(raw),
+        (headers) => request(page, headers),
+      );
+      items.push(...batch);
+      if (batch.length < LIST_PER_PAGE) break;
+      truncated = page === MAX_LIST_PAGES;
+    }
+    return { items, truncated };
   }
 
   /** Lectura con `If-None-Match`: ante un 304 devuelve lo guardado. */

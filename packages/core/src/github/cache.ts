@@ -49,6 +49,20 @@ export class GitHubCache {
   }
 
   /** Borra las entradas cuya clave empieza con `prefix`; sin él, todas. */
+  /** Borra las entradas que empiezan con `prefix`, salvo las de `keep`. */
+  retain(prefix: string, keep: readonly string[]): void {
+    const kept = new Set(keep);
+    const keys = this.#db
+      .prepare<[string, string], { key: string }>(
+        'SELECT key FROM core_gh_cache WHERE substr(key, 1, length(?)) = ?',
+      )
+      .all(prefix, prefix);
+    const remove = this.#db.prepare('DELETE FROM core_gh_cache WHERE key = ?');
+    this.#db.transaction(() => {
+      for (const { key } of keys) if (!kept.has(key)) remove.run(key);
+    })();
+  }
+
   clear(prefix = ''): void {
     // `substr` en vez de `LIKE`: `_` es válido en nombres de repo y en `LIKE` es un comodín.
     this.#db
