@@ -19,6 +19,7 @@ export function fakeApi(overrides: Overrides = {}): GitHubApi {
         .fn()
         .mockResolvedValue({ data: { status: 'identical', ahead_by: 0, commits: [] } }),
       listBranches: vi.fn().mockResolvedValue({ data: [] }),
+      getBranch: vi.fn().mockRejectedValue(Object.assign(new Error('Not Found'), { status: 404 })),
       listCommits: vi.fn().mockResolvedValue({ data: [] }),
       ...overrides.repos,
     },

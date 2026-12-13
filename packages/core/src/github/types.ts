@@ -108,6 +108,8 @@ export interface RepoProvider {
   getFileContent(ref: RepoRef, path: string, sha: string): Promise<string | null>;
   /** Ramas del repositorio, en páginas de 100 y hasta 1.000. */
   listBranches(ref: RepoRef): Promise<CappedList<BranchSummary>>;
+  /** Una rama por nombre, sin caché; `null` si no existe. */
+  getBranch(ref: RepoRef, name: string): Promise<BranchSummary | null>;
   /**
    * Commits alcanzables desde un sha completo (inmutable, así que se cachea sin vencimiento),
    * del más nuevo al más antiguo, en páginas de 100 y hasta 1.000.

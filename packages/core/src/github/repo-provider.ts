@@ -29,7 +29,7 @@ const MAX_COMPARE_PAGES = 3;
 const LIST_PER_PAGE = 100;
 const MAX_LIST_PAGES = 10;
 /** Igual que `getFileContent`: GitHub no entrega el contenido de un archivo más grande. */
-const MAX_BLOB_BYTES = 1024 * 1024;
+export const MAX_BLOB_BYTES = 1024 * 1024;
 
 // --- Entrada de quien llama ---
 
@@ -45,6 +45,14 @@ const FilePath = z
   .min(1)
   .refine((path) => path.split('/').every((part) => part !== '.' && part !== '..'), {
     message: 'ruta de archivo inválida',
+  });
+/** Git no admite `..` en un nombre de rama; tampoco segmentos `.`, que cambiarían la URL. */
+const BranchName = z
+  .string()
+  .min(1)
+  .max(255)
+  .refine((name) => !name.includes('..') && name.split('/').every((part) => part !== '.'), {
+    message: 'nombre de rama inválido',
   });
 /** Las claves desconocidas se descartan: a GitHub solo llega lo que figura aquí. */
 const Comment = z.object({
@@ -386,6 +394,18 @@ export class GitHubRepoProvider implements RepoProvider {
     );
   }
 
+  async getBranch(ref: RepoRef, name: string): Promise<BranchSummary | null> {
+    const repo = Ref.parse(ref);
+    const branch = BranchName.parse(name);
+    try {
+      const response = await this.#api.repos.getBranch({ ...params(repo), branch });
+      return RawBranch.parse(Response.parse(response).data);
+    } catch (error) {
+      if (statusOf(error) === 404) return null;
+      throw translateGitHubError(error);
+    }
+  }
+
   async listCommits(
     ref: RepoRef,
     options: { ref: string; since?: string },
@@ -393,8 +413,10 @@ export class GitHubRepoProvider implements RepoProvider {
     const repo = Ref.parse(ref);
     const { ref: rawSha, since } = CommitsOptions.parse(options);
     const sha = rawSha.toLowerCase();
-    // La historia de un sha no cambia: se guarda entera y sin vencimiento.
-    const key = `${repoPrefix(repo)}commits:${sha}:${since ?? ''}`;
+    // La historia de un sha no cambia: se guarda entera y sin vencimiento. Solo se guarda la del
+    // último sha pedido, así la caché no crece con cada commit nuevo de la rama.
+    const prefix = `${repoPrefix(repo)}commits:`;
+    const key = `${prefix}${sha}:${since ?? ''}`;
     const cached = this.#cache.read(key, CommitListPayload);
     if (cached) return cached.payload;
 
@@ -419,6 +441,7 @@ export class GitHubRepoProvider implements RepoProvider {
       truncated = page === MAX_LIST_PAGES;
     }
     const value = { items, truncated };
+    this.#cache.retain(prefix, []);
     this.#cache.write(key, null, value);
     return value;
   }
@@ -464,6 +487,13 @@ export class GitHubRepoProvider implements RepoProvider {
     } catch (error) {
       throw translateGitHubError(error);
     }
+    // Solo se guarda el último árbol, y de los blobs, los que siguen en él: lo demás ya no se
+    // vuelve a leer y la caché no crece con cada commit.
+    this.#cache.retain(`${repoPrefix(repo)}tree:`, []);
+    this.#cache.retain(
+      `${repoPrefix(repo)}blob:`,
+      tree.files.map((file) => `${repoPrefix(repo)}blob:${file.sha.toLowerCase()}`),
+    );
     this.#cache.write(key, null, tree);
     return tree;
   }

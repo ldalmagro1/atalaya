@@ -562,6 +562,7 @@ describe('no hay forma de aprobar, pedir cambios ni fusionar', () => {
       compareCommits: true,
       createCommentReview: true,
       listBranches: true,
+      getBranch: true,
       listCommits: true,
       listPullRequests: true,
       getTree: true,

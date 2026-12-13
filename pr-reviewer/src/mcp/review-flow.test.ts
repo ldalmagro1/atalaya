@@ -107,6 +107,7 @@ describe('herramientas MCP del revisor', () => {
     getReadme: () => Promise.reject(new Error('no se usa')),
     listOpenPulls: () => Promise.reject(new Error('no se usa')),
     listBranches: () => Promise.reject(new Error('no se usa')),
+    getBranch: () => Promise.reject(new Error('no se usa')),
     listCommits: () => Promise.reject(new Error('no se usa')),
     listPullRequests: () => Promise.reject(new Error('no se usa')),
     getTree: () => Promise.reject(new Error('no se usa')),

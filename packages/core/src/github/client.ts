@@ -22,6 +22,7 @@ export interface GitHubApi {
     listBranches(
       params: RepoParams & Conditional & { per_page: number; page: number },
     ): Promise<unknown>;
+    getBranch(params: RepoParams & { branch: string }): Promise<unknown>;
     listCommits(
       params: RepoParams & { sha: string; since?: string; per_page: number; page: number },
     ): Promise<unknown>;

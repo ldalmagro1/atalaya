@@ -35,8 +35,15 @@ export const TraceScanWarning = z.enum([
   'COMMITS_TRUNCATED',
   'PULL_REQUESTS_TRUNCATED',
   'TREE_TRUNCATED',
-  /** Algún archivo de prueba no se pudo leer (más de 1 MB). */
+  /** Algún archivo de prueba no se leyó: más de 1 MB o binario (una imagen, un zip…). */
   'TEST_FILES_SKIPPED',
+  /** Hay más archivos de prueba que el máximo que se lee en un escaneo: los demás no se leyeron. */
+  'TEST_FILES_TRUNCATED',
+  /**
+   * Se acabó el tiempo del escaneo antes de leer todos los archivos de prueba. Lo leído queda en
+   * la caché, así el próximo escaneo sigue desde ahí.
+   */
+  'TEST_FILES_TIMED_OUT',
 ]);
 export type TraceScanWarning = z.infer<typeof TraceScanWarning>;
 

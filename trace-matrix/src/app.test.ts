@@ -4,6 +4,7 @@ import { GitHubRepoProvider, INTERNAL_TOKEN_HEADER, openDatabase, type Db } from
 import { buildApp } from './app.js';
 import { migrate } from './db.js';
 import { createGatewayClient } from './gateway-client.js';
+import { MAX_TEST_FILES, READ_BUDGET_MS } from './scan/scan.js';
 import { KEPT_SCANS } from './scan/store.js';
 import { fakeGitHub, loadFixture, type GitHubFixture } from './testing/fake-github.js';
 import { TOOL_ID } from './tool.js';
@@ -30,6 +31,7 @@ interface World {
   /** `false`: sin `GITHUB_TOKEN`. */
   github?: boolean;
   fixture?: GitHubFixture;
+  now?: () => Date;
 }
 
 function setup(world: World = {}) {
@@ -47,7 +49,7 @@ function setup(world: World = {}) {
     gateway,
     provider: world.github === false ? null : new GitHubRepoProvider(github.api, db),
     db,
-    now: () => NOW,
+    now: world.now ?? (() => NOW),
     logger: { stream: { write: () => {} } },
   });
   const scan = async (body: unknown = { repo: 'acme/api' }, token = TOKEN) => {
@@ -215,6 +217,77 @@ describe('POST /scans', () => {
     fixture.tree.truncated = true;
     const { scan } = setup({ fixture });
     expect((await scan()).body.warnings).toEqual(['TREE_TRUNCATED', 'TEST_FILES_SKIPPED']);
+  });
+
+  it('no pide los archivos de más de 1 MB ni los binarios', async () => {
+    const fixture = loadFixture();
+    fixture.tree.tree.push({
+      path: 'tests/datos/logo.PNG',
+      type: 'blob',
+      sha: '9'.repeat(40),
+      size: 10,
+    });
+    const { scan, github } = setup({ fixture });
+    const { body } = await scan();
+    expect(body).toMatchObject({ testFiles: 2, warnings: ['TEST_FILES_SKIPPED'] });
+    // Solo los dos archivos de prueba de texto: ni el de 2 MB ni la imagen.
+    expect(github.calls.getBlob).toBe(2);
+  });
+
+  it(`lee hasta ${MAX_TEST_FILES} archivos de prueba y avisa del resto`, async () => {
+    const fixture = loadFixture();
+    const sha = '6'.repeat(40);
+    for (let i = 0; i <= MAX_TEST_FILES; i += 1) {
+      fixture.tree.tree.push({ path: `src/extra/c${i}.test.ts`, type: 'blob', sha, size: 363 });
+    }
+    const { scan } = setup({ fixture });
+    const { body } = await scan();
+    expect(body.testFiles).toBe(MAX_TEST_FILES);
+    expect(body.warnings).toEqual(['TEST_FILES_SKIPPED', 'TEST_FILES_TRUNCATED']);
+  });
+
+  it('deja de leer archivos al acabarse el tiempo y el próximo escaneo sigue desde la caché', async () => {
+    // Cada lectura del reloj avanza `step`: el primer archivo entra en el tiempo, el segundo no.
+    let elapsed = 0;
+    let step = READ_BUDGET_MS * 0.75;
+    const clock = () => new Date(NOW.getTime() + (elapsed += step));
+    const { scan, github } = setup({ now: clock });
+    const first = (await scan()).body;
+    expect(first).toMatchObject({ testFiles: 1 });
+    expect(first.warnings).toContain('TEST_FILES_TIMED_OUT');
+    expect(github.calls.getBlob).toBe(1);
+
+    step = 0;
+    const second = (await scan()).body;
+    expect(second).toMatchObject({ testFiles: 2, warnings: ['TEST_FILES_SKIPPED'] });
+    // El primer archivo sale de la caché; solo se pide el que faltaba.
+    expect(github.calls.getBlob).toBe(2);
+  });
+
+  it('con más de 1.000 ramas pide la base aparte si no está en la lista', async () => {
+    const fixture = loadFixture();
+    const base = fixture.branches.find((branch) => branch.name === 'main')!;
+    fixture.branches = Array.from({ length: 1000 }, (_, i) => ({
+      name: `rama-${i}`,
+      commit: { sha: base.commit.sha },
+    }));
+    fixture.hiddenBranches = [base];
+    const { scan, github } = setup({ fixture });
+    const { status, body } = await scan();
+    expect(status).toBe(201);
+    expect(body).toMatchObject({ baseBranch: 'main', headSha: base.commit.sha });
+    expect(body.warnings).toContain('BRANCHES_TRUNCATED');
+    expect(github.calls.getBranch).toBe(1);
+  });
+
+  it('con la lista de ramas completa no pide la base aparte', async () => {
+    const { scan, github } = setup({
+      repo: repo((config) => {
+        config.github.defaultBranch = 'develop';
+      }),
+    });
+    await scan();
+    expect(github.calls.getBranch).toBeUndefined();
   });
 
   it('usa la rama base de la configuración y falla si no existe', async () => {

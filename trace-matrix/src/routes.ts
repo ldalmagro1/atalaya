@@ -17,7 +17,11 @@ export interface ScanRoutesOptions {
 export const scanRoutes: FastifyPluginAsync<ScanRoutesOptions> = async (app, options) => {
   const { gateway, provider, scans, now } = options;
 
-  /** Escanea el repositorio y guarda las referencias encontradas (síncrono). */
+  /**
+   * Escanea el repositorio y guarda las referencias encontradas. Es síncrono: la lectura de los
+   * archivos de prueba tiene un tiempo máximo (`READ_BUDGET_MS`) para responder antes de que el
+   * gateway corte el pedido.
+   */
   app.post('/scans', async (request, reply) => {
     const body = TraceScanRequest.parse(request.body);
     const name = RepoParam.parse(body.repo);
@@ -31,6 +35,7 @@ export const scanRoutes: FastifyPluginAsync<ScanRoutesOptions> = async (app, opt
       testGlobs: opened.settings.testGlobs,
       baseBranch: opened.settings.baseBranch ?? opened.repo.config.github.defaultBranch,
       ignoreBranches: opened.settings.ignoreBranches,
+      clock: () => now().getTime(),
     });
     const summary = scans.save({
       ...result,

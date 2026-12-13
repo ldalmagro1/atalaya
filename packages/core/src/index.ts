@@ -32,7 +32,7 @@ export {
 } from './github/errors.js';
 export { checkRepoAccess, getAuthStatus } from './github/check.js';
 export { compareWithBranch, type BranchComparison } from './github/compare.js';
-export { GitHubRepoProvider } from './github/repo-provider.js';
+export { GitHubRepoProvider, MAX_BLOB_BYTES } from './github/repo-provider.js';
 export type {
   BranchSummary,
   CappedList,

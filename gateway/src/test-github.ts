@@ -18,6 +18,7 @@ export function fakeGitHub(overrides: Overrides = {}): GitHubApi {
         data: { status: 'identical', ahead_by: 0, commits: [] },
       }),
       listBranches: async () => ({ data: [] }),
+      getBranch: async () => ({ data: { name: 'main', commit: { sha: 'a'.repeat(40) } } }),
       listCommits: async () => ({ data: [] }),
       ...overrides.repos,
     },

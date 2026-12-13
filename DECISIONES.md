@@ -705,7 +705,12 @@ Corrige un fallo de ATAL-94 descubierto al instalarlo en `C:\atalaya-prod` (deta
 - **`_` como separador también en pruebas de Python (elegido por Lucas).** Vale en nombres de rama, en la rama origen de un PR y en los nombres `test_*` y `Test*` de Python. En mensajes, títulos y comentarios un `DEMO_4` no es una referencia: es una key parecida.
 - **Las variables `JIRA_*` del servicio quedan para ATAL-64 (elegido por Lucas).** Este servicio todavía no lee Jira.
 - **`GATEWAY_PORT` en el servicio.** Lo necesita para pedir al gateway el repositorio y su configuración, igual que el mapa del sprint.
-- **Escaneo síncrono.** `POST /scans` recorre y guarda en el mismo pedido. Los archivos de prueba se leen de a 5.
+- **Escaneo síncrono, con tiempo máximo para leer pruebas.** `POST /scans` recorre y guarda en el mismo pedido. Los archivos de prueba se leen de a 5 y solo se empiezan a leer durante los primeros 20 s del escaneo, porque el gateway corta a los 30 s (`proxyTimeoutMs`, sin ajuste por ruta). Lo que queda sin leer sale como `TEST_FILES_TIMED_OUT` y el próximo escaneo lo lee, porque lo ya leído está en la caché. Se eligió esto antes que un timeout propio en el gateway o un 202 con consulta posterior, que cambian el gateway o la API para un caso que la caché resuelve. Sin medir contra un repositorio grande real.
+- **Hasta 1000 archivos de prueba por escaneo.** Los demás salen como `TEST_FILES_TRUNCATED`. Los de más de 1 MB (según el árbol) y los de extensiones binarias no se piden y salen como `TEST_FILES_SKIPPED`.
+- **La caché de commits, árbol y archivos no crece sin límite.** De commits y árbol se guarda solo el último sha pedido por repositorio; al guardar un árbol nuevo se borran los archivos que ya no están en él.
+- **Rama base fuera de la lista.** Si la lista de ramas llegó recortada (más de 1000) y la base no está, se pide sola con `getBranch`.
+- **Lectura de pruebas con strings y comentarios separados.** Se recorre el archivo una vez separando strings (también template literals con `${}`, regex y, en Python, prefijos y comillas triples) y comentarios, y se buscan las declaraciones sobre el texto completo, así valen las que ocupan varias líneas y la segunda llamada de `.each`. `.test(` después de un punto es un método, no una prueba. En Python, un string triple es docstring solo si abre una sentencia.
+- **Decoradores de etiqueta por nombre.** Solo cuentan los decoradores cuyo último nombre es de etiqueta (`issue`, `tag`, `link`, `story`, `testcase`, `jira`, etc.); `@pytest.mark.parametrize` y otros llevan datos de la prueba y no se leen.
 - **Topes con aviso.** Hasta 1000 ramas, commits y PRs (10 páginas de 100) y archivos de hasta 1 MB; si GitHub recorta el árbol o algo queda afuera, el resumen lo dice en `warnings` en lugar de fallar.
 - **Commits y pruebas solo de la rama base.** `baseBranch`, o la rama principal configurada en el repositorio, o la de GitHub. Las ramas sin fusionar aportan su nombre y su PR, no sus commits.
 - **Últimos 3 escaneos por repositorio.** Al guardar uno se borran los anteriores y sus referencias de forma explícita, sin depender de que la conexión active las claves foráneas.
@@ -714,4 +719,4 @@ Corrige un fallo de ATAL-94 descubierto al instalarlo en `C:\atalaya-prod` (deta
 - **Patrón de ID adaptado al texto.** Se le quitan las anclas `^` y `$` (respetando clases y escapes), se busca sin distinguir mayúsculas y el ID no puede estar pegado a otra letra o número (`HTTP-200` no es un ID).
 - **La configuración de la herramienta vive en `@atalaya/contracts`** (`TraceMatrixSettings`), como la del mapa del sprint, para que la web la use después.
 - **Puerto 3104.**
-- **Cobertura del servicio.** Medida en 97 % de líneas y 83 % de ramas; los umbrales quedan en 95 y 80.
+- **Cobertura del servicio.** Medida en 97 % de líneas y 83 % de ramas en la primera versión; los umbrales quedan en 95 y 80.

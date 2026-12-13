@@ -8,7 +8,13 @@ const FIXTURES = resolve(FIXTURE_PATH, '..');
 const files = readdirSync(FIXTURES).filter((name) => name.endsWith('.json'));
 
 describe.each(files)('fixture %s', (name) => {
-  const text = readFileSync(resolve(FIXTURES, name), 'utf8');
+  const raw = readFileSync(resolve(FIXTURES, name), 'utf8');
+  // Los blobs van en base64: sin decodificarlos, las comprobaciones no ven su contenido.
+  const { blobs = {} } = JSON.parse(raw) as { blobs?: Record<string, { content: string }> };
+  const decoded = Object.values(blobs).map((blob) =>
+    Buffer.from(blob.content, 'base64').toString('utf8'),
+  );
+  const text = [raw, ...decoded].join('\n');
 
   it('solo nombra el repositorio inventado acme/api', () => {
     const urls = text.match(/https?:\/\/[^\s"']+/g) ?? [];

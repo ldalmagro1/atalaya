@@ -283,3 +283,90 @@ describe('getBlobContent', () => {
     ).rejects.toMatchObject({ code: 'GITHUB_AUTH' });
   });
 });
+
+describe('getBranch', () => {
+  it('devuelve nombre y sha de la rama pedida', async () => {
+    const getBranch = vi.fn().mockResolvedValue(ok({ name: 'equipo/main', commit: { sha: SHA } }));
+    const provider = new GitHubRepoProvider(fakeApi({ repos: { getBranch } }), db);
+    await expect(provider.getBranch(REF, 'equipo/main')).resolves.toEqual({
+      name: 'equipo/main',
+      sha: SHA,
+    });
+    expect(getBranch).toHaveBeenCalledWith({ owner: 'acme', repo: 'api', branch: 'equipo/main' });
+  });
+
+  it('devuelve null si no existe y traduce los demás errores', async () => {
+    const getBranch = vi
+      .fn()
+      .mockRejectedValueOnce(httpError(404))
+      .mockRejectedValueOnce(httpError(401));
+    const provider = new GitHubRepoProvider(fakeApi({ repos: { getBranch } }), db);
+    await expect(provider.getBranch(REF, 'no-existe')).resolves.toBeNull();
+    await expect(provider.getBranch(REF, 'main')).rejects.toMatchObject({ code: 'GITHUB_AUTH' });
+  });
+
+  it('rechaza nombres que cambiarían la URL', async () => {
+    const provider = new GitHubRepoProvider(fakeApi(), db);
+    await expect(provider.getBranch(REF, '../main')).rejects.toThrow(/nombre de rama/);
+    await expect(provider.getBranch(REF, '')).rejects.toThrow();
+  });
+});
+
+describe('caché acotada', () => {
+  const keys = (like: string) =>
+    db
+      .prepare<[string], { key: string }>(
+        'SELECT key FROM core_gh_cache WHERE key LIKE ? ORDER BY key',
+      )
+      .all(like)
+      .map((row) => row.key);
+  const OTHER_SHA = 'b'.repeat(40);
+  const OTHER_BLOB = 'f'.repeat(40);
+
+  it('guarda solo la lista de commits del último sha pedido', async () => {
+    const listCommits = vi.fn().mockResolvedValue(ok(rawCommits(1)));
+    const provider = new GitHubRepoProvider(fakeApi({ repos: { listCommits } }), db);
+    await provider.listCommits(REF, { ref: SHA });
+    await provider.listCommits(REF, { ref: OTHER_SHA });
+    expect(keys('%commits:%')).toEqual([`acme/api:commits:${OTHER_SHA}:`]);
+  });
+
+  it('con un árbol nuevo borra el anterior y los blobs que ya no están en él', async () => {
+    const getTree = vi
+      .fn()
+      .mockResolvedValueOnce(
+        ok({ truncated: false, tree: [{ path: 'a.test.ts', type: 'blob', sha: BLOB, size: 3 }] }),
+      )
+      .mockResolvedValueOnce(
+        ok({
+          truncated: false,
+          tree: [{ path: 'b.test.ts', type: 'blob', sha: OTHER_BLOB, size: 3 }],
+        }),
+      );
+    const getBlob = vi.fn().mockResolvedValue(ok({ encoding: 'base64', content: '', size: 0 }));
+    const provider = new GitHubRepoProvider(fakeApi({ git: { getTree, getBlob } }), db);
+    const otherRepo = { owner: 'acme', name: 'web' };
+
+    await provider.getTree(REF, SHA);
+    await provider.getBlobContent(REF, BLOB);
+    await provider.getBlobContent(otherRepo, BLOB);
+    await provider.getTree(REF, OTHER_SHA);
+
+    expect(keys('acme/api:tree:%')).toEqual([`acme/api:tree:${OTHER_SHA}`]);
+    expect(keys('acme/api:blob:%')).toEqual([]);
+    // Otro repositorio no se toca.
+    expect(keys('acme/web:blob:%')).toEqual([`acme/web:blob:${BLOB}`]);
+  });
+
+  it('conserva los blobs que siguen en el árbol nuevo', async () => {
+    const tree = ok({ truncated: false, tree: [{ path: 'a.test.ts', type: 'blob', sha: BLOB }] });
+    const getTree = vi.fn().mockResolvedValue(tree);
+    const getBlob = vi.fn().mockResolvedValue(ok({ encoding: 'base64', content: '', size: 0 }));
+    const provider = new GitHubRepoProvider(fakeApi({ git: { getTree, getBlob } }), db);
+    await provider.getTree(REF, SHA);
+    await provider.getBlobContent(REF, BLOB);
+    await provider.getTree(REF, OTHER_SHA);
+    await provider.getBlobContent(REF, BLOB);
+    expect(getBlob).toHaveBeenCalledTimes(1);
+  });
+});

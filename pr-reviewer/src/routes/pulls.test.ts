@@ -77,6 +77,7 @@ function fakeProvider(overrides: Partial<RepoProvider> = {}) {
     compareCommits: vi.fn<RepoProvider['compareCommits']>(unused),
     createCommentReview: vi.fn<RepoProvider['createCommentReview']>(unused),
     listBranches: vi.fn<RepoProvider['listBranches']>(unused),
+    getBranch: vi.fn<RepoProvider['getBranch']>(unused),
     listCommits: vi.fn<RepoProvider['listCommits']>(unused),
     listPullRequests: vi.fn<RepoProvider['listPullRequests']>(unused),
     getTree: vi.fn<RepoProvider['getTree']>(unused),

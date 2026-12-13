@@ -6,9 +6,15 @@ import type { GitHubApi } from '@atalaya/core';
 export interface GitHubFixture {
   repo: { default_branch: string; html_url: string };
   branches: { name: string; commit: { sha: string } }[];
+  /** Ramas que existen pero no salen en la lista (repositorios con más de 1.000). */
+  hiddenBranches?: { name: string; commit: { sha: string } }[];
   commits: { sha: string; html_url: string; commit: { message: string } }[];
   pulls: { number: number; title: string; body: string | null; head: { ref: string } }[];
-  tree: { sha: string; truncated: boolean; tree: { path: string; type: string; sha: string }[] };
+  tree: {
+    sha: string;
+    truncated: boolean;
+    tree: { path: string; type: string; sha: string; size?: number }[];
+  };
   blobs: Record<string, { encoding: string; size: number; content: string }>;
 }
 
@@ -25,7 +31,8 @@ export function loadFixture(): GitHubFixture {
   return JSON.parse(readFileSync(FIXTURE_PATH, 'utf8')) as GitHubFixture;
 }
 
-type Method = 'repos.get' | 'listBranches' | 'listCommits' | 'pulls.list' | 'getTree' | 'getBlob';
+type Method =
+  'repos.get' | 'listBranches' | 'getBranch' | 'listCommits' | 'pulls.list' | 'getTree' | 'getBlob';
 
 export interface FakeGitHub {
   api: GitHubApi;
@@ -69,7 +76,22 @@ export function fakeGitHub(fixture: GitHubFixture = loadFixture()): FakeGitHub {
       getContent: unused,
       compareCommitsWithBasehead: unused,
       listBranches: (params) =>
-        conditional('listBranches', params.headers, params.page === 1 ? fixture.branches : []),
+        conditional(
+          'listBranches',
+          params.headers,
+          fixture.branches.slice(
+            (params.page - 1) * params.per_page,
+            params.page * params.per_page,
+          ),
+        ),
+      getBranch: async (params) => {
+        count('getBranch');
+        const found = [...fixture.branches, ...(fixture.hiddenBranches ?? [])].find(
+          (branch) => branch.name === params.branch,
+        );
+        if (!found) throw Object.assign(new Error('Not Found'), { status: 404 });
+        return { data: found, headers: {} };
+      },
       listCommits: async (params) => {
         count('listCommits');
         return { data: params.page === 1 ? fixture.commits : [], headers: {} };

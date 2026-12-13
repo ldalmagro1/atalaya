@@ -17,6 +17,8 @@ A través del gateway, en `/api/tools/trace_matrix/…`. Los schemas están en `
 El escaneo es síncrono. Exige que el repositorio esté dado de alta, con la herramienta habilitada
 (`TOOL_DISABLED`), vinculado a un proyecto de Jira (`JIRA_NOT_LINKED`) y que haya `GITHUB_TOKEN`
 (`GITHUB_NOT_CONFIGURED`). Si la rama base no existe, responde `BASE_BRANCH_NOT_FOUND`.
+La lectura de los archivos de prueba tiene 20 s para empezar, así la respuesta llega antes de que
+el gateway corte el pedido a los 30 s; lo que no se leyó se avisa y el próximo escaneo lo lee.
 
 ## Qué se recorre
 
@@ -25,9 +27,12 @@ El escaneo es síncrono. Exige que el repositorio esté dado de alta, con la her
   principal configurada en el repositorio, o la de GitHub).
 - **Pull requests:** abiertas, cerradas y fusionadas; título, cuerpo y rama origen.
 - **Pruebas:** los archivos de la rama base que cumplen `testGlobs`, leídos como texto (nunca se
-  ejecutan). Solo cuentan los nombres de suites y casos (`describe`, `it`, `test`, `def test_*`,
-  `class Test*`), los comentarios, los docstrings y las etiquetas (`@issue`, `tags:`). Lo demás
-  (datos, fixtures) queda afuera.
+  ejecutan). Solo cuentan los nombres de suites y casos (`describe`, `it`, `test`, también con
+  `.each(…)(nombre)` y en varias líneas, `def test_*`, `class Test*`), los comentarios, los
+  docstrings y las etiquetas (`tag:`/`tags:` y decoradores como `@pytest.mark.issue`,
+  `@allure.link` o `@Tag`). Strings y comentarios se separan antes de buscar: un `//` o un `#`
+  dentro de un string no es un comentario. Lo demás (datos, fixtures, `@pytest.mark.parametrize`)
+  queda afuera.
 
 Un ID es lo que cumple el `idPattern` del proyecto vinculado, sin distinguir mayúsculas y sin estar
 pegado a otra letra o número (`HTTP-200` no es un ID de `DEMO`). En ramas y nombres de pruebas de
@@ -49,8 +54,11 @@ probablemente se quiso escribir.
 
 Todo pasa por `RepoProvider` y su caché (`core_gh_cache`). Ramas y PRs se revalidan con ETag (un
 304 no consume el límite de uso); commits, árbol y archivos se guardan por sha y no se vuelven a
-pedir si no cambiaron. Se leen hasta 1000 ramas, commits y PRs, y archivos de hasta 1 MB; si algo
-queda afuera, el resumen lo dice en `warnings`.
+pedir si no cambiaron. De commits y árbol se guarda solo el último sha, y de los archivos, los que
+siguen en el último árbol, así la caché no crece con cada commit. Se leen hasta 1000 ramas, commits
+y PRs, y hasta 1000 archivos de prueba de hasta 1 MB (los binarios no se piden); si algo queda
+afuera, el resumen lo dice en `warnings`. Con más de 1000 ramas, la base se pide aparte si no está
+en la lista.
 
 ## Datos
 

@@ -1,5 +1,12 @@
 import type { TraceScanWarning, TraceSourceType } from '@atalaya/contracts';
-import { AppError, type RepoProvider, type RepoRef } from '@atalaya/core';
+import {
+  AppError,
+  MAX_BLOB_BYTES,
+  type BranchSummary,
+  type RepoProvider,
+  type RepoRef,
+  type TreeFile,
+} from '@atalaya/core';
 import { createIdMatcher } from '../extract/pattern.js';
 import {
   extractFromBranch,
@@ -13,6 +20,71 @@ import { mapLimit } from './limit.js';
 
 /** Archivos de prueba que se leen a la vez. */
 const READ_CONCURRENCY = 5;
+/** Archivos de prueba que se leen en un escaneo, como mucho; de los demás se avisa. */
+export const MAX_TEST_FILES = 1000;
+/**
+ * Tiempo para empezar a leer archivos de prueba, contado desde el comienzo del escaneo. El
+ * gateway corta el pedido a los 30 s: lo que no se leyó a tiempo se avisa y el próximo escaneo lo
+ * lee, porque lo ya leído queda en la caché.
+ */
+export const READ_BUDGET_MS = 20_000;
+/** Extensiones que nunca tienen texto que leer, aunque estén en una carpeta `tests/`. */
+const BINARY_EXTENSIONS = new Set([
+  'png',
+  'jpg',
+  'jpeg',
+  'gif',
+  'webp',
+  'bmp',
+  'ico',
+  'svgz',
+  'avif',
+  'tif',
+  'tiff',
+  'pdf',
+  'zip',
+  'gz',
+  'tgz',
+  'bz2',
+  'xz',
+  '7z',
+  'rar',
+  'jar',
+  'war',
+  'mp3',
+  'mp4',
+  'wav',
+  'ogg',
+  'webm',
+  'mov',
+  'avi',
+  'woff',
+  'woff2',
+  'ttf',
+  'otf',
+  'eot',
+  'exe',
+  'dll',
+  'so',
+  'dylib',
+  'bin',
+  'class',
+  'pyc',
+  'o',
+  'a',
+  'wasm',
+  'sqlite',
+  'db',
+  'xlsx',
+  'docx',
+  'pptx',
+]);
+
+const isBinary = (path: string) => {
+  const name = path.slice(path.lastIndexOf('/') + 1);
+  const dot = name.lastIndexOf('.');
+  return dot > 0 && BINARY_EXTENSIONS.has(name.slice(dot + 1).toLowerCase());
+};
 
 export interface ScanInput {
   provider: RepoProvider;
@@ -23,6 +95,8 @@ export interface ScanInput {
   /** `null` usa la rama principal. */
   baseBranch: string | null;
   ignoreBranches: readonly string[];
+  /** Milisegundos actuales; por defecto, `Date.now`. */
+  clock?: () => number;
 }
 
 /** Dónde está una referencia: el origen y cómo abrirlo en GitHub. */
@@ -64,6 +138,8 @@ const pathUrl = (value: string) => value.split('/').map(encodeURIComponent).join
  */
 export async function scanRepository(input: ScanInput): Promise<ScanResult> {
   const { provider, ref } = input;
+  const clock = input.clock ?? Date.now;
+  const readUntil = clock() + READ_BUDGET_MS;
   const matcher = createIdMatcher(input.idPattern, input.projectKey);
   const warnings: TraceScanWarning[] = [];
 
@@ -71,7 +147,11 @@ export async function scanRepository(input: ScanInput): Promise<ScanResult> {
   const baseBranch = input.baseBranch ?? defaultBranch;
   const branches = await provider.listBranches(ref);
   if (branches.truncated) warnings.push('BRANCHES_TRUNCATED');
-  const base = branches.items.find((branch) => branch.name === baseBranch);
+  let base: BranchSummary | null | undefined = branches.items.find(
+    (branch) => branch.name === baseBranch,
+  );
+  // Con más de 1.000 ramas la base puede no estar en la lista: se pide sola.
+  if (!base && branches.truncated) base = await provider.getBranch(ref, baseBranch);
   if (!base) {
     throw new AppError(
       'BASE_BRANCH_NOT_FOUND',
@@ -88,12 +168,23 @@ export async function scanRepository(input: ScanInput): Promise<ScanResult> {
   const tree = await provider.getTree(ref, base.sha);
   if (tree.truncated) warnings.push('TREE_TRUNCATED');
 
-  const testFiles = tree.files.filter((file) => matchesAny(file.path, input.testGlobs));
+  // Los que GitHub no daría (más de 1 MB) o no son texto ni se piden.
+  const candidates: TreeFile[] = [];
+  let skipped = false;
+  for (const file of tree.files) {
+    if (!matchesAny(file.path, input.testGlobs)) continue;
+    if (file.size > MAX_BLOB_BYTES || isBinary(file.path)) skipped = true;
+    else candidates.push(file);
+  }
+  const testFiles = candidates.slice(0, MAX_TEST_FILES);
   // Por sha de blob: un archivo que no cambió no se vuelve a pedir aunque cambie el commit.
-  const contents = await mapLimit(testFiles, READ_CONCURRENCY, (file) =>
-    provider.getBlobContent(ref, file.sha),
+  // `undefined`: no se llegó a leer a tiempo.
+  const contents = await mapLimit(testFiles, READ_CONCURRENCY, async (file) =>
+    clock() > readUntil ? undefined : provider.getBlobContent(ref, file.sha),
   );
-  if (contents.some((content) => content === null)) warnings.push('TEST_FILES_SKIPPED');
+  if (skipped || contents.some((content) => content === null)) warnings.push('TEST_FILES_SKIPPED');
+  if (candidates.length > MAX_TEST_FILES) warnings.push('TEST_FILES_TRUNCATED');
+  if (contents.some((content) => content === undefined)) warnings.push('TEST_FILES_TIMED_OUT');
 
   const rows: ScanRow[] = [];
   const add = (source: Source, found: Extraction) => {
@@ -135,7 +226,7 @@ export async function scanRepository(input: ScanInput): Promise<ScanResult> {
   return {
     baseBranch,
     headSha: base.sha,
-    testFiles: contents.filter((content) => content !== null).length,
+    testFiles: contents.filter((content) => content != null).length,
     warnings,
     rows,
   };

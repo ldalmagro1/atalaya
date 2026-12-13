@@ -60,6 +60,7 @@ function fakeGitHub() {
       getContent: unused,
       compareCommitsWithBasehead: unused,
       listBranches: unused,
+      getBranch: unused,
       listCommits: unused,
     },
     git: { getTree: unused, getBlob: unused },
