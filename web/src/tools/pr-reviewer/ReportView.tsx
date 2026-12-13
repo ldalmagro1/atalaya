@@ -40,6 +40,8 @@ export function ReportView({
 
   const draft = review.status === 'draft';
   const accepted = review.findings.filter((finding) => finding.status === 'accepted').length;
+  // Sin hallazgos se puede publicar el resumen; con hallazgos hace falta aceptar alguno.
+  const nothingToPublish = accepted === 0 && review.findings.length > 0;
 
   /** Un cambio sobre el borrador; devuelve si se guardó. */
   const run = async (change: () => Promise<void>): Promise<boolean> => {
@@ -223,11 +225,11 @@ export function ReportView({
 
       {draft && (
         <div className="flex flex-wrap items-center gap-3">
-          <Button disabled={busy || accepted === 0} onClick={() => setPublishing(true)}>
+          <Button disabled={busy || nothingToPublish} onClick={() => setPublishing(true)}>
             Vista previa de publicación
             {accepted > 0 && ` - (${accepted} ${accepted === 1 ? 'hallazgo' : 'hallazgos'})`}
           </Button>
-          {accepted === 0 && (
+          {nothingToPublish && (
             <span className="text-text-600">Acepta al menos un hallazgo para publicar.</span>
           )}
         </div>

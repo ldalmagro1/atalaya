@@ -354,6 +354,20 @@ describe('publicación', () => {
     expect(github.createReview).not.toHaveBeenCalled();
   });
 
+  it('una revisión sin hallazgos publica el resumen como comentario', async () => {
+    start();
+    const id = draft([]);
+    const shown = await preview(id);
+    expect(shown.statusCode).toBe(200);
+    const plan = PublishPreviewResponse.parse(shown.json());
+    expect(plan.inline).toEqual([]);
+    expect(plan.counts.accepted).toBe(0);
+    expect((await publish(id, plan.previewHash)).statusCode).toBe(200);
+    expect(github.createReview).toHaveBeenCalledWith(
+      expect.objectContaining({ event: 'COMMENT', body: plan.body, comments: [] }),
+    );
+  });
+
   it('rechaza un texto más largo de lo que admite GitHub, sin recortarlo', async () => {
     start();
     const id = draft([finding({ explanation: 'x'.repeat(70_000) })]);
