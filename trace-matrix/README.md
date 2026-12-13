@@ -10,15 +10,21 @@ llegan en ATAL-64 y siguientes. Solo lee GitHub; nunca escribe en él ni en Jira
 A través del gateway, en `/api/tools/trace_matrix/…`. Los schemas están en `@atalaya/contracts`
 (`traceMatrix.ts`).
 
-| Ruta          | Cuerpo                     | Respuesta                |
-| ------------- | -------------------------- | ------------------------ |
-| `POST /scans` | `{ repo: 'owner/nombre' }` | `TraceScanSummary` (201) |
+| Ruta             | Cuerpo                     | Respuesta         |
+| ---------------- | -------------------------- | ----------------- |
+| `POST /scans`    | `{ repo: 'owner/nombre' }` | `TraceScan` (202) |
+| `GET /scans/:id` | —                          | `TraceScan`       |
 
-El escaneo es síncrono. Exige que el repositorio esté dado de alta, con la herramienta habilitada
-(`TOOL_DISABLED`), vinculado a un proyecto de Jira (`JIRA_NOT_LINKED`) y que haya `GITHUB_TOKEN`
-(`GITHUB_NOT_CONFIGURED`). Si la rama base no existe, responde `BASE_BRANCH_NOT_FOUND`.
-La lectura de los archivos de prueba tiene 20 s para empezar, así la respuesta llega antes de que
-el gateway corte el pedido a los 30 s; lo que no se leyó se avisa y el próximo escaneo lo lee.
+El escaneo corre en segundo plano: `POST /scans` responde enseguida con el escaneo en `running` y
+`GET /scans/:id` devuelve `running`, `done` (con el resumen) o `failed` (con el código y el
+mensaje del error). Si el repositorio ya tiene un escaneo en curso, `POST` devuelve ese en lugar de
+empezar otro.
+
+En el mismo pedido se comprueba que el repositorio esté dado de alta, con la herramienta
+habilitada (`TOOL_DISABLED`), vinculado a un proyecto de Jira (`JIRA_NOT_LINKED`) y que haya
+`GITHUB_TOKEN` (`GITHUB_NOT_CONFIGURED`). Lo demás termina en un escaneo `failed`: la rama base no
+existe (`BASE_BRANCH_NOT_FOUND`), un error de GitHub, o un reinicio del servicio a mitad del
+escaneo (`SCAN_INTERRUPTED`).
 
 ## Qué se recorre
 
@@ -62,5 +68,6 @@ en la lista.
 
 ## Datos
 
-Se guardan los últimos 3 escaneos de cada repositorio en `tracematrix_scans`, con sus referencias
-en `tracematrix_refs` y las keys parecidas en `tracematrix_similar_refs`.
+Se guardan los últimos 3 escaneos terminados de cada repositorio y el último fallido en
+`tracematrix_scans`, con sus referencias en `tracematrix_refs` y las keys parecidas en
+`tracematrix_similar_refs`.

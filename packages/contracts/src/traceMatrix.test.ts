@@ -3,6 +3,7 @@ import {
   DEFAULT_TRACE_TEST_GLOBS,
   TraceMatrixSettings,
   TraceScanRequest,
+  TraceScan,
   TraceScanSummary,
 } from './traceMatrix.js';
 
@@ -54,5 +55,25 @@ describe('TraceScanSummary', () => {
     };
     expect(TraceScanSummary.parse(summary)).toEqual(summary);
     expect(TraceScanSummary.safeParse({ ...summary, warnings: ['OTRO'] }).success).toBe(false);
+  });
+});
+
+describe('TraceScan', () => {
+  const base = { scanId: 1, repo: 'acme/api', startedAt: '2026-12-13T15:00:00.000Z' };
+
+  it('valida un escaneo en curso, uno fallido y uno terminado', () => {
+    expect(TraceScan.parse({ ...base, status: 'running' })).toEqual({ ...base, status: 'running' });
+    const failed = {
+      ...base,
+      status: 'failed',
+      finishedAt: '2026-12-13T15:00:05.000Z',
+      error: { code: 'SCAN_INTERRUPTED', message: 'x' },
+    };
+    expect(TraceScan.parse(failed)).toEqual(failed);
+    expect(TraceScan.safeParse({ ...base, status: 'done' }).success).toBe(false);
+  });
+
+  it('no acepta un estado desconocido', () => {
+    expect(TraceScan.safeParse({ ...base, status: 'queued' }).success).toBe(false);
   });
 });

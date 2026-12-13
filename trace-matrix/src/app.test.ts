@@ -1,10 +1,16 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { defaultRepoConfig, JiraConfig, TraceScanSummary, type Repo } from '@atalaya/contracts';
+import {
+  defaultRepoConfig,
+  JiraConfig,
+  TraceScan,
+  TraceScanSummary,
+  type Repo,
+} from '@atalaya/contracts';
 import { GitHubRepoProvider, INTERNAL_TOKEN_HEADER, openDatabase, type Db } from '@atalaya/core';
 import { buildApp } from './app.js';
 import { migrate } from './db.js';
 import { createGatewayClient } from './gateway-client.js';
-import { MAX_TEST_FILES, READ_BUDGET_MS } from './scan/scan.js';
+import { MAX_TEST_FILES } from './scan/scan.js';
 import { KEPT_SCANS } from './scan/store.js';
 import { fakeGitHub, loadFixture, type GitHubFixture } from './testing/fake-github.js';
 import { TOOL_ID } from './tool.js';
@@ -32,12 +38,16 @@ interface World {
   github?: boolean;
   fixture?: GitHubFixture;
   now?: () => Date;
+  /** Una base ya migrada, para simular un reinicio. */
+  db?: Db;
 }
 
 function setup(world: World = {}) {
-  const db = openDatabase({ path: ':memory:' });
-  opened.push(db);
-  migrate(db);
+  const db = world.db ?? openDatabase({ path: ':memory:' });
+  if (!world.db) {
+    opened.push(db);
+    migrate(db);
+  }
   const github = fakeGitHub(world.fixture);
   const gateway = createGatewayClient({
     baseUrl: 'http://127.0.0.1:3001',
@@ -52,7 +62,7 @@ function setup(world: World = {}) {
     now: world.now ?? (() => NOW),
     logger: { stream: { write: () => {} } },
   });
-  const scan = async (body: unknown = { repo: 'acme/api' }, token = TOKEN) => {
+  const post = async (body: unknown = { repo: 'acme/api' }, token = TOKEN) => {
     const response = await app.inject({
       method: 'POST',
       url: '/scans',
@@ -61,7 +71,34 @@ function setup(world: World = {}) {
     });
     return { status: response.statusCode, body: response.json() };
   };
-  return { app, db, github, scan };
+  const get = async (id: number | string) => {
+    const response = await app.inject({
+      method: 'GET',
+      url: `/scans/${id}`,
+      headers: { [INTERNAL_TOKEN_HEADER]: TOKEN },
+    });
+    return { status: response.statusCode, body: response.json() };
+  };
+  /** Consulta el escaneo hasta que deja de estar en curso. */
+  const settled = async (id: number): Promise<TraceScan> => {
+    for (let i = 0; i < 400; i += 1) {
+      const scan = TraceScan.parse((await get(id)).body);
+      if (scan.status !== 'running') return scan;
+      await new Promise((done) => setTimeout(done, 5));
+    }
+    throw new Error(`El escaneo ${id} no terminó`);
+  };
+  /**
+   * Escanea y espera: el cuerpo es el resumen si terminó, el escaneo si falló o el error si el
+   * pedido no se aceptó.
+   */
+  const scan = async (body?: unknown, token?: string) => {
+    const started = await post(body, token);
+    if (started.status !== 202) return started;
+    const final = await settled(started.body.scanId as number);
+    return { status: started.status, body: final.status === 'done' ? final.summary : final };
+  };
+  return { app, db, github, post, get, settled, scan };
 }
 
 describe('servicio', () => {
@@ -104,7 +141,7 @@ describe('POST /scans', () => {
       }),
     });
     const response = await scan();
-    expect(response.status).toBe(201);
+    expect(response.status).toBe(202);
     const summary = TraceScanSummary.parse(response.body);
     expect(summary).toMatchObject({
       repo: 'acme/api',
@@ -180,13 +217,13 @@ describe('POST /scans', () => {
 
   it('un segundo escaneo sin cambios solo revalida y no vuelve a leer commits, árbol ni archivos', async () => {
     const { scan, github } = setup();
-    expect((await scan()).status).toBe(201);
+    expect((await scan()).status).toBe(202);
     const first = { ...github.calls };
     expect(first).toMatchObject({ listCommits: 1, getTree: 1 });
     expect(first.getBlob).toBeGreaterThan(0);
 
     const second = await scan();
-    expect(second.status).toBe(201);
+    expect(second.status).toBe(202);
     expect(github.calls).toEqual({
       ...first,
       'repos.get': first['repos.get'] + 1,
@@ -246,24 +283,6 @@ describe('POST /scans', () => {
     expect(body.warnings).toEqual(['TEST_FILES_SKIPPED', 'TEST_FILES_TRUNCATED']);
   });
 
-  it('deja de leer archivos al acabarse el tiempo y el próximo escaneo sigue desde la caché', async () => {
-    // Cada lectura del reloj avanza `step`: el primer archivo entra en el tiempo, el segundo no.
-    let elapsed = 0;
-    let step = READ_BUDGET_MS * 0.75;
-    const clock = () => new Date(NOW.getTime() + (elapsed += step));
-    const { scan, github } = setup({ now: clock });
-    const first = (await scan()).body;
-    expect(first).toMatchObject({ testFiles: 1 });
-    expect(first.warnings).toContain('TEST_FILES_TIMED_OUT');
-    expect(github.calls.getBlob).toBe(1);
-
-    step = 0;
-    const second = (await scan()).body;
-    expect(second).toMatchObject({ testFiles: 2, warnings: ['TEST_FILES_SKIPPED'] });
-    // El primer archivo sale de la caché; solo se pide el que faltaba.
-    expect(github.calls.getBlob).toBe(2);
-  });
-
   it('con más de 1.000 ramas pide la base aparte si no está en la lista', async () => {
     const fixture = loadFixture();
     const base = fixture.branches.find((branch) => branch.name === 'main')!;
@@ -274,7 +293,7 @@ describe('POST /scans', () => {
     fixture.hiddenBranches = [base];
     const { scan, github } = setup({ fixture });
     const { status, body } = await scan();
-    expect(status).toBe(201);
+    expect(status).toBe(202);
     expect(body).toMatchObject({ baseBranch: 'main', headSha: base.commit.sha });
     expect(body.warnings).toContain('BRANCHES_TRUNCATED');
     expect(github.calls.getBranch).toBe(1);
@@ -290,13 +309,90 @@ describe('POST /scans', () => {
     expect(github.calls.getBranch).toBeUndefined();
   });
 
-  it('usa la rama base de la configuración y falla si no existe', async () => {
+  it('usa la rama base de la configuración y, si no existe, el escaneo falla con el motivo', async () => {
     const { scan } = setup({
       repo: repo((config) => {
         config.github.defaultBranch = 'develop';
       }),
     });
-    expect(await scan()).toMatchObject({ status: 400, body: { code: 'BASE_BRANCH_NOT_FOUND' } });
+    expect(await scan()).toMatchObject({
+      status: 202,
+      body: {
+        status: 'failed',
+        repo: 'acme/api',
+        finishedAt: NOW.toISOString(),
+        error: { code: 'BASE_BRANCH_NOT_FOUND', message: expect.stringContaining('develop') },
+      },
+    });
+  });
+
+  it('un error de GitHub deja el escaneo fallido con el error traducido', async () => {
+    const { scan, github } = setup();
+    github.api.git.getTree = async () => {
+      throw new TypeError('detalle interno');
+    };
+    const { body } = await scan();
+    expect(body).toMatchObject({ status: 'failed', error: { code: 'GITHUB_UNAVAILABLE' } });
+    expect(JSON.stringify(body)).not.toContain('detalle interno');
+  });
+
+  it('responde 202 enseguida y el escaneo sigue en segundo plano', async () => {
+    const { post, get, settled, github } = setup();
+    let release!: () => void;
+    const gate = new Promise<void>((done) => (release = done));
+    const getTree = github.api.git.getTree;
+    github.api.git.getTree = async (params) => {
+      await gate;
+      return getTree(params);
+    };
+
+    const started = await post();
+    expect(started).toEqual({
+      status: 202,
+      body: { status: 'running', scanId: 1, repo: 'acme/api', startedAt: NOW.toISOString() },
+    });
+    expect((await get(1)).body).toMatchObject({ status: 'running' });
+    // Mientras corre, otro pedido del mismo repositorio devuelve el mismo escaneo.
+    expect(await post({ repo: 'ACME/api' })).toMatchObject({
+      status: 202,
+      body: { status: 'running', scanId: 1 },
+    });
+
+    release();
+    const done = await settled(1);
+    expect(done).toMatchObject({ status: 'done', summary: { scanId: 1 } });
+    expect(github.calls.getTree).toBe(1);
+  });
+
+  it('al cerrar espera los escaneos en curso', async () => {
+    const { app, post, github, db } = setup();
+    let release!: () => void;
+    const gate = new Promise<void>((done) => (release = done));
+    const getTree = github.api.git.getTree;
+    github.api.git.getTree = async (params) => {
+      await gate;
+      return getTree(params);
+    };
+    await post();
+    const closed = app.close();
+    release();
+    await closed;
+    const row = db.prepare(`SELECT status FROM tracematrix_scans`).get() as { status: string };
+    expect(row.status).toBe('done');
+  });
+
+  it('guarda solo el último escaneo fallido del repositorio', async () => {
+    const { scan, db } = setup({
+      repo: repo((config) => {
+        config.github.defaultBranch = 'develop';
+      }),
+    });
+    await scan();
+    const last = (await scan()).body as { scanId: number };
+    const failed = db.prepare(`SELECT id FROM tracematrix_scans WHERE status = 'failed'`).all() as {
+      id: number;
+    }[];
+    expect(failed).toEqual([{ id: last.scanId }]);
   });
 
   it.each<[string, World, number, string]>([
@@ -317,6 +413,12 @@ describe('POST /scans', () => {
     expect(await scan()).toMatchObject({ status, body: { code } });
   });
 
+  it('no registra un escaneo si el pedido no pasa las comprobaciones', async () => {
+    const { scan, db } = setup({ github: false });
+    expect((await scan()).status).toBe(503);
+    expect(db.prepare(`SELECT COUNT(*) AS n FROM tracematrix_scans`).get()).toEqual({ n: 0 });
+  });
+
   it.each([{}, { repo: 'sin-barra' }, { repo: 'acme/api', extra: 1 }])(
     'rechaza un pedido inválido %#',
     async (body) => {
@@ -324,4 +426,30 @@ describe('POST /scans', () => {
       expect((await scan(body)).status).toBe(400);
     },
   );
+});
+
+describe('GET /scans/:id', () => {
+  it('responde 404 si el escaneo no existe y 400 si el id no es válido', async () => {
+    const { get } = setup();
+    expect(await get(99)).toMatchObject({ status: 404, body: { code: 'SCAN_NOT_FOUND' } });
+    expect((await get('abc')).status).toBe(400);
+  });
+
+  it('al arrancar marca como interrumpidos los escaneos que quedaron en curso', async () => {
+    const db = openDatabase({ path: ':memory:' });
+    opened.push(db);
+    migrate(db);
+    db.prepare(
+      `INSERT INTO tracematrix_scans (repo, status, started_at) VALUES ('acme/api', 'running', ?)`,
+    ).run(NOW.toISOString());
+    const { get } = setup({ db });
+    expect((await get(1)).body).toEqual({
+      status: 'failed',
+      scanId: 1,
+      repo: 'acme/api',
+      startedAt: NOW.toISOString(),
+      finishedAt: NOW.toISOString(),
+      error: { code: 'SCAN_INTERRUPTED', message: expect.stringContaining('reinici') },
+    });
+  });
 });

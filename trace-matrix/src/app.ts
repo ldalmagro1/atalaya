@@ -9,6 +9,7 @@ import {
 } from '@atalaya/core';
 import type { GatewayClient } from './gateway-client.js';
 import { scanRoutes } from './routes.js';
+import { INTERRUPTED, ScanRunner } from './scan/runner.js';
 import { ScanStore } from './scan/store.js';
 import { TOOL_ID } from './tool.js';
 
@@ -36,6 +37,14 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     defaultSettings: TraceMatrixSettings.parse({}),
     validateSettings: settingsValidator(TraceMatrixSettings),
   });
-  app.register(scanRoutes, { gateway, provider, scans: new ScanStore(db), now });
+  const scans = new ScanStore(db);
+  // Un escaneo que quedó en curso es de antes de este arranque: el reinicio lo cortó.
+  scans.interruptRunning(INTERRUPTED, now().toISOString());
+  const runner = new ScanRunner(scans, now, app.log);
+  // `preClose` corre antes que los `onClose` (como el que cierra la base en `index.ts`).
+  app.addHook('preClose', async () => {
+    await runner.idle();
+  });
+  app.register(scanRoutes, { gateway, provider, scans, runner });
   return app;
 }

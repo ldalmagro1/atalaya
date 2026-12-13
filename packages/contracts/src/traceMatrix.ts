@@ -39,11 +39,6 @@ export const TraceScanWarning = z.enum([
   'TEST_FILES_SKIPPED',
   /** Hay más archivos de prueba que el máximo que se lee en un escaneo: los demás no se leyeron. */
   'TEST_FILES_TRUNCATED',
-  /**
-   * Se acabó el tiempo del escaneo antes de leer todos los archivos de prueba. Lo leído queda en
-   * la caché, así el próximo escaneo sigue desde ahí.
-   */
-  'TEST_FILES_TIMED_OUT',
 ]);
 export type TraceScanWarning = z.infer<typeof TraceScanWarning>;
 
@@ -55,7 +50,7 @@ export type TraceScanRequest = z.infer<typeof TraceScanRequest>;
 
 const count = z.number().int().nonnegative();
 
-/** Resultado de `POST /scans`: las referencias quedan guardadas para el cruce (ATAL-64). */
+/** Resultado de un escaneo terminado: las referencias quedan guardadas para el cruce (ATAL-64). */
 export const TraceScanSummary = z.object({
   scanId: z.number().int().positive(),
   repo: z.string(),
@@ -73,3 +68,40 @@ export const TraceScanSummary = z.object({
   warnings: z.array(TraceScanWarning),
 });
 export type TraceScanSummary = z.infer<typeof TraceScanSummary>;
+
+const ScanId = z.number().int().positive();
+const timestamp = z.iso.datetime({ offset: true });
+
+/** En curso, terminado o fallido. */
+export const TraceScanStatus = z.enum(['running', 'done', 'failed']);
+export type TraceScanStatus = z.infer<typeof TraceScanStatus>;
+
+/**
+ * Un escaneo, como lo devuelven `POST /scans` (202) y `GET /scans/:id`. Corre en segundo plano:
+ * se consulta hasta que deja de estar `running`.
+ */
+export const TraceScan = z.discriminatedUnion('status', [
+  z.object({
+    status: z.literal('running'),
+    scanId: ScanId,
+    repo: z.string(),
+    startedAt: timestamp,
+  }),
+  z.object({
+    status: z.literal('done'),
+    scanId: ScanId,
+    repo: z.string(),
+    startedAt: timestamp,
+    summary: TraceScanSummary,
+  }),
+  z.object({
+    status: z.literal('failed'),
+    scanId: ScanId,
+    repo: z.string(),
+    startedAt: timestamp,
+    finishedAt: timestamp,
+    /** `BASE_BRANCH_NOT_FOUND`, un error de GitHub, `SCAN_INTERRUPTED`… */
+    error: z.object({ code: z.string(), message: z.string() }),
+  }),
+]);
+export type TraceScan = z.infer<typeof TraceScan>;

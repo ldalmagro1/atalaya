@@ -22,12 +22,6 @@ import { mapLimit } from './limit.js';
 const READ_CONCURRENCY = 5;
 /** Archivos de prueba que se leen en un escaneo, como mucho; de los demás se avisa. */
 export const MAX_TEST_FILES = 1000;
-/**
- * Tiempo para empezar a leer archivos de prueba, contado desde el comienzo del escaneo. El
- * gateway corta el pedido a los 30 s: lo que no se leyó a tiempo se avisa y el próximo escaneo lo
- * lee, porque lo ya leído queda en la caché.
- */
-export const READ_BUDGET_MS = 20_000;
 /** Extensiones que nunca tienen texto que leer, aunque estén en una carpeta `tests/`. */
 const BINARY_EXTENSIONS = new Set([
   'png',
@@ -95,8 +89,6 @@ export interface ScanInput {
   /** `null` usa la rama principal. */
   baseBranch: string | null;
   ignoreBranches: readonly string[];
-  /** Milisegundos actuales; por defecto, `Date.now`. */
-  clock?: () => number;
 }
 
 /** Dónde está una referencia: el origen y cómo abrirlo en GitHub. */
@@ -138,8 +130,6 @@ const pathUrl = (value: string) => value.split('/').map(encodeURIComponent).join
  */
 export async function scanRepository(input: ScanInput): Promise<ScanResult> {
   const { provider, ref } = input;
-  const clock = input.clock ?? Date.now;
-  const readUntil = clock() + READ_BUDGET_MS;
   const matcher = createIdMatcher(input.idPattern, input.projectKey);
   const warnings: TraceScanWarning[] = [];
 
@@ -178,13 +168,11 @@ export async function scanRepository(input: ScanInput): Promise<ScanResult> {
   }
   const testFiles = candidates.slice(0, MAX_TEST_FILES);
   // Por sha de blob: un archivo que no cambió no se vuelve a pedir aunque cambie el commit.
-  // `undefined`: no se llegó a leer a tiempo.
-  const contents = await mapLimit(testFiles, READ_CONCURRENCY, async (file) =>
-    clock() > readUntil ? undefined : provider.getBlobContent(ref, file.sha),
+  const contents = await mapLimit(testFiles, READ_CONCURRENCY, (file) =>
+    provider.getBlobContent(ref, file.sha),
   );
   if (skipped || contents.some((content) => content === null)) warnings.push('TEST_FILES_SKIPPED');
   if (candidates.length > MAX_TEST_FILES) warnings.push('TEST_FILES_TRUNCATED');
-  if (contents.some((content) => content === undefined)) warnings.push('TEST_FILES_TIMED_OUT');
 
   const rows: ScanRow[] = [];
   const add = (source: Source, found: Extraction) => {
@@ -226,7 +214,7 @@ export async function scanRepository(input: ScanInput): Promise<ScanResult> {
   return {
     baseBranch,
     headSha: base.sha,
-    testFiles: contents.filter((content) => content != null).length,
+    testFiles: contents.filter((content) => content !== null).length,
     warnings,
     rows,
   };
