@@ -12,6 +12,7 @@ import { summaryPrompt } from './mcp/prompt.js';
 import { summaryTools } from './mcp/tools.js';
 import { mapRoutes } from './routes.js';
 import { SnapshotStore } from './snapshots.js';
+import { StateReadStore } from './summaries/reads.js';
 import { summaryRoutes } from './summaries/routes.js';
 import { SummaryStore } from './summaries/store.js';
 import { TOOL_ID } from './tool.js';
@@ -29,6 +30,7 @@ export type BuildAppOptions = Pick<CreateServiceAppOptions, 'internalToken' | 'l
 export function buildApp(options: BuildAppOptions): FastifyInstance {
   const { internalToken, logger, gateway, jira, db, now = () => new Date() } = options;
   const snapshots = new SnapshotStore(db);
+  const reads = new StateReadStore(db);
   const summaries = new SummaryStore(db);
   const app = createServiceApp({
     id: TOOL_ID,
@@ -40,7 +42,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     defaultSettings: SprintMapSettings.parse({}),
     validateSettings: settingsValidator(SprintMapSettings),
     mcp: {
-      tools: summaryTools({ gateway, jira, snapshots, summaries, now }),
+      tools: summaryTools({ gateway, jira, snapshots, reads, summaries, now }),
       prompts: [summaryPrompt],
     },
   });

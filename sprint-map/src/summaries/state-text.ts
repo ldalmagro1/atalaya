@@ -1,4 +1,9 @@
-import type { SprintMapBottleneck, SprintMapNode, SprintMapUnit } from '@atalaya/contracts';
+import type {
+  SprintMap,
+  SprintMapBottleneck,
+  SprintMapNode,
+  SprintMapUnit,
+} from '@atalaya/contracts';
 import type { MapAnalysis } from '../analysis/map.js';
 
 /** Etiqueta que envuelve todo lo que sale de Jira. */
@@ -109,4 +114,31 @@ export function sprintStateText(repo: string, content: MapAnalysis): string {
     `</${SECTION}>`,
   ];
   return lines.join('\n');
+}
+
+/** Avisos de lectura que no dependen del avance, en una frase cada uno. */
+const READING_WARNINGS: Record<string, string | null> = {
+  ISSUES_NOT_READABLE:
+    'Jira no dejó leer algunas historias, bloqueos de fuera o épicas: figuran solo con su clave o sin título.',
+  JIRA_MAX_PAGES_REACHED: 'El sprint es muy grande: Jira entregó solo una parte de sus historias.',
+  STORY_POINTS_FIELD_NOT_CONFIGURED:
+    'El repositorio no tiene configurado el campo de puntos: todas las historias figuran sin estimar.',
+  // Depende del estado de un bloqueo, que este texto no usa.
+  BLOCKER_STATUS_UNKNOWN: null,
+};
+
+/**
+ * Lo que Claude debe saber de la lectura antes del contenido: que Jira no respondió o que faltan
+ * datos. Va fuera de `<sprint_content>` porque lo escribe Atalaya.
+ */
+export function readingNotices(map: Pick<SprintMap, 'stale' | 'readAt' | 'warnings'>): string[] {
+  const notices = map.stale
+    ? [`Aviso: Jira no respondió; estos son los datos guardados el ${map.readAt}.`]
+    : [];
+  for (const code of new Set(map.warnings)) {
+    const text =
+      code in READING_WARNINGS ? READING_WARNINGS[code] : `Jira informó el aviso ${code}.`;
+    if (text) notices.push(`Aviso: ${text} Téngalo en cuenta y dígalo en el resumen.`);
+  }
+  return notices;
 }

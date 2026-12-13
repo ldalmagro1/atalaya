@@ -518,6 +518,57 @@ describe('resumen del sprint vía MCP', () => {
     expect(body.message).toContain('get_sprint_state');
   });
 
+  it('guarda las historias que leyó get_sprint_state aunque la web recargue el mapa', async () => {
+    const context = summarySetup();
+    await context.call('get_sprint_state', { repo: 'ejemplo/repo' });
+    context.world.sprint = [
+      ...SUMMARY_SPRINT().filter((issue) => issue.key !== 'DEMO-4'),
+      raw('DEMO-5'),
+    ];
+    await context.get('/maps?repo=ejemplo/repo&refresh=true');
+    // DEMO-4 se quitó de Jira, pero Claude la leyó: se acepta y queda en el conjunto.
+    expect((await context.call('submit_sprint_summary', SUMMARY)).status).toBe(200);
+    expect(
+      new SummaryStore(context.db).latest('ejemplo/repo', '7')?.issues.map((issue) => issue.key),
+    ).toEqual(['DEMO-1', 'DEMO-2', 'DEMO-3', 'DEMO-4']);
+    const { body } = await context.get('/summaries/latest?repo=ejemplo/repo&sprint=7');
+    expect(body).toMatchObject({
+      changed: true,
+      added: [{ key: 'DEMO-5' }],
+      removed: [{ key: 'DEMO-4' }],
+    });
+  });
+
+  it('abrir el mapa en la web no reemplaza la llamada a get_sprint_state', async () => {
+    const { call, get } = summarySetup();
+    await get('/maps?repo=ejemplo/repo');
+    const { status: code, body } = await call('submit_sprint_summary', SUMMARY);
+    expect([code, body.code]).toEqual([409, 'SPRINT_STATE_NOT_READ']);
+  });
+
+  it('acepta las claves de épica que muestra get_sprint_state', async () => {
+    const { call } = setup();
+    const { body: state } = await call('get_sprint_state', { repo: 'ejemplo/repo' });
+    expect(state.result).toContain('épica: DEMO-50');
+    const { status: code } = await call('submit_sprint_summary', {
+      ...SUMMARY,
+      risks: [
+        { title: 'Épica', detail: 'Todo cuelga de la épica.', issueKeys: ['DEMO-50', 'DEMO-9'] },
+      ],
+      suggestions: [],
+    });
+    expect(code).toBe(200);
+  });
+
+  it('get_sprint_state avisa, fuera del contenido de Jira, que la lectura está incompleta', async () => {
+    const { call } = setup({ hidden: 'DEMO-9' });
+    const text = (await call('get_sprint_state', { repo: 'ejemplo/repo' })).body.result as string;
+    const notice = text.indexOf('Aviso: Jira no dejó leer algunas historias');
+    expect(notice).toBeGreaterThanOrEqual(0);
+    expect(notice).toBeLessThan(text.indexOf('<sprint_content>'));
+    expect(text).not.toContain('BLOCKER_STATUS_UNKNOWN');
+  });
+
   it('get_sprint_state valida su entrada', async () => {
     const { call } = summarySetup();
     const { status: code, body } = await call('get_sprint_state', { repo: 'sin-barra' });

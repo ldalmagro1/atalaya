@@ -59,11 +59,15 @@ alcance), no su avance. Lo escribe Claude desde su sesión; el servicio no llama
 
 - `get_sprint_state` no incluye estados, avance ni acciones. Los riesgos por dependencias se
   calculan como si ninguna historia hubiera empezado. Lo que viene de Jira va dentro de
-  `<sprint_content>` y se declara dato no confiable. Guarda la instantánea del mapa.
-- `submit_sprint_summary` exige haber llamado antes a `get_sprint_state` (`SPRINT_STATE_NOT_READ`)
-  y rechaza claves de `risks` o `suggestions` que no estén en esa lectura (`UNKNOWN_ISSUE_KEYS`),
-  sin guardar nada. Cada envío es un resumen nuevo en `sprintmap_summaries`, con el conjunto de
-  historias (clave y título) de la instantánea. Nada se publica en Jira.
+  `<sprint_content>` y se declara dato no confiable; antes van los avisos de lectura (Jira no
+  respondió, historias que no se pudieron leer, sprint truncado, campo de puntos sin configurar).
+  Guarda en `sprintmap_state_reads` lo que leyó: las historias y las claves que nombra (historias,
+  bloqueos de fuera y épicas). Solo esta herramienta escribe esa tabla.
+- `submit_sprint_summary` exige haber llamado antes a `get_sprint_state` para ese sprint
+  (`SPRINT_STATE_NOT_READ`; abrir el mapa en la web no cuenta) y rechaza claves de `risks` o
+  `suggestions` que esa lectura no nombra (`UNKNOWN_ISSUE_KEYS`), sin guardar nada. Cada envío es
+  un resumen nuevo en `sprintmap_summaries`, con las historias (clave y título) de esa lectura.
+  Nada se publica en Jira.
 - `GET /summaries/latest` devuelve el último resumen del sprint (`summary: null` si no hay) y
   compara su conjunto con la última instantánea: `added` y `removed` traen las historias que
   entraron o salieron, y `changed` es `true` si hay alguna. Cambios de estado, puntos o

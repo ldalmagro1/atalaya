@@ -1,11 +1,10 @@
-import { z } from 'zod';
 import {
   SprintSummary,
-  SprintSummaryIssue,
-  SprintSummaryItem,
+  type SprintSummaryIssue,
   type SubmitSprintSummaryInput,
 } from '@atalaya/contracts';
 import type { Db } from '@atalaya/core';
+import { parseJson } from './reads.js';
 
 export interface NewSprintSummary extends Pick<
   SubmitSprintSummaryInput,
@@ -31,9 +30,6 @@ interface Row {
   suggestions_json: string;
   issues_json: string;
 }
-
-const items = z.array(SprintSummaryItem);
-const issues = z.array(SprintSummaryIssue);
 
 /** Los resúmenes de cada sprint; el último es el de mayor id. */
 export class SummaryStore {
@@ -82,9 +78,9 @@ export class SummaryStore {
       createdAt: row.created_at,
       reportedModel: row.reported_model,
       summary: row.summary,
-      risks: items.parse(JSON.parse(row.risks_json)),
-      suggestions: items.parse(JSON.parse(row.suggestions_json)),
-      issues: issues.parse(JSON.parse(row.issues_json)),
+      risks: parseJson(row.risks_json),
+      suggestions: parseJson(row.suggestions_json),
+      issues: parseJson(row.issues_json),
     });
     return parsed.success ? parsed.data : null;
   }
