@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { defaultRepoConfig, JiraConfig, type Repo } from '@atalaya/contracts';
+import { defaultRepoConfig, JiraConfig, SprintMapIssueList, type Repo } from '@atalaya/contracts';
 import { INTERNAL_TOKEN_HEADER, openDatabase, type Db } from '@atalaya/core';
 import { buildApp } from './app.js';
 import { migrate } from './db.js';
@@ -70,6 +70,8 @@ interface World {
   jiraStatus?: () => number | null;
   /** Clave que Jira no deja ver: rechaza toda búsqueda que la incluya. */
   hidden?: string;
+  /** Lo que devuelve la búsqueda del sprint; por defecto, `DEMO-1`. */
+  sprint?: unknown[];
 }
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
@@ -138,9 +140,12 @@ function setup(world: World = {}) {
         if (world.hidden && wanted?.includes(world.hidden)) {
           return json(400, { errorMessages: ['Una clave no existe.'] });
         }
-        const issues = ISSUES.filter((issue) =>
-          wanted ? wanted.includes(issue.key) : issue.key === 'DEMO-1',
-        );
+        const issues =
+          !wanted && world.sprint
+            ? world.sprint
+            : ISSUES.filter((issue) =>
+                wanted ? wanted.includes(issue.key) : issue.key === 'DEMO-1',
+              );
         return json(200, { issues, isLast: true });
       }
       return json(
@@ -213,6 +218,16 @@ describe('servicio del mapa', () => {
     expect(body.nodes[0]).toMatchObject({ key: 'DEMO-1', epic: { title: 'Historia DEMO-50' } });
   });
 
+  it('no lee ni avisa por lo de fuera que no va a dibujar', async () => {
+    const { get } = setup({
+      sprint: [raw('DEMO-1', [blocks('outwardIssue', 'DEMO-9')])],
+      hidden: 'DEMO-9',
+    });
+    const { body } = await get('/maps?repo=ejemplo/repo');
+    expect(body.warnings).toEqual([]);
+    expect(body.nodes).toMatchObject([{ key: 'DEMO-1' }]);
+  });
+
   it('el detalle no lee issues de otro proyecto', async () => {
     const { get, calls } = setup();
     const { status, body } = await get('/issues/OTRO-1?repo=ejemplo/repo');
@@ -252,6 +267,35 @@ describe('servicio del mapa', () => {
     ['JIRA_BOARD_NOT_CONFIGURED', repo((c) => (c.jira!.boardId = null))],
   ])('explica %s', async (code, current) => {
     expect((await setup({ repo: current }).get('/maps?repo=ejemplo/repo')).body.code).toBe(code);
+  });
+});
+
+describe('listado de issues', () => {
+  const searches = (calls: { url: string }[]) =>
+    calls.filter((call) => call.url.endsWith('/search/jql')).length;
+
+  it('pagina, filtra y busca sin volver a pedir a Jira lo que ya leyó', async () => {
+    const { get, calls } = setup();
+    const first = await get('/issues?repo=ejemplo/repo');
+    expect(first.status).toBe(200);
+    expect(() => SprintMapIssueList.parse(first.body)).not.toThrow();
+    const read = calls.length;
+    expect(searches(calls)).toBe(1);
+
+    await get('/issues?repo=ejemplo/repo&page=2');
+    await get('/issues?repo=ejemplo/repo&q=demo-1&unassigned=true&status=To%20Do&sprint=7');
+    expect(calls.length).toBe(read);
+
+    await get('/issues?repo=ejemplo/repo&refresh=true');
+    expect(searches(calls)).toBe(2);
+  });
+
+  it('rechaza filtros con otra forma sin llamar a Jira', async () => {
+    const { get, calls } = setup();
+    for (const query of ['sprint=activo', 'page=0', 'epic=x', 'blocked=si', 'otro=1']) {
+      expect((await get(`/issues?repo=ejemplo/repo&${query}`)).status).toBe(400);
+    }
+    expect(calls).toEqual([]);
   });
 });
 

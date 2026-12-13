@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import {
   isToolEnabled,
+  NO_SPRINT,
   RepoName,
   RepoOwner,
   SprintMapSettings,
@@ -11,7 +12,7 @@ import { AppError } from '@atalaya/core';
 import type { GatewayClient } from './gateway-client.js';
 import type { WithJira } from './jira.js';
 import type { SnapshotStore } from './snapshots.js';
-import { readIssueDetail, readMap, readSprints } from './sprint-data.js';
+import { readIssueDetail, readIssueList, readMap, readSprints } from './sprint-data.js';
 import { TOOL_ID } from './tool.js';
 
 export interface MapRoutesOptions {
@@ -39,8 +40,27 @@ const mapQuery = z.strictObject({
     .regex(/^(active|[1-9]\d{0,17})$/, 'debe ser «active» o el id de un sprint')
     .default('active'),
 });
-const issueParams = z.object({
-  key: z.string().regex(/^[A-Z][A-Z0-9_]*-[1-9]\d{0,9}$/, 'no es una clave de issue'),
+const issueKey = z.string().regex(/^[A-Z][A-Z0-9_]*-[1-9]\d{0,9}$/, 'no es una clave de issue');
+const issueParams = z.object({ key: issueKey });
+const flag = z
+  .enum(['true', 'false'])
+  .default('false')
+  .transform((value) => value === 'true');
+const listQuery = z.strictObject({
+  repo,
+  refresh,
+  status: z.string().min(1).max(200).optional(),
+  assignee: z.string().min(1).max(200).optional(),
+  epic: issueKey.optional(),
+  sprint: z
+    .string()
+    .regex(new RegExp(`^(${NO_SPRINT}|[1-9]\\d{0,17})$`), 'debe ser «none» o el id de un sprint')
+    .optional(),
+  unestimated: flag,
+  unassigned: flag,
+  blocked: flag,
+  q: z.string().max(200).optional(),
+  page: z.coerce.number().int().min(1).max(100_000).default(1),
 });
 
 export const mapRoutes: FastifyPluginAsync<MapRoutesOptions> = async (app, options) => {
@@ -87,6 +107,14 @@ export const mapRoutes: FastifyPluginAsync<MapRoutesOptions> = async (app, optio
     );
     snapshots.save(`${found.owner}/${found.name}`, map);
     return map;
+  });
+
+  app.get('/issues', async (request) => {
+    const { repo: name, refresh: again, page, ...filters } = listQuery.parse(request.query);
+    const { config } = await openRepo(name);
+    return jira((reader) =>
+      readIssueList(reader, config, { filters, page, read: { refresh: again } }),
+    );
   });
 
   app.get('/issues/:key', async (request) => {

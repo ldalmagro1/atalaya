@@ -168,3 +168,47 @@ export const SprintMapIssueDetail = z.object({
   stale: z.boolean(),
 });
 export type SprintMapIssueDetail = z.infer<typeof SprintMapIssueDetail>;
+
+/** Filas por página del listado de issues. */
+export const SPRINT_MAP_PAGE_SIZE = 25;
+
+/** Valor del filtro de sprint para los issues que no están en ninguno. */
+export const NO_SPRINT = 'none';
+
+export const SprintMapListItem = z.object({
+  key,
+  title: z.string(),
+  status: TaskStatus,
+  phase: SprintMapPhase,
+  points: z.number().nonnegative().nullable(),
+  assignee: SprintMapAssignee.nullable(),
+  /** Sin terminar y con algún bloqueo directo sin terminar. */
+  blocked: z.boolean(),
+});
+export type SprintMapListItem = z.infer<typeof SprintMapListItem>;
+
+/** Los valores por los que se puede filtrar: salen de todo el proyecto, no de la página. */
+export const SprintMapListOptions = z.object({
+  statuses: z.array(z.string()),
+  assignees: z.array(SprintMapAssignee),
+  epics: z.array(z.object({ key, title: z.string().nullable() })),
+  sprints: z.array(TaskSprint),
+});
+export type SprintMapListOptions = z.infer<typeof SprintMapListOptions>;
+
+/** Respuesta de `GET /api/tools/sprint_map/issues?repo=`. */
+export const SprintMapIssueList = z.object({
+  issues: z.array(SprintMapListItem),
+  /** Cuántos cumplen los filtros, en todas las páginas. */
+  total: count,
+  /** Desde 1; si se pide una que ya no existe, es la última. */
+  page: z.number().int().positive(),
+  pageSize: z.number().int().positive(),
+  options: SprintMapListOptions,
+  /** Las bloqueadas de todo el proyecto: el detalle puede abrir una que no está en la página. */
+  blockedKeys: keys,
+  warnings: z.array(z.string()),
+  readAt,
+  stale: z.boolean(),
+});
+export type SprintMapIssueList = z.infer<typeof SprintMapIssueList>;

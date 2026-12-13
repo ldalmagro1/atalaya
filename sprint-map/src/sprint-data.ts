@@ -3,13 +3,24 @@ import type {
   RepoConfig,
   SprintMap,
   SprintMapIssueDetail,
+  SprintMapIssueList,
   SprintMapSprintsResponse,
   TaskIssue,
   TaskReadOptions,
   TaskSprint,
 } from '@atalaya/contracts';
+import { SPRINT_MAP_PAGE_SIZE } from '@atalaya/contracts';
 import { AppError, type CachedTaskReader } from '@atalaya/core';
-import { analyzeSprint, blockEdges, linkStatuses, sprintStories, toRef } from './analysis/map.js';
+import { listIssues, type IssueFilters } from './analysis/issue-list.js';
+import {
+  analyzeSprint,
+  blockEdges,
+  holdingBlockers,
+  linkStatuses,
+  sprintStories,
+  toRef,
+  WARNING_BLOCKER_STATUS_UNKNOWN,
+} from './analysis/map.js';
 import { compareKeys } from './analysis/graph.js';
 
 const KEYS_PER_SEARCH = 100;
@@ -74,6 +85,51 @@ export async function readSprints(
   return { sprints: sprints.data, ...freshness([sprints]) };
 }
 
+/** Los sprints del tablero; un tablero mal configurado no impide ver los issues. */
+async function boardSprints(
+  reader: CachedTaskReader,
+  config: RepoConfig,
+  read: TaskReadOptions,
+): Promise<Cached<TaskSprint[]> | null> {
+  if (!config.jira?.boardId) return null;
+  try {
+    return await reader.listSprints(config, read);
+  } catch (error) {
+    if (error instanceof AppError && error.code.startsWith('JIRA_BOARD_')) return null;
+    throw error;
+  }
+}
+
+/**
+ * El listado: el proyecto entero se lee una vez (queda en la caché) y los filtros y las páginas se
+ * resuelven sobre eso, sin volver a pedir a Jira.
+ */
+export async function readIssueList(
+  reader: CachedTaskReader,
+  config: RepoConfig,
+  options: { filters: IssueFilters; page: number; read: TaskReadOptions },
+): Promise<SprintMapIssueList> {
+  const { filters, page, read } = options;
+  const search = await reader.searchIssues(config, { scope: 'project' }, read);
+  const sprints = await boardSprints(reader, config, read);
+  const { unknownBlocker, ...list } = listIssues({
+    issues: search.data.issues,
+    sprints: sprints?.data ?? [],
+    filters,
+    page,
+    pageSize: SPRINT_MAP_PAGE_SIZE,
+  });
+  return {
+    ...list,
+    pageSize: SPRINT_MAP_PAGE_SIZE,
+    warnings: [
+      ...(search.data.warnings ?? []),
+      ...(unknownBlocker ? [WARNING_BLOCKER_STATUS_UNKNOWN] : []),
+    ],
+    ...freshness(sprints ? [search, sprints] : [search]),
+  };
+}
+
 function findSprint(sprints: TaskSprint[], wanted: string): TaskSprint {
   const sprint =
     wanted === 'active'
@@ -100,11 +156,15 @@ export async function readMap(
   const search = await reader.searchIssues(config, { scope: 'sprint', sprintId: sprint.id }, read);
 
   const stories = sprintStories(search.data.issues);
-  const inside = new Set(stories.map((issue) => issue.key));
-  const outside = blockEdges(stories)
-    .flat()
-    .filter((key) => !inside.has(key));
-  const external = await readByKeys(reader, config, outside, read);
+  const inside = new Map(stories.map((issue) => [issue.key, issue.status]));
+  const linked = linkStatuses(stories);
+  // Solo lo que puede llegar a dibujarse: el resto no se pide ni genera avisos.
+  const outside = holdingBlockers(
+    blockEdges(stories),
+    new Set(inside.keys()),
+    (key) => inside.get(key) ?? linked.get(key),
+  );
+  const external = await readByKeys(reader, config, [...outside], read);
   const epicKeys = [...stories, ...external.issues.values()].flatMap(
     (issue) => issue.epicKey ?? [],
   );
@@ -135,15 +195,8 @@ async function sprintOf(
   issue: TaskIssue,
   read: TaskReadOptions,
 ): Promise<SprintMapIssueDetail['sprint']> {
-  if (issue.sprintIds.length === 0 || !config.jira?.boardId) return null;
-  let sprints: TaskSprint[];
-  try {
-    sprints = (await reader.listSprints(config, read)).data;
-  } catch (error) {
-    // Un tablero mal configurado no impide ver la historia.
-    if (error instanceof AppError && error.code.startsWith('JIRA_BOARD_')) return null;
-    throw error;
-  }
+  if (issue.sprintIds.length === 0) return null;
+  const sprints = (await boardSprints(reader, config, read))?.data ?? [];
   const mine = sprints.filter((sprint) => issue.sprintIds.includes(sprint.id));
   const chosen = mine.find((sprint) => sprint.state === 'active') ?? mine.at(-1);
   return chosen ? { id: chosen.id, name: chosen.name } : null;

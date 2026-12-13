@@ -242,7 +242,7 @@ describe('encabezado del sprint', () => {
         refreshing={false}
       />,
     );
-    await user.click(screen.getByRole('button', { name: /^Sprint/ }));
+    await user.click(screen.getByRole('button', { name: /^Sprint(?! actual)/ }));
     const names = screen.getAllByRole('option').map((option) => option.textContent);
     expect(names).toEqual([
       'Sprint activo',
@@ -266,7 +266,7 @@ describe('encabezado del sprint', () => {
         refreshing={false}
       />,
     );
-    await user.click(screen.getByRole('button', { name: /^Sprint/ }));
+    await user.click(screen.getByRole('button', { name: /^Sprint(?! actual)/ }));
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
       'Sprint activo',
       'Sprint 7 (activo)',
@@ -439,11 +439,11 @@ describe('selector de sprint si el sprint falla', () => {
     renderApp('/repos/1?tool=sprint_map');
     await screen.findByRole('heading', { name: 'Sprint 7' });
 
-    await user.click(screen.getByRole('button', { name: /^Sprint/ }));
+    await user.click(screen.getByRole('button', { name: /^Sprint(?! actual)/ }));
     await user.click(screen.getByRole('option', { name: 'Sprint 8 (próximo)' }));
     expect(await screen.findByText('No se pudo cargar el mapa del sprint')).toBeTruthy();
     // El selector está, con el sprint elegido, y desde él se vuelve al activo.
-    const picker = screen.getByRole('button', { name: /^Sprint/ });
+    const picker = screen.getByRole('button', { name: /^Sprint(?! actual)/ });
     expect(picker.textContent).toContain('Sprint 8 (próximo)');
     await user.click(picker);
     await user.click(screen.getByRole('option', { name: 'Sprint activo' }));
@@ -453,8 +453,10 @@ describe('selector de sprint si el sprint falla', () => {
   it('un sprint que la lista no trae se nombra por su id', async () => {
     const user = userEvent.setup();
     render(<SprintPicker sprints={[]} sprint="42" onSprint={() => undefined} />);
-    expect(screen.getByRole('button', { name: /^Sprint/ }).textContent).toContain('Sprint 42');
-    await user.click(screen.getByRole('button', { name: /^Sprint/ }));
+    expect(screen.getByRole('button', { name: /^Sprint(?! actual)/ }).textContent).toContain(
+      'Sprint 42',
+    );
+    await user.click(screen.getByRole('button', { name: /^Sprint(?! actual)/ }));
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
       'Sprint activo',
       'Sprint 42',

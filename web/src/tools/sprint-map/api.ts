@@ -1,6 +1,7 @@
 import {
   SprintMap,
   SprintMapIssueDetail,
+  SprintMapIssueList,
   SprintMapSprintsResponse,
   type Repo,
 } from '@atalaya/contracts';
@@ -14,6 +15,29 @@ export type RepoRef = Pick<Repo, 'owner' | 'name'>;
 const repoQuery = ({ owner, name }: RepoRef) => `repo=${encodeURIComponent(`${owner}/${name}`)}`;
 const refreshQuery = (refresh: boolean) => (refresh ? '&refresh=true' : '');
 
+/** Los filtros y la página del listado; un texto vacío o `false` no filtra. */
+export interface ListQuery {
+  status: string;
+  assignee: string;
+  epic: string;
+  sprint: string;
+  unestimated: boolean;
+  unassigned: boolean;
+  blocked: boolean;
+  q: string;
+  page: number;
+}
+
+function listParams({ page, ...filters }: ListQuery): string {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(filters)) {
+    if (value) params.set(name, String(value));
+  }
+  if (page > 1) params.set('page', String(page));
+  const text = params.toString();
+  return text ? `&${text}` : '';
+}
+
 /** Las rutas del mapa del sprint, siempre a través del gateway. Todas son de solo lectura. */
 export const sprintMapApi = {
   sprints: (repo: RepoRef, signal?: AbortSignal) =>
@@ -23,6 +47,12 @@ export const sprintMapApi = {
     apiGet(
       `${BASE}/maps?${repoQuery(repo)}&sprint=${encodeURIComponent(sprint)}${refreshQuery(refresh)}`,
       SprintMap,
+      signal,
+    ),
+  issues: (repo: RepoRef, query: ListQuery, refresh: boolean, signal?: AbortSignal) =>
+    apiGet(
+      `${BASE}/issues?${repoQuery(repo)}${listParams(query)}${refreshQuery(refresh)}`,
+      SprintMapIssueList,
       signal,
     ),
   issue: (repo: RepoRef, key: string, signal?: AbortSignal) =>

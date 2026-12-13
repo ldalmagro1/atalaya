@@ -14,14 +14,23 @@ A través del gateway, en `/api/tools/sprint_map/…`. Los schemas están en
 | `GET /sprints?repo=owner/nombre`      | `SprintMapSprintsResponse` |
 | `GET /maps?repo=owner/nombre&sprint=` | `SprintMap`                |
 | `GET /issues/:key?repo=owner/nombre`  | `SprintMapIssueDetail`     |
+| `GET /issues?repo=owner/nombre`       | `SprintMapIssueList`       |
 
 `sprint` es `active` (por defecto) o el id de un sprint. Con `refresh=true` se ignora la caché.
 `readAt` dice cuándo se leyó de Jira y `stale` que Jira no respondió y se entregó lo guardado.
 
+El listado (`GET /issues`) trae las historias, tareas y bugs de todo el proyecto, en el orden de
+Jira y de a 25 (`page`). Se filtra con `status` (nombre del estado), `assignee` (id), `epic`
+(clave), `sprint` (id o `none`), `unestimated`, `unassigned`, `blocked` (`true`) y `q`, que busca
+en la clave, el título y la descripción sin distinguir mayúsculas ni tildes. Todos se combinan.
+El proyecto se lee una vez y queda en la caché: filtrar y paginar no vuelve a pedirlo a Jira.
+`options` trae los valores posibles de cada filtro.
+
 ## Cómo se calcula
 
-- **Nodos:** historias, tareas y bugs del sprint (sin épicas ni subtareas). Un bloqueo hacia fuera
-  del sprint aparece como nodo externo; si es de otro proyecto de Jira, sin título. Su estado sale
+- **Nodos:** historias, tareas y bugs del sprint (sin épicas ni subtareas). De fuera del sprint
+  solo se dibuja lo que frena: algo sin terminar que bloquea a una historia sin terminar. Aparece
+  como nodo externo; si es de otro proyecto de Jira, sin título. Su estado sale
   del vínculo; si no se conoce, cuenta como pendiente (`warnings`: `BLOCKER_STATUS_UNKNOWN`).
 - **Bloqueada:** sin terminar y con un bloqueo directo sin terminar.
 - **Camino crítico:** la cadena con más trabajo pendiente, precedida por las historias terminadas

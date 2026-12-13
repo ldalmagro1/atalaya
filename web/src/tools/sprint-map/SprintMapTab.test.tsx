@@ -237,7 +237,7 @@ describe('mapa del sprint', () => {
           }),
         ),
     });
-    await user.click(screen.getByRole('button', { name: /^Sprint/ }));
+    await user.click(screen.getByRole('button', { name: /^Sprint(?! actual)/ }));
     await user.click(screen.getByRole('option', { name: 'Sprint 8 (próximo)' }));
     expect(await screen.findByRole('heading', { name: 'Sprint 8' })).toBeTruthy();
   });
