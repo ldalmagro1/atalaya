@@ -279,21 +279,37 @@ describe('bloqueos hacia fuera del sprint', () => {
     expect(only.actions.recommendation.unblockKey).toBeNull();
   });
 
-  it('un bloqueo terminado según el vínculo no frena, aunque no se pueda leer', () => {
+  it('un bloqueo terminado según el vínculo no frena ni se dibuja', () => {
     const blocked = story('DEMO-1');
     blocked.links = [
       { type: 'is_blocked_by', key: 'OTRO-1', status: { name: 'Done', category: 'done' } },
     ];
     const done = analyze([blocked]);
     expect(done.actions).toMatchObject({ blocked: [], ready: ['DEMO-1'] });
-    expect(node(done, 'OTRO-1')).toMatchObject({ phase: 'done', title: null });
+    expect(done.nodes.map((candidate) => candidate.key)).toEqual(['DEMO-1']);
+    expect(done.edges).toEqual([]);
+    expect(done.criticalPath).toBeNull();
     expect(done.warnings).toEqual([]);
   });
 
-  it('marca bloqueado a un externo que espera por una historia del sprint', () => {
+  it('no dibuja lo de fuera que solo espera por el sprint', () => {
     const waiting = analyze([story('DEMO-1', { blocks: ['DEMO-90'] })], 2, [story('DEMO-90')]);
-    expect(node(waiting, 'DEMO-90').blocked).toBe(true);
-    expect(waiting.actions.blocked).toEqual([]);
+    expect(waiting.nodes.map((candidate) => candidate.key)).toEqual(['DEMO-1']);
+    expect(waiting.edges).toEqual([]);
+  });
+
+  it('no dibuja un bloqueo de fuera sobre una historia ya terminada', () => {
+    const closed = analyze([story('DEMO-1', { status: 'Done', blockedBy: ['DEMO-90'] })], 2, [
+      story('DEMO-90'),
+    ]);
+    expect(closed.nodes.map((candidate) => candidate.key)).toEqual(['DEMO-1']);
+  });
+
+  it('conserva el ciclo con una historia de fuera que frena', () => {
+    const loop = analyze([story('DEMO-1', { blocks: ['DEMO-90'], blockedBy: ['DEMO-90'] })], 2, [
+      story('DEMO-90'),
+    ]);
+    expect(loop.cycles).toEqual([['DEMO-1', 'DEMO-90']]);
   });
 
   it('épicas, subtareas y relaciones hacia fuera no son nodos', () => {

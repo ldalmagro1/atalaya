@@ -67,6 +67,25 @@ export function blockEdges(stories: TaskIssue[]): Edge[] {
   return [...edges.values()];
 }
 
+/**
+ * De fuera del sprint solo se dibuja lo que frena: algo sin terminar (o de estado desconocido) que
+ * bloquea a una historia sin terminar. Lo ya terminado y lo que espera por el sprint quedan afuera.
+ */
+function drawnBlocks(
+  edges: Edge[],
+  inside: Map<string, TaskIssue>,
+  statusOf: (key: string) => TaskStatus | undefined,
+): Edge[] {
+  const pending = (key: string) => statusOf(key)?.category !== 'done';
+  const holding = new Set(
+    edges
+      .filter(([from, to]) => !inside.has(from) && inside.has(to) && pending(from) && pending(to))
+      .map(([from]) => from),
+  );
+  const drawn = (key: string) => inside.has(key) || holding.has(key);
+  return edges.filter(([from, to]) => drawn(from) && drawn(to));
+}
+
 /** «Relacionada con» solo se dibuja entre historias del sprint, una vez por par. */
 function relatedEdges(stories: TaskIssue[]): Edge[] {
   const inside = new Set(stories.map((issue) => issue.key));
@@ -85,7 +104,10 @@ export function analyzeSprint(input: MapInput): MapAnalysis {
   const { sprint, related, threshold, now } = input;
   const stories = sprintStories(input.issues);
   const inside = new Map(stories.map((issue) => [issue.key, issue]));
-  const blocks = blockEdges(stories);
+  const issueOf = (key: string) => inside.get(key) ?? related.get(key);
+  const linked = linkStatuses(stories);
+  const statusOf = (key: string) => issueOf(key)?.status ?? linked.get(key);
+  const blocks = drawnBlocks(blockEdges(stories), inside, statusOf);
   const keys = [...new Set([...inside.keys(), ...blocks.flat()])];
 
   const graph = buildGraph(keys, blocks);
@@ -94,9 +116,6 @@ export function analyzeSprint(input: MapInput): MapAnalysis {
   const cycles = condensed.members.filter((members) => members.length > 1);
   const header = buildHeader(sprint, stories, now);
 
-  const issueOf = (key: string) => inside.get(key) ?? related.get(key);
-  const linked = linkStatuses(stories);
-  const statusOf = (key: string) => issueOf(key)?.status ?? linked.get(key);
   const weight = (key: string) => (header.unit === 'points' ? (issueOf(key)?.points ?? 0) : 1);
   const path = criticalPath({
     condensed,
