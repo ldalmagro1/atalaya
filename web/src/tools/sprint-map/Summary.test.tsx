@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SprintSummaryLatest } from '@atalaya/contracts';
@@ -198,6 +198,43 @@ describe('resumen del sprint', () => {
 
     expect(await screen.findByRole('button', { name: GENERATE })).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull());
+  });
+});
+
+describe('resumen del sprint: casos de la revisión', () => {
+  it('con el panel de una historia abierto, el botón lo reemplaza por el diálogo', async () => {
+    const user = userEvent.setup();
+    await openMap();
+    const button = await screen.findByRole('button', { name: GENERATE });
+    await user.click(document.querySelector<HTMLElement>('[data-node-key="DEMO-2"]')!);
+    const panel = () => screen.queryByRole('dialog', { name: 'Detalle de DEMO-2' });
+    expect(panel()).toBeTruthy();
+
+    // Apretar el botón no cierra el panel: la página no se corre antes del click.
+    fireEvent.mouseDown(button);
+    expect(panel()).toBeTruthy();
+
+    // Con el teclado no hay `mousedown`: el panel se cierra igual.
+    button.focus();
+    await user.keyboard('{Enter}');
+    expect(panel()).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Generar resumen del Sprint 7' })).toBeTruthy();
+  });
+
+  it('si falla una nueva consulta, avisa aunque conserve la anterior', async () => {
+    const user = userEvent.setup();
+    let fails = false;
+    await openMap(NO_SUMMARY, {
+      [`GET ${latestUrl()}`]: () =>
+        fails ? apiError(502, 'TOOL_UNAVAILABLE') : jsonResponse(NO_SUMMARY),
+    });
+    await user.click(await screen.findByRole('button', { name: GENERATE }));
+
+    fails = true;
+    await user.click(within(dialog()).getByRole('button', { name: 'Cerrar' }));
+
+    expect(await screen.findByText('No se pudo consultar el resumen del sprint.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: GENERATE })).toBeTruthy();
   });
 });
 

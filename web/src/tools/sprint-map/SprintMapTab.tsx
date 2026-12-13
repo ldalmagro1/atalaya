@@ -167,17 +167,25 @@ export function SprintMapTab({ repo }: { repo: Repo }) {
           refreshing={state.refreshing}
           action={
             summary.latest && (
-              <Button onClick={() => setSummaryOpen(true)}>
+              // El diálogo reemplaza al panel. Se cierra en el click y no en el `mousedown`: si la
+              // página se corriera antes, el botón se movería y el click se perdería.
+              <Button
+                data-keep-detail
+                onClick={() => {
+                  if (storyKey) setFocus(null);
+                  setSummaryOpen(true);
+                }}
+              >
                 {summary.latest.summary ? 'Ver resumen' : 'Generar resumen del sprint con Claude'}
               </Button>
             )
           }
         />
-        {!summary.latest && summary.error && (
+        {summary.error && (
           <Notice
             variant="warning"
             action={
-              <Button variant="secondary" onClick={summary.reload}>
+              <Button variant="secondary" data-keep-detail onClick={summary.reload}>
                 Reintentar
               </Button>
             }

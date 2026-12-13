@@ -734,6 +734,7 @@ Corrige un fallo de ATAL-94 descubierto al instalarlo en `C:\atalaya-prod` (deta
 - **Keys clicables (elegido por Lucas).** Las conocidas (historias del resumen, las que entraron o salieron y las citadas en riesgos y sugerencias) son botones dentro del texto del resumen y de cada detalle; las que un riesgo o sugerencia cita y su detalle no nombra van debajo. El código y los enlaces no se tocan. Lo hace un complemento propio de remark en `MarkdownView`, sin dependencias nuevas ni HTML.
 - **Una key cierra el diálogo (elegido por Lucas)** y abre el panel de la historia.
 - **Lista de cambios.** Key y título; los puntos solo de las que entraron, que salen del mapa. De las que salieron el servicio no guarda puntos ni su destino.
-- **Si la consulta del resumen falla,** en lugar del botón hay un aviso con «Reintentar» y el mapa sigue igual. Se consulta al leer el mapa y al cerrar el diálogo.
+- **Si la consulta del resumen falla,** hay un aviso con «Reintentar» y el mapa sigue igual. Sin datos previos no se muestra el botón; si ya los había, se conserva (revisión del PR). Se consulta al leer el mapa y al cerrar el diálogo.
+- **Abrir el resumen cierra el panel de la historia (revisión del PR).** Se cierra en el click del botón, no en el `mousedown`, porque al correrse la página el click se perdía.
 - **`CopyText` pasó a `web/src/components/`,** porque una herramienta de la web no puede importar de otra.
 - **Sin dependencias nuevas.**
