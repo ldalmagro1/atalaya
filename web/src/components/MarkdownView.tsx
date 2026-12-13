@@ -2,6 +2,7 @@ import { createContext, useContext, type ComponentPropsWithoutRef } from 'react'
 import Markdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Checkbox } from './Checkbox';
+import { KeyButton, remarkIssueKeys, type KeyLinks } from './issueKeys';
 
 /** react-markdown pasa `node` a cada componente; no debe llegar al DOM como atributo. */
 function withoutNode<T extends { node?: unknown }>(props: T): Omit<T, 'node'> {
@@ -41,6 +42,7 @@ export function MarkdownView({
   imagesAsLinks = repoUrl !== undefined,
   italicCode = false,
   taskCheckboxes = false,
+  keyLinks,
 }: {
   children: string;
   /** Para texto de un tercero o de un modelo: no se descarga ninguna imagen. */
@@ -50,6 +52,8 @@ export function MarkdownView({
    * defecto no: un texto de un PR o de un archivo conserva el aspecto de siempre.
    */
   taskCheckboxes?: boolean;
+  /** Las claves de issues conocidas que aparezcan en el texto se vuelven botones. */
+  keyLinks?: KeyLinks;
   /** El código en línea en cursiva y con la fuente del texto; los bloques no cambian. */
   italicCode?: boolean;
   /**
@@ -65,7 +69,7 @@ export function MarkdownView({
       }`}
     >
       <Markdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={keyLinks ? [remarkGfm, remarkIssueKeys(keyLinks.keys)] : [remarkGfm]}
         skipHtml={repoUrl !== undefined}
         urlTransform={(url) => {
           const safe = defaultUrlTransform(url);
@@ -77,6 +81,11 @@ export function MarkdownView({
           ...(imagesAsLinks && { img: ImageAsLink }),
           a: (props) => {
             const { children, ...rest } = withoutNode(props);
+            // La marca solo la pone `remarkIssueKeys`: el texto no puede traer atributos.
+            const issueKey = (rest as Record<string, unknown>)['data-issue-key'];
+            if (keyLinks && typeof issueKey === 'string') {
+              return <KeyButton issueKey={issueKey} onKey={keyLinks.onKey} />;
+            }
             return (
               <a {...rest} target="_blank" rel="noopener noreferrer" className={linkClass}>
                 <InsideLink.Provider value>{children}</InsideLink.Provider>

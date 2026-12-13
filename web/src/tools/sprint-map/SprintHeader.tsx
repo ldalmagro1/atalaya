@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { SprintMap, TaskSprint } from '@atalaya/contracts';
 import { businessDays, formatRange } from './format';
 import { SprintPicker } from './SprintPicker';
@@ -8,12 +9,15 @@ export function SprintHeader({
   sprint,
   onSprint,
   refreshing,
+  action,
 }: {
   header: SprintMap['header'];
   sprints: TaskSprint[];
   sprint: string;
   onSprint: (sprint: string) => void;
   refreshing: boolean;
+  /** El botón principal, a la derecha del selector. */
+  action?: ReactNode;
 }) {
   const range = formatRange(header.sprint.startDate, header.sprint.endDate);
   const measure = header.unit === 'points' && header.points ? header.points : header.issues;
@@ -50,14 +54,14 @@ export function SprintHeader({
             {refreshing && ' · Actualizando desde Jira…'}
           </span>
         </div>
-        <div className="flex flex-none items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <SprintPicker
             sprints={sprints}
             sprint={sprint}
             onSprint={onSprint}
             name={header.sprint.name}
           />
-          {/* Aquí va «Generar resumen con Claude» (ATAL-80). */}
+          {action}
         </div>
       </div>
       <div

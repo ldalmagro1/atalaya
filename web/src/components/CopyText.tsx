@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button } from '../../components/Button';
+import { Button } from './Button';
 
 /** Un texto para pegar en Claude Code, con su botón de copiar. */
 export function CopyText({
