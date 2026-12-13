@@ -3,6 +3,7 @@ import {
   SprintMapIssueDetail,
   SprintMapIssueList,
   SprintMapSprintsResponse,
+  SprintSummaryLatest,
   type Repo,
 } from '@atalaya/contracts';
 import { apiGet } from '../../api/client';
@@ -53,6 +54,13 @@ export const sprintMapApi = {
     apiGet(
       `${BASE}/issues?${repoQuery(repo)}${listParams(query)}${refreshQuery(refresh)}`,
       SprintMapIssueList,
+      signal,
+    ),
+  /** El último resumen guardado del sprint y las historias que entraron o salieron desde entonces. */
+  latestSummary: (repo: RepoRef, sprintId: string, signal?: AbortSignal) =>
+    apiGet(
+      `${BASE}/summaries/latest?${repoQuery(repo)}&sprint=${encodeURIComponent(sprintId)}`,
+      SprintSummaryLatest,
       signal,
     ),
   issue: (repo: RepoRef, key: string, signal?: AbortSignal) =>

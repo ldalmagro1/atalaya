@@ -72,6 +72,9 @@ alcance), no su avance. Lo escribe Claude desde su sesión; el servicio no llama
   compara su conjunto con la última instantánea: `added` y `removed` traen las historias que
   entraron o salieron, y `changed` es `true` si hay alguna. Cambios de estado, puntos o
   responsable no cuentan.
+- En la web, el botón del encabezado del sprint abre el diálogo del resumen: cómo pedirlo si no
+  hay, el último guardado y, si el sprint cambió, qué entró y qué salió. La web solo da el texto
+  para pegar en Claude Code.
 
 ## Conexión con Jira
 

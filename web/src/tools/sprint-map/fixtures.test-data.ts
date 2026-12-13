@@ -8,6 +8,8 @@ export const REPO = 'repo=octo-ejemplo%2Fdemo';
 export const MAP_URL = `${API}/maps?${REPO}&sprint=active`;
 export const MAP_REFRESH_URL = `${MAP_URL}&refresh=true`;
 export const SPRINTS_URL = `${API}/sprints?${REPO}`;
+export const latestUrl = (sprintId = '7') => `${API}/summaries/latest?${REPO}&sprint=${sprintId}`;
+export const NO_SUMMARY = { summary: null, changed: false, added: [], removed: [] };
 export const issueUrl = (key: string) => `${API}/issues/${key}?${REPO}`;
 
 export const minutesAgo = (minutes: number) =>
@@ -190,6 +192,8 @@ export function sprintMapGateway(routes: Routes = {}, settings: object = {}) {
         readAt: minutesAgo(1),
         stale: false,
       }),
+    [`GET ${latestUrl()}`]: () => jsonResponse(NO_SUMMARY),
+    [`GET ${latestUrl('8')}`]: () => jsonResponse(NO_SUMMARY),
     [`GET ${issueUrl('DEMO-1')}`]: () => jsonResponse(fakeDetail('DEMO-1')),
     [`GET ${issueUrl('DEMO-2')}`]: () => jsonResponse(fakeDetail('DEMO-2')),
     ...routes,

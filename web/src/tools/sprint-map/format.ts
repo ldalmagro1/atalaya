@@ -30,6 +30,16 @@ export const formatDate = (iso: string): string => {
   return Number.isNaN(date.getTime()) ? iso : fullDate.format(date).replace(/\./g, '');
 };
 
+const clock = new Intl.DateTimeFormat('es', { hour: '2-digit', minute: '2-digit' });
+
+/** «Hoy, 10:15» o «4 dic 2026, 10:15». */
+export function formatSavedAt(iso: string, now: number): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  const today = date.toDateString() === new Date(now).toDateString();
+  return `${today ? 'Hoy' : formatDate(iso)}, ${clock.format(date)}`;
+}
+
 /** «1 al 14 de diciembre» o «28 nov al 11 dic», según el mes. */
 export function formatRange(start: string | null, end: string | null): string | null {
   const from = start === null ? null : new Date(start);

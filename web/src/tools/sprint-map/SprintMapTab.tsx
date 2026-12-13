@@ -16,7 +16,9 @@ import { TOOL_ID } from './paths';
 import { SprintHeader } from './SprintHeader';
 import { ACTIVE_SPRINT, SprintPicker } from './SprintPicker';
 import { StoryPanel } from './StoryPanel';
+import { SummaryModal } from './SummaryModal';
 import { useSprintMap } from './useSprintMap';
+import { useSummary } from './useSummary';
 import { ViewSwitch, type View } from './ViewSwitch';
 
 const LIST_LABEL: Record<ActionList, string> = {
@@ -59,6 +61,13 @@ export function SprintMapTab({ repo }: { repo: Repo }) {
   };
 
   const map = state.status === 'ready' ? state.map : null;
+  const summary = useSummary(repo, map?.header.sprint.id ?? null, map?.readAt ?? null);
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  // Al cerrar se vuelve a consultar: Claude pudo guardar un resumen mientras estaba abierto.
+  const closeSummary = () => {
+    setSummaryOpen(false);
+    summary.reload();
+  };
   const nodes = useMemo(() => new Map((map?.nodes ?? []).map((node) => [node.key, node])), [map]);
   const highlight = useMemo(() => (map ? highlighted(map, focus) : null), [map, focus]);
   const storyKey = focus?.kind === 'story' ? focus.key : null;
@@ -156,7 +165,26 @@ export function SprintMapTab({ repo }: { repo: Repo }) {
           sprint={sprint}
           onSprint={changeSprint}
           refreshing={state.refreshing}
+          action={
+            summary.latest && (
+              <Button onClick={() => setSummaryOpen(true)}>
+                {summary.latest.summary ? 'Ver resumen' : 'Generar resumen del sprint con Claude'}
+              </Button>
+            )
+          }
         />
+        {!summary.latest && summary.error && (
+          <Notice
+            variant="warning"
+            action={
+              <Button variant="secondary" onClick={summary.reload}>
+                Reintentar
+              </Button>
+            }
+          >
+            No se pudo consultar el resumen del sprint.
+          </Notice>
+        )}
         {state.refreshFailed && (
           <Notice variant="warning">
             No se pudo actualizar desde Jira: se muestra la última lectura guardada.
@@ -191,6 +219,20 @@ export function SprintMapTab({ repo }: { repo: Repo }) {
           <RisksCard map={current} />
         </section>
       </div>
+      {summaryOpen && summary.latest && (
+        <SummaryModal
+          latest={summary.latest}
+          sprintName={current.header.sprint.name}
+          pointsOf={(key) => nodes.get(key)?.points ?? null}
+          repo={`${repo.owner}/${repo.name}`}
+          sprint={sprint}
+          onKey={(key) => {
+            closeSummary();
+            openStory(key);
+          }}
+          onClose={closeSummary}
+        />
+      )}
       {storyKey && (
         <StoryPanel
           repo={repo}

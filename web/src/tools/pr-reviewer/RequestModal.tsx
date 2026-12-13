@@ -9,7 +9,7 @@ import { Spinner } from '../../components/Spinner';
 import { fieldClass } from '../../components/fieldClass';
 import { useAsync } from '../../hooks/useAsync';
 import { reviewerApi } from './api';
-import { CopyText } from './CopyText';
+import { CopyText } from '../../components/CopyText';
 import { formatNumber } from './format';
 import { focusChars, requestTexts } from './requestText';
 import { LoadError, linkClass } from './shared';
