@@ -42,6 +42,7 @@ const fakeList = (rest: Partial<SprintMapIssueList> = {}): SprintMapIssueList =>
     epics: [{ key: 'DEMO-9', title: 'Matriz de trazabilidad' }],
     sprints: [fakeMap().header.sprint],
   },
+  blockedKeys: ['DEMO-3'],
   warnings: [],
   readAt: minutesAgo(1),
   stale: false,
@@ -143,6 +144,27 @@ describe('listado del proyecto', () => {
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'DEMO-2' }));
+  });
+
+  it('marca bloqueada en el detalle una historia que no está en la página', async () => {
+    const { user } = await openList(listRoute('', fakeList({ blockedKeys: ['DEMO-3'] })));
+    await screen.findByRole('table');
+
+    await user.click(screen.getByRole('button', { name: 'DEMO-2' }));
+    const panel = await screen.findByRole('dialog', { name: 'Detalle de DEMO-2' });
+    // DEMO-3 figura en sus vínculos como bloqueada aunque se filtre o cambie de página.
+    expect(await within(panel).findByText('Bloqueada')).toBeTruthy();
+  });
+
+  it('deja el foco en el selector al cambiar de vista con el teclado', async () => {
+    const { user } = await openList();
+    await screen.findByRole('table');
+    const pressed = () => screen.getByRole('button', { name: 'Listado' });
+    expect(document.activeElement).toBe(pressed());
+
+    screen.getByRole('button', { name: 'Sprint actual' }).focus();
+    await user.keyboard('{Enter}');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Sprint actual' }));
   });
 
   it('vuelve a leer de Jira si la lectura es vieja y también con «Actualizar»', async () => {

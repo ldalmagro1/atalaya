@@ -205,6 +205,8 @@ export const SprintMapIssueList = z.object({
   page: z.number().int().positive(),
   pageSize: z.number().int().positive(),
   options: SprintMapListOptions,
+  /** Las bloqueadas de todo el proyecto: el detalle puede abrir una que no está en la página. */
+  blockedKeys: keys,
   warnings: z.array(z.string()),
   readAt,
   stale: z.boolean(),

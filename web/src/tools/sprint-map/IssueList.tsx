@@ -226,7 +226,10 @@ export function IssueList({ repo, query, onQuery, staleAfterMinutes, toolbarStar
       ?.focus();
   }, []);
 
-  const rows = new Map((data?.issues ?? []).map((issue) => [issue.key, issue]));
+  // Lo bloqueado de todo el proyecto, no solo de la página; el color sale del estado de Jira.
+  const blocked = new Map(
+    (data?.blockedKeys ?? []).map((key) => [key, { blocked: true, phase: null }]),
+  );
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
   return (
@@ -327,7 +330,7 @@ export function IssueList({ repo, query, onQuery, staleAfterMinutes, toolbarStar
         <StoryPanel
           repo={repo}
           storyKey={selected}
-          nodes={rows}
+          nodes={blocked}
           onOpen={setSelected}
           onClose={closePanel}
         />

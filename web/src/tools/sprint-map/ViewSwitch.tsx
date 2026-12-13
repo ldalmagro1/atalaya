@@ -9,6 +9,7 @@ const VIEWS: { value: View; label: string }[] = [
 export function ViewSwitch({ view, onView }: { view: View; onView: (view: View) => void }) {
   return (
     <div
+      data-view-switch
       role="group"
       aria-label="Vista"
       className="flex overflow-hidden rounded-xl border border-background-300"

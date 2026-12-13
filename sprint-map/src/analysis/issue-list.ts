@@ -33,16 +33,23 @@ const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLo
 const assigneeOf = (issue: TaskIssue): SprintMapAssignee | null =>
   issue.assignee ? { ...issue.assignee, initials: initials(issue.assignee.name) } : null;
 
-/** Las que tienen un bloqueo directo sin terminar, con la misma regla que el mapa. */
-function blockedKeys(all: TaskIssue[], stories: TaskIssue[]): Set<string> {
+/**
+ * Las que tienen un bloqueo directo sin terminar, con la misma regla que el mapa: uno de estado
+ * desconocido cuenta como pendiente y `unknown` lo dice.
+ */
+function blocking(all: TaskIssue[], stories: TaskIssue[]) {
   const known = new Map(all.map((issue) => [issue.key, issue.status]));
   const linked = linkStatuses(stories);
-  const pending = (key: string) => (known.get(key) ?? linked.get(key))?.category !== 'done';
-  return new Set(
-    blockEdges(stories)
-      .filter(([from, to]) => pending(from) && pending(to))
-      .map(([, to]) => to),
-  );
+  const statusOf = (key: string) => known.get(key) ?? linked.get(key);
+  const pending = (key: string) => statusOf(key)?.category !== 'done';
+  const edges = blockEdges(stories).filter(([from, to]) => pending(from) && pending(to));
+  // `to` puede ser algo de fuera del listado: solo interesan las historias.
+  const listed = new Set(stories.map((issue) => issue.key));
+  const own = edges.filter(([, to]) => listed.has(to));
+  return {
+    blocked: new Set(own.map(([, to]) => to)),
+    unknown: own.some(([from]) => !statusOf(from)),
+  };
 }
 
 function matches(
@@ -101,10 +108,18 @@ export function listIssues(input: {
   filters: IssueFilters;
   page: number;
   pageSize: number;
-}): { issues: SprintMapListItem[]; total: number; page: number; options: SprintMapListOptions } {
+}): {
+  issues: SprintMapListItem[];
+  total: number;
+  page: number;
+  options: SprintMapListOptions;
+  /** Las bloqueadas de todo el proyecto, estén o no en la página. */
+  blockedKeys: string[];
+  unknownBlocker: boolean;
+} {
   const { filters, pageSize } = input;
   const stories = sprintStories(input.issues);
-  const blocked = blockedKeys(input.issues, stories);
+  const { blocked, unknown } = blocking(input.issues, stories);
   const text = fold(filters.q?.trim() ?? '');
   const found = stories.filter((issue) => matches(issue, filters, blocked, text));
   const page = Math.min(input.page, Math.max(1, Math.ceil(found.length / pageSize)));
@@ -121,5 +136,7 @@ export function listIssues(input: {
     total: found.length,
     page,
     options: options(input.issues, stories, input.sprints),
+    blockedKeys: [...blocked].sort(compareKeys),
+    unknownBlocker: unknown,
   };
 }

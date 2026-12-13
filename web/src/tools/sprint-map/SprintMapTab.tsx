@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { SprintMapSettings, type Repo, type TaskSprint } from '@atalaya/contracts';
 import { describeApiError } from '../../api/errorMessages';
 import { Button } from '../../components/Button';
@@ -92,7 +92,16 @@ export function SprintMapTab({ repo }: { repo: Repo }) {
         ? `${LIST_LABEL[focus.list]}: ${highlight.size} resaltadas.`
         : null;
 
+  // Cada vista monta su propia barra: tras cambiar, el foco vuelve al botón elegido.
+  const switched = useRef(false);
+  useLayoutEffect(() => {
+    if (!switched.current) return;
+    switched.current = false;
+    document.querySelector<HTMLElement>('[data-view-switch] [aria-pressed="true"]')?.focus();
+  }, [view]);
   const changeView = (next: View) => {
+    if (next === view) return;
+    switched.current = true;
     setView(next);
     setFocus(null);
   };

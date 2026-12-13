@@ -12,7 +12,15 @@ import type {
 import { SPRINT_MAP_PAGE_SIZE } from '@atalaya/contracts';
 import { AppError, type CachedTaskReader } from '@atalaya/core';
 import { listIssues, type IssueFilters } from './analysis/issue-list.js';
-import { analyzeSprint, blockEdges, linkStatuses, sprintStories, toRef } from './analysis/map.js';
+import {
+  analyzeSprint,
+  blockEdges,
+  holdingBlockers,
+  linkStatuses,
+  sprintStories,
+  toRef,
+  WARNING_BLOCKER_STATUS_UNKNOWN,
+} from './analysis/map.js';
 import { compareKeys } from './analysis/graph.js';
 
 const KEYS_PER_SEARCH = 100;
@@ -104,7 +112,7 @@ export async function readIssueList(
   const { filters, page, read } = options;
   const search = await reader.searchIssues(config, { scope: 'project' }, read);
   const sprints = await boardSprints(reader, config, read);
-  const list = listIssues({
+  const { unknownBlocker, ...list } = listIssues({
     issues: search.data.issues,
     sprints: sprints?.data ?? [],
     filters,
@@ -114,7 +122,10 @@ export async function readIssueList(
   return {
     ...list,
     pageSize: SPRINT_MAP_PAGE_SIZE,
-    warnings: search.data.warnings ?? [],
+    warnings: [
+      ...(search.data.warnings ?? []),
+      ...(unknownBlocker ? [WARNING_BLOCKER_STATUS_UNKNOWN] : []),
+    ],
     ...freshness(sprints ? [search, sprints] : [search]),
   };
 }
@@ -145,11 +156,15 @@ export async function readMap(
   const search = await reader.searchIssues(config, { scope: 'sprint', sprintId: sprint.id }, read);
 
   const stories = sprintStories(search.data.issues);
-  const inside = new Set(stories.map((issue) => issue.key));
-  const outside = blockEdges(stories)
-    .flat()
-    .filter((key) => !inside.has(key));
-  const external = await readByKeys(reader, config, outside, read);
+  const inside = new Map(stories.map((issue) => [issue.key, issue.status]));
+  const linked = linkStatuses(stories);
+  // Solo lo que puede llegar a dibujarse: el resto no se pide ni genera avisos.
+  const outside = holdingBlockers(
+    blockEdges(stories),
+    new Set(inside.keys()),
+    (key) => inside.get(key) ?? linked.get(key),
+  );
+  const external = await readByKeys(reader, config, [...outside], read);
   const epicKeys = [...stories, ...external.issues.values()].flatMap(
     (issue) => issue.epicKey ?? [],
   );

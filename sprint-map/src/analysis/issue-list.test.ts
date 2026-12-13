@@ -54,6 +54,24 @@ describe('listado de issues', () => {
     expect(keys({ q: ' revision ' })).toEqual(['DEMO-2']);
   });
 
+  it('entrega las bloqueadas de todo el proyecto aunque no estén en la página', () => {
+    expect(list({ q: 'nada' }).blockedKeys).toEqual(['DEMO-3']);
+  });
+
+  it('avisa cuando cuenta como pendiente un bloqueo que no conoce', () => {
+    const unknown = (status: 'To Do' | 'Done') =>
+      listIssues({
+        issues: [story('DEMO-1', { status, blockedBy: ['OTRO-1'] })],
+        sprints: [],
+        filters: {},
+        page: 1,
+        pageSize: 25,
+      }).unknownBlocker;
+    expect(unknown('To Do')).toBe(true);
+    expect(unknown('Done')).toBe(false);
+    expect(list().unknownBlocker).toBe(false);
+  });
+
   it('pagina y, si la página ya no existe, entrega la última', () => {
     expect(list({}, 2, 3)).toMatchObject({ total: 4, page: 2, issues: [{ key: 'DEMO-4' }] });
     expect(list({}, 9, 3)).toMatchObject({ page: 2 });

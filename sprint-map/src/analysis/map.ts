@@ -71,17 +71,25 @@ export function blockEdges(stories: TaskIssue[]): Edge[] {
  * De fuera del sprint solo se dibuja lo que frena: algo sin terminar (o de estado desconocido) que
  * bloquea a una historia sin terminar. Lo ya terminado y lo que espera por el sprint quedan afuera.
  */
+export function holdingBlockers(
+  edges: Edge[],
+  inside: ReadonlySet<string>,
+  statusOf: (key: string) => TaskStatus | undefined,
+): Set<string> {
+  const pending = (key: string) => statusOf(key)?.category !== 'done';
+  return new Set(
+    edges
+      .filter(([from, to]) => !inside.has(from) && inside.has(to) && pending(from) && pending(to))
+      .map(([from]) => from),
+  );
+}
+
 function drawnBlocks(
   edges: Edge[],
   inside: Map<string, TaskIssue>,
   statusOf: (key: string) => TaskStatus | undefined,
 ): Edge[] {
-  const pending = (key: string) => statusOf(key)?.category !== 'done';
-  const holding = new Set(
-    edges
-      .filter(([from, to]) => !inside.has(from) && inside.has(to) && pending(from) && pending(to))
-      .map(([from]) => from),
-  );
+  const holding = holdingBlockers(edges, new Set(inside.keys()), statusOf);
   const drawn = (key: string) => inside.has(key) || holding.has(key);
   return edges.filter(([from, to]) => drawn(from) && drawn(to));
 }
