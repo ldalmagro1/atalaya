@@ -1,11 +1,20 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { defaultRepoConfig, JiraConfig, SprintMapIssueList, type Repo } from '@atalaya/contracts';
+import {
+  defaultRepoConfig,
+  JiraConfig,
+  MCP_ACCESS_VALUES,
+  serviceMcpSchema,
+  SprintMapIssueList,
+  SprintSummaryLatest,
+  type Repo,
+} from '@atalaya/contracts';
 import { INTERNAL_TOKEN_HEADER, openDatabase, type Db } from '@atalaya/core';
 import { buildApp } from './app.js';
 import { migrate } from './db.js';
 import { createGatewayClient } from './gateway-client.js';
 import { createJiraAccess } from './jira.js';
 import { SnapshotStore } from './snapshots.js';
+import { SummaryStore } from './summaries/store.js';
 
 const TOKEN = 't'.repeat(32);
 const API_TOKEN = 'valor-api-de-prueba';
@@ -165,7 +174,16 @@ function setup(world: World = {}) {
     const response = await app.inject({ url, headers: { [INTERNAL_TOKEN_HEADER]: TOKEN } });
     return { status: response.statusCode, body: response.json(), text: response.body };
   };
-  return { app, db, get, calls, logs };
+  const call = async (name: string, args: Record<string, unknown>) => {
+    const response = await app.inject({
+      method: 'POST',
+      url: `/internal/mcp/tools/${name}`,
+      headers: { [INTERNAL_TOKEN_HEADER]: TOKEN },
+      payload: { arguments: args },
+    });
+    return { status: response.statusCode, body: response.json() };
+  };
+  return { app, db, get, call, calls, logs };
 }
 
 describe('servicio del mapa', () => {
@@ -364,5 +382,228 @@ describe('conexión con Jira', () => {
     status = 503;
     const second = await get('/maps?repo=ejemplo/repo&refresh=true');
     expect(second.body).toMatchObject({ stale: true, readAt: first.body.readAt });
+  });
+});
+
+const status = (name: string, key: 'new' | 'indeterminate' | 'done') => ({
+  status: { name, statusCategory: { key } },
+});
+const person = (name: string) => ({ assignee: { accountId: name, displayName: name } });
+
+/** DEMO-1 (terminada) bloquea a tres historias en curso o pendientes. */
+const SUMMARY_SPRINT = () => [
+  raw(
+    'DEMO-1',
+    ['DEMO-2', 'DEMO-3', 'DEMO-4'].map((key) => blocks('outwardIssue', key)),
+    {
+      ...status('Done', 'done'),
+      ...person('Ana Pérez'),
+    },
+  ),
+  raw('DEMO-2', [blocks('inwardIssue', 'DEMO-1')], status('In Progress', 'indeterminate')),
+  raw('DEMO-3', [blocks('inwardIssue', 'DEMO-1')]),
+  raw('DEMO-4', [blocks('inwardIssue', 'DEMO-1')]),
+];
+
+const SUMMARY = {
+  repo: 'ejemplo/repo',
+  sprintId: '7',
+  reportedModel: 'modelo-de-prueba',
+  summary: 'El sprint entrega el mapa; DEMO-1 abre el camino.',
+  risks: [
+    {
+      title: 'Cuello de botella',
+      detail: 'Tres historias esperan a DEMO-1.',
+      issueKeys: ['DEMO-1', 'DEMO-2'],
+    },
+  ],
+  suggestions: [{ title: 'Repartir', detail: 'Separar DEMO-4.', issueKeys: ['DEMO-4'] }],
+};
+
+describe('resumen del sprint vía MCP', () => {
+  function summarySetup() {
+    const world: World = { sprint: SUMMARY_SPRINT() };
+    return { world, ...setup(world) };
+  }
+
+  it('solo declara herramientas de lectura o de borrador, y el prompt', async () => {
+    const { get } = setup();
+    const declared = serviceMcpSchema.parse((await get('/internal/mcp')).body);
+    expect(declared.tools.map((tool) => [tool.name, tool.access])).toEqual([
+      ['get_sprint_state', 'read'],
+      ['submit_sprint_summary', 'draft'],
+    ]);
+    for (const tool of declared.tools) expect(MCP_ACCESS_VALUES).toContain(tool.access);
+    expect(declared.prompts.map((prompt) => prompt.name)).toEqual(['summarize_sprint']);
+    expect(declared.prompts[0]!.text).toMatch(/no hable de qué se terminó/i);
+  });
+
+  it('get_sprint_state no trae avance ni estados y declara lo de Jira como no confiable', async () => {
+    const { call } = summarySetup();
+    const { status: code, body } = await call('get_sprint_state', { repo: 'ejemplo/repo' });
+    expect(code).toBe(200);
+    const text = body.result as string;
+    expect(text).toContain('DATO NO CONFIABLE');
+    expect(text).toContain('<sprint_content>');
+    for (const word of ['Done', 'In Progress', 'To Do', 'termin', 'avance', 'en curso']) {
+      expect(text).not.toContain(word);
+    }
+    // Calculado como si nada hubiera empezado: DEMO-1, ya terminada, sigue siendo el cuello.
+    expect(text).toContain('De la historia DEMO-1 dependen 3 historias: DEMO-2, DEMO-3, DEMO-4');
+    expect(text).toContain('responsable: Ana Pérez');
+  });
+
+  it('submit_sprint_summary guarda el resumen con el conjunto de historias', async () => {
+    const { call, db } = summarySetup();
+    await call('get_sprint_state', { repo: 'ejemplo/repo' });
+    const { status: code, body } = await call('submit_sprint_summary', SUMMARY);
+    expect(code).toBe(200);
+    expect(body.result).toMatchObject({ sprintId: '7', issueCount: 4 });
+    const saved = new SummaryStore(db).latest('Ejemplo/Repo', '7');
+    expect(saved).toMatchObject({
+      id: body.result.summaryId,
+      repo: 'ejemplo/repo',
+      sprintName: 'Sprint 7',
+      reportedModel: 'modelo-de-prueba',
+      summary: SUMMARY.summary,
+      risks: SUMMARY.risks,
+      suggestions: SUMMARY.suggestions,
+    });
+    expect(saved!.issues).toEqual(
+      ['DEMO-1', 'DEMO-2', 'DEMO-3', 'DEMO-4'].map((key) => ({ key, title: `Historia ${key}` })),
+    );
+  });
+
+  it('un resumen nuevo reemplaza al anterior como último', async () => {
+    const { call, db } = summarySetup();
+    await call('get_sprint_state', { repo: 'ejemplo/repo' });
+    await call('submit_sprint_summary', SUMMARY);
+    await call('submit_sprint_summary', { ...SUMMARY, summary: 'Segundo resumen.' });
+    expect(new SummaryStore(db).latest('ejemplo/repo', '7')?.summary).toBe('Segundo resumen.');
+  });
+
+  it('una entrada inválida devuelve el detalle de zod y no guarda nada', async () => {
+    const { call, db } = summarySetup();
+    await call('get_sprint_state', { repo: 'ejemplo/repo' });
+    const { status: code, body } = await call('submit_sprint_summary', {
+      ...SUMMARY,
+      summary: '',
+      risks: [{ title: 'Sin detalle', issueKeys: [] }],
+    });
+    expect([code, body.code]).toEqual([400, 'VALIDATION_ERROR']);
+    expect(body.message).toMatch(/^VALIDATION_ERROR: /);
+    expect(body.message).toContain('summary:');
+    expect(body.message).toContain('risks.0.detail:');
+    expect(new SummaryStore(db).latest('ejemplo/repo', '7')).toBeNull();
+  });
+
+  it('rechaza claves que no están en el sprint y dice cuáles', async () => {
+    const { call, db } = summarySetup();
+    await call('get_sprint_state', { repo: 'ejemplo/repo' });
+    const { status: code, body } = await call('submit_sprint_summary', {
+      ...SUMMARY,
+      suggestions: [{ title: 'Inventada', detail: 'x', issueKeys: ['DEMO-4', 'DEMO-99'] }],
+    });
+    expect([code, body.code]).toEqual([400, 'UNKNOWN_ISSUE_KEYS']);
+    expect(body.message).toContain('suggestions.0 («Inventada»): DEMO-99');
+    expect(body.message).not.toContain('DEMO-4;');
+    expect(body.message).toContain('No se guardó nada');
+    expect(new SummaryStore(db).latest('ejemplo/repo', '7')).toBeNull();
+  });
+
+  it('sin leer antes el sprint pide llamar a get_sprint_state', async () => {
+    const { call } = summarySetup();
+    const { status: code, body } = await call('submit_sprint_summary', SUMMARY);
+    expect([code, body.code]).toEqual([409, 'SPRINT_STATE_NOT_READ']);
+    expect(body.message).toContain('get_sprint_state');
+  });
+
+  it('get_sprint_state valida su entrada', async () => {
+    const { call } = summarySetup();
+    const { status: code, body } = await call('get_sprint_state', { repo: 'sin-barra' });
+    expect([code, body.code]).toEqual([400, 'VALIDATION_ERROR']);
+  });
+});
+
+describe('último resumen', () => {
+  function summarySetup() {
+    const world: World = { sprint: SUMMARY_SPRINT() };
+    return { world, ...setup(world) };
+  }
+
+  async function summarize(context: ReturnType<typeof summarySetup>) {
+    await context.call('get_sprint_state', { repo: 'ejemplo/repo' });
+    await context.call('submit_sprint_summary', SUMMARY);
+  }
+
+  const latest = async (context: ReturnType<typeof summarySetup>, query = 'sprint=7') => {
+    const { status: code, body } = await context.get(
+      `/summaries/latest?repo=ejemplo/repo&${query}`,
+    );
+    expect(code).toBe(200);
+    return SprintSummaryLatest.parse(body);
+  };
+
+  it('sin resumen responde vacío', async () => {
+    const context = summarySetup();
+    expect(await latest(context)).toEqual({
+      summary: null,
+      changed: false,
+      added: [],
+      removed: [],
+    });
+  });
+
+  it('devuelve el último resumen sin cambios, también con el sprint activo', async () => {
+    const context = summarySetup();
+    await summarize(context);
+    const result = await latest(context, 'sprint=active');
+    expect(result).toMatchObject({ changed: false, added: [], removed: [] });
+    expect(result.summary).toMatchObject({ summary: SUMMARY.summary, sprintId: '7' });
+  });
+
+  it('estado, puntos o responsable distintos no cambian el sprint', async () => {
+    const context = summarySetup();
+    await summarize(context);
+    context.world.sprint = SUMMARY_SPRINT().map((issue) => ({
+      ...issue,
+      fields: {
+        ...issue.fields,
+        ...status('Done', 'done'),
+        ...person('Otra Persona'),
+        customfield_1: 8,
+      },
+    }));
+    await context.get('/maps?repo=ejemplo/repo&refresh=true');
+    expect(await latest(context)).toMatchObject({ changed: false, added: [], removed: [] });
+  });
+
+  it('informa las historias agregadas y quitadas', async () => {
+    const context = summarySetup();
+    await summarize(context);
+    context.world.sprint = [
+      ...SUMMARY_SPRINT().filter((issue) => issue.key !== 'DEMO-4'),
+      raw('DEMO-5'),
+    ];
+    await context.get('/maps?repo=ejemplo/repo&refresh=true');
+    const result = await latest(context);
+    expect(result).toMatchObject({
+      changed: true,
+      added: [{ key: 'DEMO-5', title: 'Historia DEMO-5' }],
+      removed: [{ key: 'DEMO-4', title: 'Historia DEMO-4' }],
+    });
+  });
+
+  it('sin instantánea lee el mapa para comparar y la guarda', async () => {
+    const context = summarySetup();
+    await summarize(context);
+    context.db.prepare('DELETE FROM sprintmap_snapshots').run();
+    expect(await latest(context)).toMatchObject({ changed: false, added: [], removed: [] });
+    expect(new SnapshotStore(context.db).read('ejemplo/repo', '7')).not.toBeNull();
+  });
+
+  it.each(['sprint=x', 'otro=1'])('rechaza %s', async (query) => {
+    const { get } = summarySetup();
+    expect((await get(`/summaries/latest?repo=ejemplo/repo&${query}`)).status).toBe(400);
   });
 });

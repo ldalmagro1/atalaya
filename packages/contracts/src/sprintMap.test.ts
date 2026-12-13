@@ -3,6 +3,7 @@ import {
   DEFAULT_BOTTLENECK_THRESHOLD,
   DEFAULT_STALE_AFTER_MINUTES,
   SprintMapSettings,
+  SubmitSprintSummaryInput,
 } from './sprintMap.js';
 
 describe('SprintMapSettings', () => {
@@ -24,5 +25,30 @@ describe('SprintMapSettings', () => {
 
   it('no admite campos que no conoce', () => {
     expect(SprintMapSettings.safeParse({ otro: 1 }).success).toBe(false);
+  });
+});
+
+describe('SubmitSprintSummaryInput', () => {
+  const valid = {
+    repo: 'ejemplo/repo',
+    sprintId: '7',
+    summary: 'El sprint busca entregar el mapa.',
+    risks: [{ title: 'Cadena larga', detail: 'DEMO-1 bloquea a DEMO-2.', issueKeys: ['DEMO-1'] }],
+    suggestions: [],
+  };
+
+  it('acepta una entrada válida y recorta los textos', () => {
+    const parsed = SubmitSprintSummaryInput.parse({ ...valid, summary: '  Resumen  ' });
+    expect(parsed.summary).toBe('Resumen');
+  });
+
+  it.each([
+    ['repo sin barra', { repo: 'ejemplo' }],
+    ['sprint activo en lugar del id', { sprintId: 'active' }],
+    ['resumen vacío', { summary: '   ' }],
+    ['riesgo sin detalle', { risks: [{ title: 'x', detail: '', issueKeys: [] }] }],
+    ['campo desconocido', { progress: '50%' }],
+  ])('rechaza %s', (_name, change) => {
+    expect(SubmitSprintSummaryInput.safeParse({ ...valid, ...change }).success).toBe(false);
   });
 });

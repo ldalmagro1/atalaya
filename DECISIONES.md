@@ -684,3 +684,14 @@ Corrige un fallo de ATAL-94 descubierto al instalarlo en `C:\atalaya-prod` (deta
 - **Elegido por Lucas:** la vista Listado oculta el encabezado y las tarjetas del sprint; no incluye épicas ni subtareas; la búsqueda mira clave, título y descripción (sin mayúsculas ni tildes); la tabla muestra Key, Título, Estado, Responsable y Puntos.
 - **Nodos externos (pedido por Lucas, cambia ATAL-75).** El mapa dibuja una historia de fuera del sprint solo si está sin terminar y bloquea a una sin terminar. Antes aparecía toda la que tuviera un bloqueo en cualquier sentido, y el backlog se mezclaba con el sprint. El camino crítico ya no incluye historias terminadas de fuera.
 - **`minimatch` en el mismo PR (pedido por Lucas).** La actualización por GHSA-3924-r96c-gp9w la hizo otra sesión sobre esta rama.
+
+## ATAL-80
+
+- **Riesgos sin estados (elegido por Lucas).** `get_sprint_state` calcula camino crítico, ciclos y cuellos de botella como si ninguna historia hubiera empezado: el resumen trata del contenido del sprint, no de su avance. Se conservan los bloqueos externos que dibuja el mapa real; el texto no trae estados, avance ni acciones.
+- **Claves desconocidas se rechazan (elegido por Lucas).** Si `risks` o `suggestions` citan una clave que no está en la última lectura de `get_sprint_state` (externas incluidas), `submit_sprint_summary` responde `UNKNOWN_ISSUE_KEYS` con cada caso y no guarda nada, para que Claude corrija y reenvíe.
+- **El conjunto de historias sale de la instantánea.** `get_sprint_state` lee Jira sin caché (`refresh: true`) y guarda la instantánea del mapa; el resumen guarda clave y título de sus nodos del sprint (sin externos). Sin instantánea, `submit_sprint_summary` pide llamar antes a `get_sprint_state`.
+- **Un resumen por envío.** Cada envío es una fila nueva en `sprintmap_summaries`; el último es el de mayor id. No se borran los anteriores.
+- **Comparación con la instantánea.** `GET /summaries/latest` compara el conjunto guardado con la última instantánea (la que deja la web al leer el mapa); si no hay, lee el mapa y la guarda. Solo cuentan las claves que entran o salen; se agregó `changed` para que la web no tenga que deducirlo.
+- **Neutralización local.** El texto de Jira se envuelve en `<sprint_content>` y se neutralizan las etiquetas con una función propia del servicio, porque las herramientas no pueden importar de `pr-reviewer`.
+- **Acceso al repositorio compartido.** `openRepo` y el parámetro `repo` pasaron de `routes.ts` a `repo-access.ts` para usarlos también en las herramientas MCP y en `/summaries/latest`.
+- **Sin dependencias nuevas.**
