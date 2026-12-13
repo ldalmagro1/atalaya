@@ -22,13 +22,16 @@ const TYPE_LABEL: Record<string, string> = {
 
 const badge = 'inline-flex items-center rounded-xl border px-2 py-0.5 text-sm font-bold';
 
-/** El estado de una historia: «Bloqueada» si el mapa la conoce así, y si no, el de Jira. */
-function StateBadge({
+/** Lo que el mapa o el listado ya saben de una historia. */
+type KnownState = { blocked: boolean; phase: SprintMapNode['phase'] };
+
+/** El estado de una historia: «Bloqueada» si se la conoce así, y si no, el de Jira. */
+export function StateBadge({
   status,
   node,
 }: {
   status: { name: string; category: string } | null;
-  node: SprintMapNode | undefined;
+  node: KnownState | undefined;
 }) {
   if (node?.blocked) {
     return (
@@ -52,7 +55,7 @@ function LinkList({
 }: {
   title: string;
   refs: SprintMapRef[];
-  nodes: Map<string, SprintMapNode>;
+  nodes: Map<string, KnownState>;
   onOpen: (key: string) => void;
 }) {
   return (
@@ -89,7 +92,7 @@ function LinkList({
 interface Props {
   repo: RepoRef;
   storyKey: string;
-  nodes: Map<string, SprintMapNode>;
+  nodes: Map<string, KnownState>;
   onOpen: (key: string) => void;
   /** `restoreFocus`: devolver el foco al nodo (no al cerrar con un click en otra parte). */
   onClose: (restoreFocus: boolean) => void;

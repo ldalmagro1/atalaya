@@ -6,6 +6,8 @@ import { ErrorBox } from '../../components/ErrorBox';
 import { Notice } from '../../components/Notice';
 import { Spinner } from '../../components/Spinner';
 import { sprintMapApi } from './api';
+import { warningText } from './format';
+import { EMPTY_QUERY, IssueList } from './IssueList';
 import { ActionsCard, RisksCard } from './Cards';
 import { Diagram } from './Diagram';
 import { highlighted, type ActionList, type Focus } from './highlight';
@@ -15,19 +17,13 @@ import { SprintHeader } from './SprintHeader';
 import { ACTIVE_SPRINT, SprintPicker } from './SprintPicker';
 import { StoryPanel } from './StoryPanel';
 import { useSprintMap } from './useSprintMap';
+import { ViewSwitch, type View } from './ViewSwitch';
 
 const LIST_LABEL: Record<ActionList, string> = {
   blocked: 'Bloqueadas',
   ready: 'Listas para empezar',
   unestimated: 'Sin estimar',
   unassigned: 'Sin responsable',
-};
-
-/** Los avisos que el servicio entrega como código. */
-const WARNINGS: Record<string, string> = {
-  BLOCKER_STATUS_UNKNOWN:
-    'No se conoce el estado de algún bloqueo de otro proyecto: se cuenta como pendiente.',
-  ISSUES_NOT_READABLE: 'Jira no dejó leer algunas historias: figuran solo con su clave.',
 };
 
 export function SprintMapTab({ repo }: { repo: Repo }) {
@@ -38,6 +34,8 @@ export function SprintMapTab({ repo }: { repo: Repo }) {
     return parsed.success ? parsed.data : SprintMapSettings.parse({});
   }, [repo]);
 
+  const [view, setView] = useState<View>('sprint');
+  const [listQuery, setListQuery] = useState(EMPTY_QUERY);
   const [sprint, setSprint] = useState(ACTIVE_SPRINT);
   const [group, setGroup] = useState<GroupBy>('none');
   const [focus, setFocus] = useState<Focus | null>(null);
@@ -94,11 +92,31 @@ export function SprintMapTab({ repo }: { repo: Repo }) {
         ? `${LIST_LABEL[focus.list]}: ${highlight.size} resaltadas.`
         : null;
 
+  const changeView = (next: View) => {
+    setView(next);
+    setFocus(null);
+  };
+  const viewSwitch = <ViewSwitch view={view} onView={changeView} />;
+
+  // El listado es de todo el proyecto: no depende del sprint ni de que el mapa se haya podido armar.
+  if (view === 'list') {
+    return (
+      <IssueList
+        repo={repo}
+        query={listQuery}
+        onQuery={setListQuery}
+        staleAfterMinutes={settings.staleAfterMinutes}
+        toolbarStart={viewSwitch}
+      />
+    );
+  }
+
   if (state.status !== 'ready') {
     // El selector sigue a la vista: si el sprint elegido falla se puede elegir otro o volver al activo.
     return (
       <div className="space-y-6">
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {viewSwitch}
           <SprintPicker sprints={sprints} sprint={sprint} onSprint={changeSprint} />
         </div>
         {state.status === 'loading' ? (
@@ -116,7 +134,7 @@ export function SprintMapTab({ repo }: { repo: Repo }) {
   }
 
   const { map: current } = state;
-  const warnings = current.warnings.map((code) => WARNINGS[code] ?? code);
+  const warnings = current.warnings.map(warningText);
   return (
     <div ref={container}>
       <div
@@ -153,6 +171,7 @@ export function SprintMapTab({ repo }: { repo: Repo }) {
           highlightNote={note}
           selectedKey={storyKey}
           onSelect={openStory}
+          toolbarStart={viewSwitch}
         />
         <section className="grid grid-cols-[repeat(auto-fit,minmax(17.5rem,1fr))] items-stretch gap-6">
           <ActionsCard

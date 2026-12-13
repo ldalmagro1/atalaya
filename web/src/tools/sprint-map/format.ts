@@ -49,3 +49,15 @@ export function formatRange(start: string | null, end: string | null): string | 
 
 export const businessDays = (count: number): string =>
   `${count} ${count === 1 ? 'día hábil restante' : 'días hábiles restantes'}`;
+
+/** Los avisos que el servicio entrega como código. */
+const WARNINGS: Record<string, string> = {
+  BLOCKER_STATUS_UNKNOWN:
+    'No se conoce el estado de algún bloqueo de otro proyecto: se cuenta como pendiente.',
+  ISSUES_NOT_READABLE: 'Jira no dejó leer algunas historias: figuran solo con su clave.',
+  JIRA_MAX_PAGES_REACHED: 'El proyecto es muy grande: Jira entregó solo una parte.',
+  STORY_POINTS_FIELD_NOT_CONFIGURED:
+    'No está elegido el campo de puntos de Jira: nada figura estimado.',
+};
+
+export const warningText = (code: string) => WARNINGS[code] ?? code;

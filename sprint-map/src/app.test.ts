@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { defaultRepoConfig, JiraConfig, type Repo } from '@atalaya/contracts';
+import { defaultRepoConfig, JiraConfig, SprintMapIssueList, type Repo } from '@atalaya/contracts';
 import { INTERNAL_TOKEN_HEADER, openDatabase, type Db } from '@atalaya/core';
 import { buildApp } from './app.js';
 import { migrate } from './db.js';
@@ -252,6 +252,35 @@ describe('servicio del mapa', () => {
     ['JIRA_BOARD_NOT_CONFIGURED', repo((c) => (c.jira!.boardId = null))],
   ])('explica %s', async (code, current) => {
     expect((await setup({ repo: current }).get('/maps?repo=ejemplo/repo')).body.code).toBe(code);
+  });
+});
+
+describe('listado de issues', () => {
+  const searches = (calls: { url: string }[]) =>
+    calls.filter((call) => call.url.endsWith('/search/jql')).length;
+
+  it('pagina, filtra y busca sin volver a pedir a Jira lo que ya leyó', async () => {
+    const { get, calls } = setup();
+    const first = await get('/issues?repo=ejemplo/repo');
+    expect(first.status).toBe(200);
+    expect(() => SprintMapIssueList.parse(first.body)).not.toThrow();
+    const read = calls.length;
+    expect(searches(calls)).toBe(1);
+
+    await get('/issues?repo=ejemplo/repo&page=2');
+    await get('/issues?repo=ejemplo/repo&q=demo-1&unassigned=true&status=To%20Do&sprint=7');
+    expect(calls.length).toBe(read);
+
+    await get('/issues?repo=ejemplo/repo&refresh=true');
+    expect(searches(calls)).toBe(2);
+  });
+
+  it('rechaza filtros con otra forma sin llamar a Jira', async () => {
+    const { get, calls } = setup();
+    for (const query of ['sprint=activo', 'page=0', 'epic=x', 'blocked=si', 'otro=1']) {
+      expect((await get(`/issues?repo=ejemplo/repo&${query}`)).status).toBe(400);
+    }
+    expect(calls).toEqual([]);
   });
 });
 

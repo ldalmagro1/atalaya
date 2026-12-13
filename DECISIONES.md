@@ -676,3 +676,11 @@ Corrige un fallo de ATAL-94 descubierto al instalarlo en `C:\atalaya-prod` (deta
 - **Barras de desplazamiento del mapa (pedido de Lucas).** Solo se ven mientras se mueve el mouse sobre el mapa (se ocultan a los 1,2 s o al salir). Se vuelven transparentes en lugar de quitarse (`scrollbar-faded`), para que no se corra el contenido al aparecer. La regla de barras invisibles de los diálogos no cambia.
 - **«Qué hacer ahora» como lista de pasos (pedido de Lucas).** La recomendación se arma con `startKey`, `unblockKey` y `unblockCount` del servicio; su `text` queda de respaldo. El número va en cifras («destraba 2 historias»), no en letras.
 - **Fluidez con 80 historias.** El diagrama no vuelve a dibujar los nodos al resaltar otra cadena (cada nodo recibe solo su énfasis) y las flechas se calculan una vez por mapa. La medición va en el PR.
+
+## ATAL-99
+
+- **El listado se resuelve en el servicio sobre una sola lectura del proyecto.** `GET /issues` pide a Jira todo el proyecto una vez (`scope: 'project'`, en la caché de core) y filtra, busca y pagina ahí. `text ~` de JQL no busca por clave y habría costado un pedido por cada filtro. Tope: `JIRA_MAX_PAGES` (2000 issues por defecto); al llegar se avisa.
+- **Un parámetro por filtro,** en lugar del `filters=` que sugería la historia, con un valor cada uno. «Sin sprint» son los que no figuran en ninguno. Páginas de 25, en el orden de Jira.
+- **Elegido por Lucas:** la vista Listado oculta el encabezado y las tarjetas del sprint; no incluye épicas ni subtareas; la búsqueda mira clave, título y descripción (sin mayúsculas ni tildes); la tabla muestra Key, Título, Estado, Responsable y Puntos.
+- **Nodos externos (pedido por Lucas, cambia ATAL-75).** El mapa dibuja una historia de fuera del sprint solo si está sin terminar y bloquea a una sin terminar. Antes aparecía toda la que tuviera un bloqueo en cualquier sentido, y el backlog se mezclaba con el sprint. El camino crítico ya no incluye historias terminadas de fuera.
+- **`minimatch` en el mismo PR (pedido por Lucas).** La actualización por GHSA-3924-r96c-gp9w la hizo otra sesión sobre esta rama.
