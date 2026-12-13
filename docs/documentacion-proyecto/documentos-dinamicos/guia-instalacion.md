@@ -235,7 +235,7 @@ Opcional: en lugar del API token, la cuenta de Atlassian se conecta desde la web
 1. _Create_ → _OAuth 2.0 integration_.
 2. En _Permissions_, agrega **Jira API** y estos permisos:
    - Lectura: `read:jira-work` (clásico), `read:board-scope:jira-software`, `read:sprint:jira-software` y `read:project:jira` (granulares).
-   - Escritura, solo si vas a habilitarla en algún repositorio: `write:jira-work` (clásico), `write:sprint:jira-software` y `write:board-scope:jira-software` (granulares).
+   - Escritura, solo si vas a habilitarla en algún repositorio: `write:jira-work` y `read:jira-user` (clásicos; el segundo lista a quién asignar), `write:sprint:jira-software` y `write:board-scope:jira-software` (granulares).
 3. En _Authorization_ → _OAuth 2.0 (3LO)_, la _Callback URL_ es el valor de `WEB_BASE_URL` seguido de `/api/jira/oauth/callback`. Tiene que coincidir exacto: la instalación permanente y la de desarrollo usan direcciones distintas, así que pueden necesitar una app cada una.
 4. En _Settings_, copia el _Client ID_ a `JIRA_OAUTH_CLIENT_ID` del `.env`. El _Secret_ va a `JIRA_OAUTH_CLIENT_SECRET`: en el `.env` o, con `SECRETS_BACKEND=machine`, con `npm run secretos:servicio -- -Operacion set -Secreto JIRA_OAUTH_CLIENT_SECRET` (PowerShell como administrador).
 

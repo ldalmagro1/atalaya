@@ -16,11 +16,19 @@ export const MAX_CHANGE_OPS = 50;
 /** Largo máximo del resumen que redacta quien propone el cambio. */
 export const MAX_SUMMARY_CHARS = 1000;
 
+/** El issue se creó, pero no se pudo mover a su sprint: el cambio queda aplicado en parte. */
+export const CREATED_NOT_MOVED = 'CREATED_NOT_MOVED';
+
 /** Sprint en el que está un issue (`null`: en el backlog). Lo usa `before` para poder deshacer. */
 const SprintPlacement = z.strictObject({ key: id, sprintId: id.nullable() });
 
 export const ChangeOp = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('create_issue'), draft: TaskIssueDraft }),
+  z.strictObject({
+    type: z.literal('create_issue'),
+    draft: TaskIssueDraft,
+    /** Sprint al que se mueve el issue recién creado; sin él, queda en el backlog (ATAL-78). */
+    sprintId: id.optional(),
+  }),
   z.strictObject({
     type: z.literal('update_fields'),
     key: id,

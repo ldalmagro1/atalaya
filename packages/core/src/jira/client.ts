@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { JiraProjectKey, type JiraConfig, type RepoConfig } from '@atalaya/contracts';
 import { AppError } from '../lib/errors.js';
 import type { JiraOAuthAuth } from './auth.js';
+import { createEditingReader } from './editing.js';
 import { translateJiraStatus } from './errors.js';
 import { createHistoryReader } from './history.js';
 import { createIssueReader, DEFAULT_MAX_PAGES } from './issues.js';
@@ -95,6 +96,7 @@ export function createJiraProvider(options: CreateJiraProviderOptions): JiraProv
   }
 
   const writer = createIssueWriter({ request, issues });
+  const editing = createEditingReader(request);
 
   return {
     getProject,
@@ -124,6 +126,12 @@ export function createJiraProvider(options: CreateJiraProviderOptions): JiraProv
     },
     async getSprintHistory(config, historyOptions) {
       return history.getSprintHistory(linkedJira(config), historyOptions);
+    },
+    async listAssignableUsers(config) {
+      return editing.listAssignableUsers(linkedJira(config));
+    },
+    async listTransitions(config, key) {
+      return editing.listTransitions(linkedJira(config), key);
     },
     // Escritura (ATAL-49): solo la usa el servicio del gateway, tras confirmar en la web.
     async createIssue(config, draft) {

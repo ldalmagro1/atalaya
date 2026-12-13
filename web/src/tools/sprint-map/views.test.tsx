@@ -20,6 +20,7 @@ import { legendItems } from './Legend';
 import { phaseOf } from './status';
 import { SprintHeader } from './SprintHeader';
 import { SprintPicker } from './SprintPicker';
+import type { Editing } from './edit/useEditing';
 import { StoryPanel } from './StoryPanel';
 import { useSprintMap } from './useSprintMap';
 
@@ -275,11 +276,26 @@ describe('encabezado del sprint', () => {
   });
 });
 
+/** El panel sin escritura habilitada: solo lee. */
+const readOnly = {
+  enabled: false,
+  version: 0,
+  failure: null,
+  clearFailure: () => undefined,
+} as unknown as Editing;
+
 describe('detalle de la historia', () => {
   const nodes = new Map(fakeMap().nodes.map((node) => [node.key, node]));
   const open = (key: string, onOpen = vi.fn(), onClose = vi.fn()) =>
     render(
-      <StoryPanel repo={repo} storyKey={key} nodes={nodes} onOpen={onOpen} onClose={onClose} />,
+      <StoryPanel
+        repo={repo}
+        storyKey={key}
+        nodes={nodes}
+        onOpen={onOpen}
+        onClose={onClose}
+        editing={readOnly}
+      />,
     );
 
   it('muestra un error con un botón para reintentar', async () => {

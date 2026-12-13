@@ -40,12 +40,35 @@ interface Props {
   y: number;
   emphasis: NodeEmphasis;
   onSelect: (key: string) => void;
+  /** Tiene un cambio sin aplicar. */
+  pending?: boolean;
+  /** Todavía no está en el sprint: la trae un cambio sin aplicar. */
+  ghost?: boolean;
+  /** Se soltó aquí un bloqueo arrastrado desde otra historia. */
+  onDrop?: (key: string) => void;
+  /** Hay controles de edición sobre la esquina del nodo. */
+  editable?: boolean;
 }
 
-function DiagramNodeView({ node, x, y, emphasis, onSelect }: Props) {
+function DiagramNodeView({
+  node,
+  x,
+  y,
+  emphasis,
+  onSelect,
+  pending = false,
+  ghost = false,
+  onDrop,
+  editable = false,
+}: Props) {
   const phase = node.phase ?? 'none';
   // Un solo color y un solo ancho de borde: el de seleccionada, el de bloqueada o el del estado.
-  const border = nodeBorder(emphasis === 'selected', node.blocked, phase);
+  const selected = emphasis === 'selected';
+  // Lo pendiente de aplicar se dibuja punteado, también sobre el borde de bloqueada.
+  const border =
+    pending && !selected
+      ? 'border-2 border-dashed border-primary-600'
+      : nodeBorder(selected, node.blocked, phase);
   const external = node.external ? 'border-dashed' : '';
   const dim = emphasis === 'dim' ? 'opacity-35' : '';
   return (
@@ -55,15 +78,17 @@ function DiagramNodeView({ node, x, y, emphasis, onSelect }: Props) {
       aria-pressed={emphasis === 'selected'}
       title={node.title ?? node.key}
       onClick={() => onSelect(node.key)}
+      onPointerUp={onDrop ? () => onDrop(node.key) : undefined}
       style={{ left: x, top: y, width: NODE_WIDTH, height: NODE_HEIGHT }}
       className={`absolute flex flex-col items-start gap-0.5 rounded-xl px-3 py-2 text-left text-sm font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 ${PHASE_FILL[phase]} ${border} ${external} ${dim}`}
     >
-      <span className="flex w-full items-center justify-between gap-2">
-        <strong className="font-bold">{node.key}</strong>
+      <span className={`flex w-full items-center justify-between gap-2 ${editable ? 'pr-6' : ''}`}>
+        <strong className="font-bold">{ghost ? 'Pendiente' : node.key}</strong>
         {node.cycle !== null && <span className="font-bold">↻ Ciclo</span>}
+        {pending && !ghost && <span className="font-bold">Pendiente</span>}
       </span>
       <span className="w-full truncate">{node.title ?? 'Sin acceso al detalle'}</span>
-      <span className="w-full truncate">{nodeSummary(node)}</span>
+      <span className="w-full truncate">{ghost ? 'Sin aplicar en Jira' : nodeSummary(node)}</span>
     </button>
   );
 }

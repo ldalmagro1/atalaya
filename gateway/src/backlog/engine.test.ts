@@ -63,6 +63,7 @@ class FakeJira {
   /** El issue se crea, pero el motor no puede leerlo después. */
   createUnreadable = false;
   delay: Promise<void> | null = null;
+  noPeople = false;
   /** Número (desde 1) de la escritura que no se puede confirmar (red o 5xx), o 0 si ninguna. */
   unconfirmedWrite = 0;
   /** Se llama justo antes de cada escritura: permite mirar qué guardó el motor hasta ahí. */
@@ -106,6 +107,14 @@ class FakeJira {
       cachedAt: '2026-12-06T12:00:00.000Z',
       stale: this.stale,
     }),
+    listAssignableUsers: async () => {
+      if (this.noPeople) throw new AppError('JIRA_SCOPE_MISSING', 'Falta un permiso.', 403);
+      return {
+        data: [{ id: 'cuenta-2', name: 'Beto Prueba' }],
+        cachedAt: '2026-12-06T12:00:00.000Z',
+        stale: false,
+      };
+    },
     invalidate: () => {
       this.invalidations += 1;
       return 0;
@@ -807,6 +816,67 @@ describe('motor de cambios al backlog', () => {
       repo = { ...repo, config: defaultRepoConfig() };
       expect(() => engine.register(input([rename]))).toThrowError(
         expect.objectContaining({ code: 'JIRA_NOT_LINKED' }),
+      );
+    });
+  });
+
+  describe('crear en un sprint (ATAL-78)', () => {
+    const create: ChangeOp = {
+      type: 'create_issue',
+      draft: { type: 'story', summary: 'Historia nueva', assigneeId: 'cuenta-2' },
+      sprintId: '6',
+    };
+
+    it('muestra el sprint y el nombre del responsable, crea y mueve', async () => {
+      const { change, preview } = await propose([create]);
+      expect(preview.ops[0]!.rows).toEqual(
+        expect.arrayContaining([
+          { label: 'Responsable', before: null, after: 'Beto Prueba (cuenta-2)' },
+          { label: 'Sprint', before: null, after: 'Sprint 6' },
+        ]),
+      );
+      const applied = await engine.apply(change.id, preview.previewHash);
+      expect(applied.status).toBe('applied');
+      expect(jira.writes).toEqual(['create Historia nueva', 'sprint 6 DEMO-101']);
+    });
+
+    it('si no se puede mover, queda aplicado en parte con la clave creada', async () => {
+      const { change, preview } = await propose([create]);
+      jira.failWrite = 2;
+      const applied = await engine.apply(change.id, preview.previewHash);
+      expect(applied.status).toBe('partially_applied');
+      expect(applied.results[0]).toMatchObject({
+        status: 'applied',
+        createdKey: 'DEMO-101',
+        code: 'CREATED_NOT_MOVED',
+      });
+      expect(applied.results[0]!.message).toContain('Sin permiso');
+    });
+
+    it('si se crea pero no se puede leer, avisa que no se movió', async () => {
+      const { change, preview } = await propose([create]);
+      jira.createUnreadable = true;
+      const applied = await engine.apply(change.id, preview.previewHash);
+      expect(applied.status).toBe('partially_applied');
+      expect(applied.results[0]!.code).toBe('CREATED_NOT_MOVED');
+    });
+
+    it('marca conflicto si el sprint ya se cerró', async () => {
+      const { preview } = await propose([{ ...create, sprintId: '3' } as ChangeOp]);
+      expect(preview.ops[0]!.conflictFields).toEqual(['El sprint ya no está abierto']);
+    });
+
+    it('sin permiso para listar personas, la vista previa muestra el id', async () => {
+      jira.noPeople = true;
+      const { preview } = await propose([create]);
+      expect(preview.ops[0]!.rows).toEqual(
+        expect.arrayContaining([{ label: 'Responsable', before: null, after: 'cuenta-2' }]),
+      );
+    });
+
+    it('rechaza un id de sprint inválido', () => {
+      expect(() => engine.register(input([{ ...create, sprintId: '6 or 1' } as ChangeOp]))).toThrow(
+        'el sprint no es válido',
       );
     });
   });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_BOTTLENECK_THRESHOLD,
+  DEFAULT_POINTS_SCALE,
   DEFAULT_STALE_AFTER_MINUTES,
   SprintMapSettings,
   SubmitSprintSummaryInput,
@@ -11,6 +12,7 @@ describe('SprintMapSettings', () => {
     expect(SprintMapSettings.parse({})).toEqual({
       bottleneckThreshold: DEFAULT_BOTTLENECK_THRESHOLD,
       staleAfterMinutes: DEFAULT_STALE_AFTER_MINUTES,
+      pointsScale: DEFAULT_POINTS_SCALE,
     });
     expect(DEFAULT_STALE_AFTER_MINUTES).toBe(5);
   });

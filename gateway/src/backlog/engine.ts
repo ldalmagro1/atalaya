@@ -1,5 +1,6 @@
-import type {
-  BacklogChange,
+import {
+  CREATED_NOT_MOVED,
+  type BacklogChange,
   ChangeConflict,
   ChangeOp,
   ChangePreview,
@@ -60,6 +61,30 @@ function failureOf(error: unknown): Pick<OpResult, 'code' | 'message'> {
   return { code: 'INTERNAL_ERROR', message: 'Error interno.' };
 }
 
+/**
+ * El issue ya existe: si no se puede mover, se informa sin darlo por fallado, para no crearlo dos
+ * veces al reintentar.
+ */
+async function moveCreated(
+  config: RepoConfig,
+  tasks: TaskProvider,
+  sprintId: string,
+  key: string,
+): Promise<Partial<OpResult>> {
+  try {
+    await tasks.moveIssuesToSprint(config, sprintId, [key]);
+    return {};
+  } catch (error) {
+    return {
+      code: CREATED_NOT_MOVED,
+      message: notMoved(key, failureOf(error).message ?? ''),
+    };
+  }
+}
+
+const notMoved = (key: string, reason: string) =>
+  `${key} se creó, pero no se pudo mover al sprint: revíselo en Jira. ${reason}`.slice(0, 500);
+
 /** Qué hacer para aplicar una operación; devuelve lo que se guarda además del estado. */
 async function execute(
   op: ChangeOp,
@@ -69,7 +94,9 @@ async function execute(
   switch (op.type) {
     case 'create_issue': {
       const issue = await tasks.createIssue(config, op.draft);
-      return { createdKey: issue.key, createdUrl: issue.url };
+      const created = { createdKey: issue.key, createdUrl: issue.url };
+      if (!op.sprintId) return created;
+      return { ...created, ...(await moveCreated(config, tasks, op.sprintId, issue.key)) };
     }
     case 'update_fields':
       await tasks.updateIssue(config, op.key, op.after);
@@ -203,8 +230,9 @@ function outcomeOf(results: OpResult[], at: Date): ChangeOutcome {
   );
   const applied = settled.filter((result) => result.status === 'applied').length;
   const unconfirmed = settled.filter((result) => result.status === 'unconfirmed').length;
+  const incomplete = settled.some((result) => result.code === CREATED_NOT_MOVED);
   const status: ChangeStatus =
-    applied === settled.length
+    applied === settled.length && !incomplete
       ? 'applied'
       : applied + unconfirmed > 0
         ? 'partially_applied'
@@ -311,7 +339,11 @@ export function createBacklogEngine(options: BacklogEngineOptions): BacklogEngin
         for (const key of own) {
           if (!key.startsWith(`${projectKey}-`)) throw invalid(`${key} no es de ${projectKey}.`);
         }
-        if (op.type === 'move_to_sprint' && !SPRINT_ID.test(op.sprintId)) {
+        if (
+          (op.type === 'move_to_sprint' || op.type === 'create_issue') &&
+          op.sprintId !== undefined &&
+          !SPRINT_ID.test(op.sprintId)
+        ) {
           throw invalid('el sprint no es válido.');
         }
         if (
@@ -395,10 +427,17 @@ export function createBacklogEngine(options: BacklogEngineOptions): BacklogEngin
             if (error instanceof IssueCreatedError) {
               // El issue existe aunque no se pudo leer: se guarda su clave para no perder el
               // rastro ni crear un duplicado al reintentar.
+              // Sin poder leerlo tampoco se mueve: el destino queda por revisar.
               results[index] = {
                 status: 'applied',
                 createdKey: error.createdKey,
                 message: failureOf(error).message,
+                ...(op.type === 'create_issue' && op.sprintId
+                  ? {
+                      code: CREATED_NOT_MOVED,
+                      message: notMoved(error.createdKey, failureOf(error).message ?? ''),
+                    }
+                  : {}),
               };
             } else if (error instanceof AppError && error.code === 'JIRA_WRITE_UNCONFIRMED') {
               // Red o 5xx: la escritura pudo haberse aplicado. No es lo mismo que un rechazo.

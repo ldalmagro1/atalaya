@@ -192,3 +192,30 @@ describe('formato', () => {
     expect(businessDays(5)).toBe('5 días hábiles restantes');
   });
 });
+
+describe('flechas que saltan columnas', () => {
+  const row = new Map([
+    ['A', { x: 0, y: 32 }],
+    ['B', { x: 240, y: 32 }],
+    ['C', { x: 480, y: 32 }],
+  ]);
+  const jump = [{ from: 'A', to: 'C' }];
+  /** Las alturas de los tramos horizontales que cruzan la columna del medio. */
+  const crossing = (path: string) => Number(/V \S+ Q \S+ (\S+) /.exec(path)![1]);
+
+  it('rodea por debajo la historia que tiene en el medio', () => {
+    const [path] = edgePaths(jump, row);
+    expect(crossing(path!)).toBeGreaterThan(32 + NODE_HEIGHT);
+    expect(path!.endsWith('H 480')).toBe(true);
+  });
+
+  it('va derecho si en el medio no hay nada a su altura', () => {
+    const free = new Map(row).set('B', { x: 240, y: 152 });
+    expect(edgePaths(jump, free)[0]).toBe(`M ${NODE_WIDTH} 72 H 480`);
+  });
+
+  it('dos que rodean por el mismo hueco no se enciman', () => {
+    const [first, second] = edgePaths([...jump, ...jump], row);
+    expect(crossing(first!)).not.toBe(crossing(second!));
+  });
+});

@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import {
   DEFAULT_BOTTLENECK_THRESHOLD,
+  DEFAULT_POINTS_SCALE,
   DEFAULT_STALE_AFTER_MINUTES,
   type SettingsError,
 } from '@atalaya/contracts';
@@ -76,6 +77,52 @@ function NumberField({
   );
 }
 
+/** «1, 2, 3» como lista; lo que no son números se entrega tal cual, para que se rechace. */
+function parseScale(text: string): number[] | string {
+  const parts = text.split(',').map((part) => part.trim());
+  const values = parts.map(Number);
+  return parts.every((part) => part !== '') && values.every(Number.isFinite) ? values : text;
+}
+
+function ScaleField({
+  value,
+  error,
+  onChange,
+}: {
+  value: unknown;
+  error: SettingsError | undefined;
+  onChange: (value: number[] | string) => void;
+}) {
+  const id = useId();
+  const [text, setText] = useState(
+    Array.isArray(value) ? value.join(', ') : String(value ?? DEFAULT_POINTS_SCALE.join(', ')),
+  );
+  return (
+    <div className="space-y-1">
+      <label htmlFor={id} className="block font-bold">
+        Escala de puntos de los atajos
+      </label>
+      <input
+        id={id}
+        type="text"
+        value={text}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={`${id}-help`}
+        onChange={(event) => {
+          setText(event.target.value);
+          onChange(parseScale(event.target.value));
+        }}
+        className={`${fieldClass} w-64 max-w-full`}
+      />
+      <p id={`${id}-help`} className="text-sm text-text-600">
+        {error
+          ? error.message
+          : 'Hasta 9 valores separados por comas: en el mapa, la tecla 1 pone el primero, la 2 el segundo, y así; la 0 quita la estimación.'}
+      </p>
+    </div>
+  );
+}
+
 /** Formulario de la configuración del mapa del sprint en `/repos/:id/settings`. */
 export function SettingsForm({ settings, onChange, errors = [] }: SettingsProps) {
   const current = asRecord(settings);
@@ -90,6 +137,11 @@ export function SettingsForm({ settings, onChange, errors = [] }: SettingsProps)
           onChange={(value) => onChange({ ...current, [def.name]: value })}
         />
       ))}
+      <ScaleField
+        value={current.pointsScale}
+        error={errors.find((error) => error.path.startsWith('pointsScale'))}
+        onChange={(pointsScale) => onChange({ ...current, pointsScale })}
+      />
     </div>
   );
 }

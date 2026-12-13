@@ -101,7 +101,13 @@ export function layoutDiagram(map: SprintMap, group: GroupBy): DiagramLayout {
         positions.set(key, { x: columns[layer]!.x, y: rowY(TITLE, row) });
       });
     });
-    return { width, height: rowY(TITLE, rows) - GAP_Y + PAD, columns, lanes: [], positions };
+    // Una flecha que salta columnas puede rodear por debajo de la última fila.
+    const layerOf = new Map(map.nodes.map((node) => [node.key, node.layer]));
+    const jumps = map.edges.some(
+      (edge) => (layerOf.get(edge.to) ?? 0) - (layerOf.get(edge.from) ?? 0) > 1,
+    );
+    const height = rowY(TITLE, rows) - GAP_Y + PAD + (jumps ? GAP_Y / 2 : 0);
+    return { width, height, columns, lanes: [], positions };
   }
 
   const lanes = new Map<string, { key: LaneKey; cells: string[][] }>();
@@ -139,13 +145,16 @@ const ANCHOR_STEP = 14;
 /** Separación entre los carriles verticales de un mismo hueco entre columnas. */
 const LANE_STEP = 10;
 const CORNER = 8;
+/** Separación entre las flechas que rodean historias por el mismo hueco entre filas. */
+const DETOUR_STEP = 8;
 
 /**
  * Trazo de una arista en ángulo recto con esquinas redondeadas: sale en horizontal por la derecha
  * del origen, sube o baja por su carril dentro del hueco entre columnas y entra en horizontal por
  * la izquierda del destino. `fromShift` y `toShift` separan las flechas que comparten costado, y
  * `laneShift` mueve el carril vertical respecto del centro del hueco. Si el destino no está a la
- * derecha del origen, vale una curva.
+ * derecha del origen, vale una curva. Con `detourY` la flecha rodea las historias de las columnas
+ * que salta: baja o sube en el primer hueco, cruza a esa altura y entra desde el último.
  */
 export function edgePath(
   from: Placed,
@@ -153,6 +162,7 @@ export function edgePath(
   fromShift = 0,
   toShift = 0,
   laneShift = 0,
+  detourY: number | null = null,
 ): string {
   const x1 = from.x + NODE_WIDTH;
   const y1 = from.y + NODE_HEIGHT / 2 + fromShift;
@@ -162,18 +172,46 @@ export function edgePath(
     const reach = 50;
     return `M ${x1} ${y1} C ${x1 + reach} ${y1}, ${x2 - reach} ${y2}, ${x2} ${y2}`;
   }
-  if (Math.abs(y2 - y1) < 1) return `M ${x1} ${y1} H ${x2}`;
   const xm = x2 - GAP_X / 2 + laneShift;
-  const dy = y2 > y1 ? 1 : -1;
-  const r = Math.min(CORNER, Math.abs(xm - x1), Math.abs(x2 - xm), Math.abs(y2 - y1) / 2);
+  if (detourY !== null) {
+    const first = x1 + GAP_X / 2 + fromShift / 2;
+    return [`M ${x1} ${y1}`, ...turn(first, y1, detourY), ...turn(xm, detourY, y2), `H ${x2}`].join(
+      ' ',
+    );
+  }
+  if (Math.abs(y2 - y1) < 1) return `M ${x1} ${y1} H ${x2}`;
+  return [`M ${x1} ${y1}`, ...turn(xm, y1, y2), `H ${x2}`].join(' ');
+}
+
+/** Llega en horizontal hasta `x`, baja o sube de `fromY` a `toY` y vuelve a quedar en horizontal. */
+function turn(x: number, fromY: number, toY: number): string[] {
+  const dy = toY > fromY ? 1 : -1;
+  const r = Math.min(CORNER, Math.abs(toY - fromY) / 2);
   return [
-    `M ${x1} ${y1}`,
-    `H ${xm - r}`,
-    `Q ${xm} ${y1} ${xm} ${y1 + dy * r}`,
-    `V ${y2 - dy * r}`,
-    `Q ${xm} ${y2} ${xm + r} ${y2}`,
-    `H ${x2}`,
-  ].join(' ');
+    `H ${x - r}`,
+    `Q ${x} ${fromY} ${x} ${fromY + dy * r}`,
+    `V ${toY - dy * r}`,
+    `Q ${x} ${toY} ${x + r} ${toY}`,
+  ];
+}
+
+/**
+ * A qué altura rodear: `null` si la salida horizontal no pisa ninguna historia de las columnas que
+ * salta. Si pisa alguna, el hueco entre filas libre en todas ellas y más cercano a la flecha.
+ */
+function detourFor(from: Placed, to: Placed, positions: Map<string, Placed>): number | null {
+  const between = [...positions.values()].filter((node) => node.x > from.x && node.x < to.x);
+  const hits = (y: number) => between.some((node) => y >= node.y && y <= node.y + NODE_HEIGHT);
+  const start = from.y + NODE_HEIGHT / 2;
+  if (!hits(start)) return null;
+  const end = to.y + NODE_HEIGHT / 2;
+  const length = (y: number) => Math.abs(y - start) + Math.abs(y - end);
+  // Primero los huecos de abajo: arriba de la primera fila están los títulos de las columnas.
+  const gaps = [
+    ...between.map((node) => node.y + NODE_HEIGHT + GAP_Y / 2),
+    ...between.map((node) => node.y - GAP_Y / 2).filter((y) => y > TITLE),
+  ].filter((y) => !hits(y));
+  return gaps.sort((a, b) => length(a) - length(b))[0] ?? null;
 }
 
 /** Reparte los puntos de unión de un costado: centrados, en el orden de los extremos opuestos. */
@@ -216,13 +254,25 @@ export function edgePaths(
   const outgoing = new Map<string, { id: number; other: number }[]>();
   const incoming = new Map<string, { id: number; other: number }[]>();
   const columns = new Map<number, { id: number; fromY: number; toY: number }[]>();
+  const detours = new Map<number, number>();
+  const shared = new Map<number, number>();
   edges.forEach((edge, id) => {
     const from = positions.get(edge.from);
     const to = positions.get(edge.to);
     if (!from || !to) return;
-    outgoing.set(edge.from, [...(outgoing.get(edge.from) ?? []), { id, other: to.y }]);
-    incoming.set(edge.to, [...(incoming.get(edge.to) ?? []), { id, other: from.y }]);
-    columns.set(to.x, [...(columns.get(to.x) ?? []), { id, fromY: from.y, toY: to.y }]);
+    const gap = detourFor(from, to, positions);
+    if (gap !== null) {
+      // Las que rodean por el mismo hueco no se enciman: 0, 8, -8, 16, -16.
+      const used = shared.get(gap) ?? 0;
+      shared.set(gap, used + 1);
+      const step = Math.ceil((used % 5) / 2) * (used % 2 === 1 ? 1 : -1);
+      detours.set(id, gap + step * DETOUR_STEP);
+    }
+    // Para ordenar los costados, la que rodea cuenta como si fuera hacia el hueco.
+    const around = gap === null ? null : gap - NODE_HEIGHT / 2;
+    outgoing.set(edge.from, [...(outgoing.get(edge.from) ?? []), { id, other: around ?? to.y }]);
+    incoming.set(edge.to, [...(incoming.get(edge.to) ?? []), { id, other: around ?? from.y }]);
+    columns.set(to.x, [...(columns.get(to.x) ?? []), { id, fromY: around ?? from.y, toY: to.y }]);
   });
   const out = new Map<number, number>();
   const into = new Map<number, number>();
@@ -234,7 +284,14 @@ export function edgePaths(
     const from = positions.get(edge.from);
     const to = positions.get(edge.to);
     return from && to
-      ? edgePath(from, to, out.get(id) ?? 0, into.get(id) ?? 0, lane.get(id) ?? 0)
+      ? edgePath(
+          from,
+          to,
+          out.get(id) ?? 0,
+          into.get(id) ?? 0,
+          lane.get(id) ?? 0,
+          detours.get(id) ?? null,
+        )
       : null;
   });
 }

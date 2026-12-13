@@ -2,7 +2,8 @@
 
 Calcula el estado de un sprint de Jira: grafo de bloqueos por capas, camino crítico, cadenas,
 riesgos, panel de acciones, avance y detalle de cada historia. Guarda además el resumen del
-contenido del sprint que escribe Claude vía MCP. Solo lee Jira; nunca escribe en él. Escucha en `127.0.0.1:3106` (`SPRINT_MAP_PORT`) y su id de herramienta es `sprint_map`.
+contenido del sprint que escribe Claude vía MCP. No escribe en Jira: propone cambios al gateway,
+que los aplica desde su vista previa. Escucha en `127.0.0.1:3106` (`SPRINT_MAP_PORT`) y su id de herramienta es `sprint_map`.
 
 ## API
 
@@ -16,6 +17,9 @@ A través del gateway, en `/api/tools/sprint_map/…`. Los schemas están en
 | `GET /issues/:key?repo=owner/nombre`  | `SprintMapIssueDetail`     |
 | `GET /issues?repo=owner/nombre`       | `SprintMapIssueList`       |
 | `GET /summaries/latest?repo=&sprint=` | `SprintSummaryLatest`      |
+| `GET /edit-options?repo=`             | `SprintMapEditOptions`     |
+| `GET /issues/:key/transitions?repo=`  | `SprintMapTransitions`     |
+| `POST /changes?repo=`                 | `BacklogChangeCreated`     |
 
 `sprint` es `active` (por defecto) o el id de un sprint. Con `refresh=true` se ignora la caché.
 `readAt` dice cuándo se leyó de Jira y `stale` que Jira no respondió y se entregó lo guardado.
@@ -26,6 +30,17 @@ Jira y de a 25 (`page`). Se filtra con `status` (nombre del estado), `assignee` 
 en la clave, el título y la descripción sin distinguir mayúsculas ni tildes. Todos se combinan.
 El proyecto se lee una vez y queda en la caché: filtrar y paginar no vuelve a pedirlo a Jira.
 `options` trae los valores posibles de cada filtro.
+
+## Editar desde el mapa
+
+Las tres últimas rutas exigen la escritura habilitada en el repositorio (`WRITE_DISABLED`); sin
+ella el mapa es de solo lectura. `POST /changes` recibe una `SprintMapChangeRequest` (crear, editar,
+agregar o quitar un bloqueo, mover) y registra un cambio pendiente: nada llega a Jira hasta
+confirmarlo en la vista previa. Si el bloqueo formaría un ciclo responde `BLOCK_CYCLE`, y con
+`acceptCycle` lo registra igual. No hay herramientas MCP que editen.
+
+En la web, con una historia seleccionada en el mapa: `1` a `9` ponen el valor de esa posición de la
+escala (`pointsScale`), `0` quita la estimación, `A` asigna y las flechas cambian de historia.
 
 ## Cómo se calcula
 

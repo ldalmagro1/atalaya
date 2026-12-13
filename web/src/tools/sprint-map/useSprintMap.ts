@@ -63,5 +63,29 @@ export function useSprintMap(repo: RepoRef, sprint: string, staleAfterMinutes: n
   }, [repo.owner, repo.name, sprint, attempt]);
 
   const reload = useCallback(() => setAttempt((value) => value + 1), []);
-  return { state, reload };
+
+  /** Vuelve a leer de Jira sin quitar el mapa de la vista (tras aplicar un cambio). */
+  const latest = useRef(0);
+  const sprintRef = useRef(sprint);
+  sprintRef.current = sprint;
+  const refresh = useCallback(() => {
+    const request = ++latest.current;
+    const current = () => latest.current === request && sprintRef.current === sprint;
+    sprintMapApi.map(repo, sprint, true).then(
+      (map) => {
+        if (current()) {
+          setState({ status: 'ready', map, refreshing: false, refreshFailed: false });
+        }
+      },
+      () => {
+        if (current()) {
+          setState((previous) =>
+            previous.status === 'ready' ? { ...previous, refreshFailed: true } : previous,
+          );
+        }
+      },
+    );
+  }, [repo.owner, repo.name, sprint]);
+
+  return { state, reload, refresh };
 }

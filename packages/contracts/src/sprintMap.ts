@@ -18,10 +18,18 @@ export const DEFAULT_BOTTLENECK_THRESHOLD = 2;
 /** Minutos desde la lectura a partir de los cuales la web vuelve a leer el mapa de Jira. */
 export const DEFAULT_STALE_AFTER_MINUTES = 5;
 
+/** Puntos que ponen las teclas 1 a 9 sobre una historia del mapa, en orden (ATAL-78). */
+export const DEFAULT_POINTS_SCALE = [1, 2, 3, 5, 8, 13, 21];
+
 /** Configuración de la herramienta por repositorio. */
 export const SprintMapSettings = z.strictObject({
   bottleneckThreshold: z.number().int().min(1).max(100).default(DEFAULT_BOTTLENECK_THRESHOLD),
   staleAfterMinutes: z.number().int().min(1).max(1440).default(DEFAULT_STALE_AFTER_MINUTES),
+  pointsScale: z
+    .array(z.number().nonnegative().max(1000))
+    .min(1)
+    .max(9)
+    .default(DEFAULT_POINTS_SCALE),
 });
 export type SprintMapSettings = z.infer<typeof SprintMapSettings>;
 
@@ -169,6 +177,93 @@ export const SprintMapIssueDetail = z.object({
   stale: z.boolean(),
 });
 export type SprintMapIssueDetail = z.infer<typeof SprintMapIssueDetail>;
+
+/*
+ * Edición desde el mapa (ATAL-78). La web pide una acción; el servicio lee los valores actuales de
+ * Jira, arma el `ChangeSet` y lo registra en el gateway. Nada se escribe hasta que el usuario lo
+ * confirma en la vista previa. Ninguna de estas rutas es una herramienta MCP.
+ */
+
+const issueKey = z.string().regex(/^[A-Z][A-Z0-9_]*-[1-9]\d{0,9}$/, 'no es una clave de issue');
+const title = z.string().trim().min(1).max(255);
+const description = z.string().max(32_000);
+const points = z.number().nonnegative().max(1000);
+const assigneeId = z.string().min(1).max(200);
+
+/** Dónde queda una historia: el sprint activo, el siguiente o el backlog. */
+export const SprintMapDestination = z.enum(['current', 'next', 'backlog']);
+export type SprintMapDestination = z.infer<typeof SprintMapDestination>;
+
+export const SprintMapAction = z.discriminatedUnion('type', [
+  z.strictObject({
+    type: z.literal('create'),
+    title,
+    description: description.optional(),
+    points: points.optional(),
+    assigneeId: assigneeId.optional(),
+    epicKey: issueKey.optional(),
+    destination: SprintMapDestination,
+  }),
+  z.strictObject({
+    type: z.literal('update'),
+    key: issueKey,
+    /** Solo lo que se quiere cambiar; lo que ya esté así en Jira no entra en el cambio. */
+    changes: z.strictObject({
+      title: title.optional(),
+      description: description.optional(),
+      points: points.nullable().optional(),
+      assigneeId: assigneeId.nullable().optional(),
+    }),
+    /** Nombre del estado al que pasar. */
+    status: z.string().min(1).max(200).optional(),
+  }),
+  /** `from` bloquea a `to`. */
+  z.strictObject({ type: z.literal('add_link'), from: issueKey, to: issueKey }),
+  z.strictObject({ type: z.literal('remove_link'), from: issueKey, to: issueKey }),
+  z.strictObject({
+    type: z.literal('move'),
+    key: issueKey,
+    destination: z.enum(['next', 'backlog']),
+  }),
+]);
+export type SprintMapAction = z.infer<typeof SprintMapAction>;
+
+/** Body de `POST /api/tools/sprint_map/changes?repo=`; responde un `BacklogChangeCreated`. */
+export const SprintMapChangeRequest = z.strictObject({
+  action: SprintMapAction,
+  /** El usuario ya vio que el bloqueo forma un ciclo y quiere revisar el cambio igual. */
+  acceptCycle: z.boolean().optional(),
+  /** Bloqueos propuestos y todavía sin aplicar, para avisar del ciclo que formarían con este. */
+  pendingBlocks: z
+    .array(z.strictObject({ from: issueKey, to: issueKey }))
+    .max(500)
+    .optional(),
+});
+export type SprintMapChangeRequest = z.infer<typeof SprintMapChangeRequest>;
+
+const sprintRef = z.object({ id: z.string(), name: z.string() });
+
+/** Código del aviso de ciclo; el mensaje nombra las historias que quedarían bloqueándose. */
+export const BLOCK_CYCLE = 'BLOCK_CYCLE';
+
+/** La conexión de Jira no deja listar a quién asignar. */
+export const WARNING_ASSIGNEES_UNAVAILABLE = 'ASSIGNEES_UNAVAILABLE';
+
+/** `GET /api/tools/sprint_map/edit-options?repo=`: con qué llenar los formularios. */
+export const SprintMapEditOptions = z.object({
+  assignees: z.array(SprintMapAssignee),
+  /** Épicas sin terminar del proyecto. */
+  epics: z.array(z.object({ key, title: z.string() })),
+  activeSprint: sprintRef.nullable(),
+  /** El primer sprint futuro del tablero. */
+  nextSprint: sprintRef.nullable(),
+  warnings: z.array(z.string()),
+});
+export type SprintMapEditOptions = z.infer<typeof SprintMapEditOptions>;
+
+/** `GET /api/tools/sprint_map/issues/:key/transitions?repo=`. */
+export const SprintMapTransitions = z.object({ statuses: z.array(TaskStatus) });
+export type SprintMapTransitions = z.infer<typeof SprintMapTransitions>;
 
 /** Filas por página del listado de issues. */
 export const SPRINT_MAP_PAGE_SIZE = 25;

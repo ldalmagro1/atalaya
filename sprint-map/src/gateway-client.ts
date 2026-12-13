@@ -1,4 +1,10 @@
-import { JiraCredentialsResponse, Repo, apiErrorSchema } from '@atalaya/contracts';
+import {
+  BacklogChangeCreated,
+  JiraCredentialsResponse,
+  Repo,
+  apiErrorSchema,
+  type ChangeSetInput,
+} from '@atalaya/contracts';
 import { AppError, INTERNAL_TOKEN_HEADER } from '@atalaya/core';
 
 export type FetchFn = typeof fetch;
@@ -14,6 +20,8 @@ export interface GatewayClient {
   getRepo(ref: RepoRef): Promise<Repo>;
   /** Token OAuth vigente de Jira, o `null` si no hay ninguna conexión OAuth. */
   getJiraCredentials(): Promise<JiraCredentialsResponse | null>;
+  /** Registra un cambio pendiente; solo la web lo aplica (ATAL-49). */
+  registerChange(change: ChangeSetInput): Promise<BacklogChangeCreated>;
 }
 
 export interface GatewayClientOptions {
@@ -35,10 +43,14 @@ export function createGatewayClient(options: GatewayClientOptions): GatewayClien
   // Renovar el token de Jira puede tardar: el plazo cubre ese viaje.
   const { baseUrl, internalToken, fetchFn = fetch, timeoutMs = 20_000 } = options;
 
-  async function get(path: string): Promise<{ status: number; body: unknown }> {
+  async function request(path: string, body?: unknown): Promise<{ status: number; body: unknown }> {
     try {
       const response = await fetchFn(`${baseUrl}${path}`, {
-        headers: { [INTERNAL_TOKEN_HEADER]: internalToken },
+        ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
+        headers: {
+          [INTERNAL_TOKEN_HEADER]: internalToken,
+          ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        },
         // El token no debe seguir a otro destino.
         redirect: 'error',
         signal: AbortSignal.timeout(timeoutMs),
@@ -49,7 +61,23 @@ export function createGatewayClient(options: GatewayClientOptions): GatewayClien
     }
   }
 
+  const get = (path: string) => request(path);
+
   return {
+    async registerChange(change) {
+      const { status, body } = await request('/internal/backlog-changes', change);
+      if (status === 201) {
+        const created = BacklogChangeCreated.safeParse(body);
+        if (created.success) return created.data;
+      }
+      const error = apiErrorSchema.safeParse(body).data;
+      // Lo que el gateway rechaza del cambio se muestra tal cual.
+      if (error && status >= 400 && status < 500 && status !== 401) {
+        throw new AppError(error.code, error.message, status);
+      }
+      throw unavailable();
+    },
+
     async getRepo({ owner, name }) {
       const { status, body } = await get(
         `/internal/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`,
