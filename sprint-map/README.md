@@ -1,8 +1,8 @@
 # Mapa del sprint (`@atalaya/sprint-map`)
 
 Calcula el estado de un sprint de Jira: grafo de bloqueos por capas, camino crítico, cadenas,
-riesgos, panel de acciones, avance y detalle de cada historia. Solo lee; no usa IA ni escribe en
-Jira. Escucha en `127.0.0.1:3106` (`SPRINT_MAP_PORT`) y su id de herramienta es `sprint_map`.
+riesgos, panel de acciones, avance y detalle de cada historia. Guarda además el resumen del
+contenido del sprint que escribe Claude vía MCP. Solo lee Jira; nunca escribe en él. Escucha en `127.0.0.1:3106` (`SPRINT_MAP_PORT`) y su id de herramienta es `sprint_map`.
 
 ## API
 
@@ -15,6 +15,7 @@ A través del gateway, en `/api/tools/sprint_map/…`. Los schemas están en
 | `GET /maps?repo=owner/nombre&sprint=` | `SprintMap`                |
 | `GET /issues/:key?repo=owner/nombre`  | `SprintMapIssueDetail`     |
 | `GET /issues?repo=owner/nombre`       | `SprintMapIssueList`       |
+| `GET /summaries/latest?repo=&sprint=` | `SprintSummaryLatest`      |
 
 `sprint` es `active` (por defecto) o el id de un sprint. Con `refresh=true` se ignora la caché.
 `readAt` dice cuándo se leyó de Jira y `stale` que Jira no respondió y se entregó lo guardado.
@@ -44,6 +45,33 @@ El proyecto se lee una vez y queda en la caché: filtrar y paginar no vuelve a p
 - **Días hábiles:** de lunes a viernes, contando hoy, en la hora local; sin feriados.
 
 La última instantánea de cada sprint queda en `sprintmap_snapshots`.
+
+## Resumen del sprint con Claude (MCP)
+
+El resumen describe el contenido del sprint (objetivos, épicas, dependencias y riesgos de
+alcance), no su avance. Lo escribe Claude desde su sesión; el servicio no llama a ninguna IA.
+
+| Nombre (en el gateway, con `sprint_map_`) | Tipo                      | Qué hace                                                                |
+| ----------------------------------------- | ------------------------- | ----------------------------------------------------------------------- |
+| `get_sprint_state`                        | herramienta, `read`       | Lee el sprint de Jira (sin caché) y lo entrega como texto               |
+| `submit_sprint_summary`                   | herramienta, `draft`      | Valida y guarda el resumen (`SubmitSprintSummaryInput`)                 |
+| `summarize_sprint`                        | prompt (`repo`, `sprint`) | Pide llamar a las dos herramientas en orden y fija qué va en el resumen |
+
+- `get_sprint_state` no incluye estados, avance ni acciones. Los riesgos por dependencias se
+  calculan como si ninguna historia hubiera empezado. Lo que viene de Jira va dentro de
+  `<sprint_content>` y se declara dato no confiable; antes van los avisos de lectura (Jira no
+  respondió, historias que no se pudieron leer, sprint truncado, campo de puntos sin configurar).
+  Guarda en `sprintmap_state_reads` lo que leyó: las historias y las claves que nombra (historias,
+  bloqueos de fuera y épicas). Solo esta herramienta escribe esa tabla.
+- `submit_sprint_summary` exige haber llamado antes a `get_sprint_state` para ese sprint
+  (`SPRINT_STATE_NOT_READ`; abrir el mapa en la web no cuenta) y rechaza claves de `risks` o
+  `suggestions` que esa lectura no nombra (`UNKNOWN_ISSUE_KEYS`), sin guardar nada. Cada envío es
+  un resumen nuevo en `sprintmap_summaries`, con las historias (clave y título) de esa lectura.
+  Nada se publica en Jira.
+- `GET /summaries/latest` devuelve el último resumen del sprint (`summary: null` si no hay) y
+  compara su conjunto con la última instantánea: `added` y `removed` traen las historias que
+  entraron o salieron, y `changed` es `true` si hay alguna. Cambios de estado, puntos o
+  responsable no cuentan.
 
 ## Conexión con Jira
 

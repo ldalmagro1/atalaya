@@ -1,7 +1,7 @@
 import { SprintMap } from '@atalaya/contracts';
 import type { Db } from '@atalaya/core';
 
-/** La última instantánea de cada sprint (la usará el resumen de ATAL-80). */
+/** La última instantánea de cada sprint; `/summaries/latest` compara el resumen con ella (ATAL-80). */
 export class SnapshotStore {
   readonly #db: Db;
 

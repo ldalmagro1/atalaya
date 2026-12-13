@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { RepoName, RepoOwner } from './repoConfig.js';
 import { TaskIssue, TaskSprint, TaskStatus } from './tasks.js';
 
 /**
@@ -212,3 +213,86 @@ export const SprintMapIssueList = z.object({
   stale: z.boolean(),
 });
 export type SprintMapIssueList = z.infer<typeof SprintMapIssueList>;
+
+/**
+ * Resumen del contenido del sprint (ATAL-80): lo escribe Claude desde la sesión del usuario vía
+ * MCP y el servicio solo lo valida y lo guarda. Trata del contenido del sprint, no de su avance.
+ * Todo su texto llega de Claude: dato no confiable.
+ */
+
+/** Un riesgo o una sugerencia del resumen, con las historias a las que se refiere. */
+export const SprintSummaryItem = z.strictObject({
+  title: z.string().trim().min(1).max(200),
+  detail: z.string().trim().min(1).max(4000),
+  issueKeys: z.array(key.max(50)).max(50),
+});
+export type SprintSummaryItem = z.infer<typeof SprintSummaryItem>;
+
+/** Id de un sprint de Jira (no `active`: el resumen es de un sprint concreto). */
+export const SprintId = z.string().regex(/^[1-9]\d{0,17}$/, 'debe ser el id de un sprint');
+
+/** Entrada de la herramienta MCP `submit_sprint_summary`. */
+export const SubmitSprintSummaryInput = z.strictObject({
+  repo: z
+    .string()
+    .refine(
+      (value) => {
+        const [owner, name, ...rest] = value.split('/');
+        return (
+          rest.length === 0 &&
+          RepoOwner.safeParse(owner).success &&
+          RepoName.safeParse(name).success
+        );
+      },
+      { message: 'debe tener la forma owner/nombre' },
+    )
+    .describe('Repositorio como owner/nombre.'),
+  sprintId: SprintId.describe('El id del sprint que informó get_sprint_state.'),
+  reportedModel: z.string().trim().max(100).optional().describe('Modelo que escribió el resumen.'),
+  summary: z
+    .string()
+    .trim()
+    .min(1)
+    .max(20_000)
+    .describe('Qué contiene el sprint, en Markdown y en español. Sin avance ni estados.'),
+  risks: z
+    .array(SprintSummaryItem)
+    .max(20)
+    .describe('Riesgos de alcance o por dependencias, con las claves de las historias.'),
+  suggestions: z
+    .array(SprintSummaryItem)
+    .max(20)
+    .describe('Sugerencias sobre el contenido del sprint, con las claves de las historias.'),
+});
+export type SubmitSprintSummaryInput = z.infer<typeof SubmitSprintSummaryInput>;
+
+/** Una historia del conjunto guardado con el resumen. */
+export const SprintSummaryIssue = z.object({ key, title: z.string().nullable() });
+export type SprintSummaryIssue = z.infer<typeof SprintSummaryIssue>;
+
+/** Un resumen guardado. */
+export const SprintSummary = z.object({
+  id: z.number().int().positive(),
+  repo: z.string(),
+  sprintId: z.string(),
+  sprintName: z.string(),
+  createdAt: readAt,
+  reportedModel: z.string().nullable(),
+  summary: z.string(),
+  risks: z.array(SprintSummaryItem),
+  suggestions: z.array(SprintSummaryItem),
+  /** Las historias del sprint cuando se guardó el resumen. */
+  issues: z.array(SprintSummaryIssue),
+});
+export type SprintSummary = z.infer<typeof SprintSummary>;
+
+/** Respuesta de `GET /api/tools/sprint_map/summaries/latest?repo=&sprint=`. */
+export const SprintSummaryLatest = z.object({
+  /** `null` si el sprint todavía no tiene resumen. */
+  summary: SprintSummary.nullable(),
+  /** Entraron o salieron historias desde el resumen; los cambios de estado no cuentan. */
+  changed: z.boolean(),
+  added: z.array(SprintSummaryIssue),
+  removed: z.array(SprintSummaryIssue),
+});
+export type SprintSummaryLatest = z.infer<typeof SprintSummaryLatest>;

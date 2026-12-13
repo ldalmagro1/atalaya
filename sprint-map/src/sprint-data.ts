@@ -20,6 +20,7 @@ import {
   sprintStories,
   toRef,
   WARNING_BLOCKER_STATUS_UNKNOWN,
+  type MapAnalysis,
 } from './analysis/map.js';
 import { compareKeys } from './analysis/graph.js';
 
@@ -130,7 +131,7 @@ export async function readIssueList(
   };
 }
 
-function findSprint(sprints: TaskSprint[], wanted: string): TaskSprint {
+export function findSprint(sprints: TaskSprint[], wanted: string): TaskSprint {
   const sprint =
     wanted === 'active'
       ? sprints.find((candidate) => candidate.state === 'active')
@@ -145,14 +146,23 @@ function findSprint(sprints: TaskSprint[], wanted: string): TaskSprint {
   );
 }
 
-export async function readMap(
+interface SprintRead {
+  sprint: TaskSprint;
+  issues: TaskIssue[];
+  related: Map<string, TaskIssue>;
+  warnings: string[];
+  reads: Cached<unknown>[];
+}
+
+/** Lo que Jira tiene del sprint: sus issues, los bloqueos de fuera que frenan y las épicas. */
+async function readSprint(
   reader: CachedTaskReader,
   config: RepoConfig,
-  options: { sprint: string; threshold: number; now: Date; read: TaskReadOptions },
-): Promise<SprintMap> {
-  const { read, threshold, now } = options;
+  wanted: string,
+  read: TaskReadOptions,
+): Promise<SprintRead> {
   const sprints = await reader.listSprints(config, read);
-  const sprint = findSprint(sprints.data, options.sprint);
+  const sprint = findSprint(sprints.data, wanted);
   const search = await reader.searchIssues(config, { scope: 'sprint', sprintId: sprint.id }, read);
 
   const stories = sprintStories(search.data.issues);
@@ -169,22 +179,89 @@ export async function readMap(
     (issue) => issue.epicKey ?? [],
   );
   const epics = await readByKeys(reader, config, epicKeys, read);
-
-  const analysis = analyzeSprint({
+  return {
     sprint,
     issues: search.data.issues,
     related: new Map([...external.issues, ...epics.issues]),
+    warnings: [
+      ...(search.data.warnings ?? []),
+      ...(external.unreadable || epics.unreadable ? [WARNING_ISSUES_NOT_READABLE] : []),
+    ],
+    reads: [sprints, search, ...external.reads, ...epics.reads],
+  };
+}
+
+function toMap(data: SprintRead, threshold: number, now: Date): SprintMap {
+  const analysis = analyzeSprint({
+    sprint: data.sprint,
+    issues: data.issues,
+    related: data.related,
     threshold,
     now,
   });
   return {
     ...analysis,
-    warnings: [
-      ...(search.data.warnings ?? []),
-      ...(external.unreadable || epics.unreadable ? [WARNING_ISSUES_NOT_READABLE] : []),
-      ...analysis.warnings,
-    ],
-    ...freshness([sprints, search, ...external.reads, ...epics.reads]),
+    warnings: [...data.warnings, ...analysis.warnings],
+    ...freshness(data.reads),
+  };
+}
+
+export interface SprintReadOptions {
+  sprint: string;
+  threshold: number;
+  now: Date;
+  read: TaskReadOptions;
+}
+
+export async function readMap(
+  reader: CachedTaskReader,
+  config: RepoConfig,
+  options: SprintReadOptions,
+): Promise<SprintMap> {
+  const data = await readSprint(reader, config, options.sprint, options.read);
+  return toMap(data, options.threshold, options.now);
+}
+
+/**
+ * El mapa (para la instantánea) y el contenido del sprint (ATAL-80): el mismo cálculo, pero como si
+ * ninguna historia hubiera empezado, para que el resumen dependa de qué hay en el sprint y no de
+ * su avance. De fuera solo entra lo que el mapa dibuja.
+ */
+export async function readSprintContent(
+  reader: CachedTaskReader,
+  config: RepoConfig,
+  options: SprintReadOptions,
+): Promise<{ map: SprintMap; content: MapAnalysis }> {
+  const data = await readSprint(reader, config, options.sprint, options.read);
+  const map = toMap(data, options.threshold, options.now);
+  const drawn = new Set(map.nodes.map((node) => node.key));
+  const content = analyzeSprint({
+    sprint: data.sprint,
+    issues: data.issues.map((issue) => withoutProgress(issue, drawn)),
+    related: new Map([...data.related].map(([key, issue]) => [key, withoutProgress(issue, drawn)])),
+    threshold: options.threshold,
+    now: options.now,
+  });
+  return { map, content };
+}
+
+const NOT_STARTED = { name: 'Pendiente', category: 'todo' } as const;
+
+/** Sin estado ni fecha de cierre, y sin bloqueos hacia lo que el mapa no dibuja. */
+function withoutProgress(issue: TaskIssue, drawn: ReadonlySet<string>): TaskIssue {
+  return {
+    ...issue,
+    status: NOT_STARTED,
+    resolvedAt: null,
+    links: issue.links
+      .filter(
+        (link) => (link.type !== 'blocks' && link.type !== 'is_blocked_by') || drawn.has(link.key),
+      )
+      .map((link) => {
+        const copy = { ...link };
+        delete copy.status;
+        return copy;
+      }),
   };
 }
 
