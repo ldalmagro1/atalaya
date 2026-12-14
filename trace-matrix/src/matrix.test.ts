@@ -42,6 +42,7 @@ const pull = (
   state,
   baseRef,
   headRef,
+  headSha: 'f'.repeat(40),
 });
 
 const commit = (sha: string, pulls: number[] = []): ScannedCommit => ({
@@ -75,6 +76,8 @@ function input(change: Partial<MatrixInput> = {}): MatrixInput {
     issues: [],
     knownKeys: new Set((change.issues ?? []).map((item) => item.key)),
     baseBranch: 'main',
+    parents: new Map(),
+    ignoreBranches: [],
     refs: [],
     similar: [],
     pulls: [],
@@ -270,5 +273,41 @@ describe('buildMatrix', () => {
       }),
     );
     expect(findings).toEqual([expect.objectContaining({ foundKey: 'DEMO_1', rowId: null })]);
+  });
+
+  it('lo que nombra una subtarea cuenta también para su historia', () => {
+    const { rows, findings } = buildMatrix(
+      input({
+        issues: [issue('DEMO-1', DONE)],
+        knownKeys: new Set(['DEMO-1', 'DEMO-8']),
+        parents: new Map([['DEMO-8', 'DEMO-1']]),
+        refs: [ref('DEMO-8', 'commit', 'a1'), testRef('DEMO-8')],
+      }),
+    );
+    expect(statuses(rows)).toEqual({ 'DEMO-1': 'covered' });
+    expect(rows[0]!.refs.map((item) => item.type)).toEqual(['commit', 'test']);
+    expect(findings).toEqual([]);
+  });
+
+  it('no repite un origen que nombra a la subtarea y a su historia', () => {
+    const { rows } = buildMatrix(
+      input({
+        issues: [issue('DEMO-1')],
+        knownKeys: new Set(['DEMO-1', 'DEMO-8']),
+        parents: new Map([['DEMO-8', 'DEMO-1']]),
+        refs: [ref('DEMO-1', 'commit', 'a1'), ref('DEMO-8', 'commit', 'a1')],
+      }),
+    );
+    expect(rows[0]!.refs).toMatchObject([{ id: 'a1', locations: ['message'] }]);
+  });
+
+  it('un PR sin ID de una rama ignorada no es código sin requerimiento', () => {
+    const { rows } = buildMatrix(
+      input({
+        ignoreBranches: ['dependabot/**'],
+        pulls: [pull(1, 'open', 'dependabot/npm/zod'), pull(2, 'merged', 'otra')],
+      }),
+    );
+    expect(statuses(rows)).toEqual({ 'pr:2': 'orphan_code' });
   });
 });

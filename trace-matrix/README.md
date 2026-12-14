@@ -50,7 +50,8 @@ además vuelve a leer Jira).
 | `orphan_code`     | Un PR abierto o fusionado, o los commits sueltos, sin ningún ID |
 
 Los commits sueltos (los que no entraron por un PR) van todos en la fila `commits`. Un PR cuyos
-commits nombran un issue no es huérfano. Un PR cerrado sin fusionar se ignora, y también su rama.
+commits nombran un issue no es huérfano, y tampoco se muestran los de las ramas de `ignoreBranches`.
+Lo que nombra una subtarea cuenta también para su historia. Un PR cerrado sin fusionar se ignora, y también su rama.
 Un issue que Jira no tiene no genera fila. Con _rebase and merge_ solo se reconoce el último commit
 del PR.
 

@@ -17,7 +17,6 @@ export const INTERRUPTED: ScanError = {
   message: 'El escaneo se cortó porque el servicio se reinició: vuelva a escanear.',
 };
 
-/** Corre los escaneos en segundo plano, uno por repositorio a la vez. */
 export function scanInput(opened: OpenedRepo): ScanInput {
   const { repo, jira, provider, settings } = opened;
   return {
@@ -31,8 +30,17 @@ export function scanInput(opened: OpenedRepo): ScanInput {
   };
 }
 
+interface ActiveScan {
+  configKey: string;
+  done: Promise<void>;
+}
+
+const repoKey = ({ owner, name }: { owner: string; name: string }) =>
+  `${owner}/${name}`.toLowerCase();
+
+/** Corre los escaneos en segundo plano, uno por repositorio a la vez. */
 export class ScanRunner {
-  readonly #running = new Map<number, Promise<void>>();
+  readonly #active = new Map<string, ActiveScan>();
   readonly #scans: ScanStore;
   readonly #now: () => Date;
   readonly #log: FastifyBaseLogger;
@@ -46,8 +54,11 @@ export class ScanRunner {
   /** Registra el escaneo y lo lanza; si el repositorio ya tiene uno en curso, devuelve ese. */
   start(opened: OpenedRepo): TraceScan {
     const input = scanInput(opened);
-    const { owner, name } = input.ref;
-    const { scan, created } = this.#scans.start(`${owner}/${name}`, this.#timestamp());
+    const repo = repoKey(input.ref);
+    const { scan, created } = this.#scans.start(
+      `${input.ref.owner}/${input.ref.name}`,
+      this.#timestamp(),
+    );
     if (!created) return scan;
 
     const task = (async () => {
@@ -56,27 +67,41 @@ export class ScanRunner {
         this.#scans.finish(scan.scanId, result, this.#timestamp());
       } catch (error) {
         this.#fail(scan.scanId, error);
+      } finally {
+        this.#active.delete(repo);
       }
     })();
-    this.#running.set(scan.scanId, task);
-    void task.finally(() => this.#running.delete(scan.scanId));
+    this.#active.set(repo, { configKey: scanConfigKey(input), done: task });
     return scan;
   }
 
   /**
    * El escaneo con el que armar una matriz: el último, si se hizo con la configuración actual y
-   * no antes de `since`; si no, uno nuevo (o el que ya esté en curso), que se espera.
+   * no antes de `since`; si no, uno nuevo (o el que ya esté en curso), que se espera. Con `since`
+   * en `null` (`refresh`), no sirve el que ya estaba en curso al pedirlo.
    */
   async ensure(opened: OpenedRepo, since: string | null): Promise<number> {
     const input = scanInput(opened);
-    const repo = `${input.ref.owner}/${input.ref.name}`;
+    const repo = repoKey(input.ref);
     const configKey = scanConfigKey(input);
     if (since !== null) {
-      const recent = this.#scans.findRecent(repo, configKey, since);
+      const recent = this.#scans.findRecent(
+        `${input.ref.owner}/${input.ref.name}`,
+        configKey,
+        since,
+      );
       if (recent !== null) return recent;
     }
+    // Uno en curso con otra configuración (o anterior a un `refresh`) no sirve: se espera a que
+    // termine y se lanza otro.
+    const previous = since === null ? this.#active.get(repo) : undefined;
+    let current = this.#active.get(repo);
+    while (current && (current === previous || current.configKey !== configKey)) {
+      await current.done;
+      current = this.#active.get(repo);
+    }
     const { scanId } = this.start(opened);
-    await this.#running.get(scanId);
+    await this.#active.get(repo)?.done;
     const scan = this.#scans.get(scanId);
     if (scan?.status === 'failed') {
       throw new AppError(scan.error.code, scan.error.message, 502);
@@ -86,7 +111,7 @@ export class ScanRunner {
 
   /** Espera a que terminen los escaneos en curso (al cerrar el servicio). */
   async idle(): Promise<void> {
-    await Promise.all([...this.#running.values()]);
+    await Promise.all([...this.#active.values()].map((scan) => scan.done));
   }
 
   #fail(scanId: number, error: unknown) {

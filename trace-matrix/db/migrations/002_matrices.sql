@@ -14,6 +14,7 @@ CREATE TABLE tracematrix_pulls (
   state TEXT NOT NULL CHECK (state IN ('open', 'merged', 'closed')),
   base_ref TEXT NOT NULL,
   head_ref TEXT NOT NULL,
+  head_sha TEXT NOT NULL,
   PRIMARY KEY (scan_id, number)
 );
 
@@ -33,6 +34,9 @@ CREATE TABLE tracematrix_matrices (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   repo TEXT NOT NULL,
   scope_json TEXT NOT NULL,
+  -- La configuración con la que se pidió y si fue con `refresh`: distinguen un pedido de otro.
+  request_key TEXT NOT NULL DEFAULT '',
+  refresh INTEGER NOT NULL DEFAULT 0,
   status TEXT NOT NULL CHECK (status IN ('running', 'done', 'failed')),
   started_at TEXT NOT NULL,
   finished_at TEXT,
@@ -50,9 +54,9 @@ CREATE TABLE tracematrix_matrices (
   error_message TEXT
 );
 CREATE INDEX tracematrix_idx_matrices_repo ON tracematrix_matrices(repo, status, id);
--- Una sola en curso por repositorio y alcance.
-CREATE UNIQUE INDEX tracematrix_idx_matrices_running ON tracematrix_matrices(repo, scope_json)
-  WHERE status = 'running';
+-- Una sola en curso por pedido igual.
+CREATE UNIQUE INDEX tracematrix_idx_matrices_running
+  ON tracematrix_matrices(repo, scope_json, request_key, refresh) WHERE status = 'running';
 
 CREATE TABLE tracematrix_rows (
   matrix_id INTEGER NOT NULL REFERENCES tracematrix_matrices(id) ON DELETE CASCADE,

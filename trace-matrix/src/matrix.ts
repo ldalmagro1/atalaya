@@ -6,6 +6,7 @@ import type {
   TraceRow,
   TraceRowStatus,
 } from '@atalaya/contracts';
+import { matchesAny } from './scan/globs.js';
 import type { ScannedCommit, ScannedPull } from './scan/scan.js';
 import type { StoredRef, StoredSimilarRef } from './scan/store.js';
 
@@ -20,6 +21,10 @@ export interface MatrixInput {
   issues: readonly TaskIssue[];
   /** Las keys referenciadas que existen en Jira, estén o no en el alcance. */
   knownKeys: ReadonlySet<string>;
+  /** Subtarea → su historia: lo que nombra a la subtarea cuenta también para la historia. */
+  parents: ReadonlyMap<string, string>;
+  /** Ramas que no se recorren: sus PRs no se muestran como código sin requerimiento. */
+  ignoreBranches: readonly string[];
   baseBranch: string;
   refs: readonly StoredRef[];
   similar: readonly StoredSimilarRef[];
@@ -39,7 +44,8 @@ export const LOOSE_COMMITS_ROW = 'commits';
 const byKey = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true });
 
 export function buildMatrix(input: MatrixInput): MatrixResult {
-  const { issues, knownKeys, baseBranch, refs, similar, pulls, commits } = input;
+  const { issues, knownKeys, parents, ignoreBranches, baseBranch } = input;
+  const { refs, similar, pulls, commits } = input;
   const pullsById = new Map(pulls.map((pull) => [String(pull.number), pull]));
   const commitsBySha = new Map(commits.map((commit) => [commit.sha, commit]));
 
@@ -88,10 +94,15 @@ export function buildMatrix(input: MatrixInput): MatrixResult {
 
   const usable = refs.filter((ref) => !discarded(ref));
   const refsByKey = new Map<string, StoredRef[]>();
-  for (const ref of usable) {
-    const list = refsByKey.get(ref.issueKey);
+  const addRef = (key: string, ref: StoredRef) => {
+    const list = refsByKey.get(key);
     if (list) list.push(ref);
-    else refsByKey.set(ref.issueKey, [ref]);
+    else refsByKey.set(key, [ref]);
+  };
+  for (const ref of usable) {
+    addRef(ref.issueKey, ref);
+    const parent = parents.get(ref.issueKey);
+    if (parent !== undefined) addRef(parent, ref);
   }
 
   /** Implementado es un commit en la rama base o un PR fusionado en ella. */
@@ -138,6 +149,7 @@ export function buildMatrix(input: MatrixInput): MatrixResult {
   for (const pull of pulls) {
     if (pull.state === 'closed' || namedByCommit.has(pull.number)) continue;
     if (names(`pull_request ${pull.number}`)) continue;
+    if (matchesAny(pull.headRef, ignoreBranches)) continue;
     rows.push({
       id: `pr:${pull.number}`,
       status: 'orphan_code',

@@ -21,6 +21,13 @@ export interface MatrixData {
   warnings: string[];
 }
 
+/** Lo que, además del alcance, hace distinto un pedido de otro. */
+export interface MatrixRequestKey {
+  /** La configuración del repositorio que cambia el resultado. */
+  config: string;
+  refresh: boolean;
+}
+
 export interface MatrixError {
   code: string;
   message: string;
@@ -52,27 +59,36 @@ export class MatrixStore {
   }
 
   /**
-   * Registra una matriz en curso. Si ya hay una del repositorio con el mismo alcance, la devuelve
-   * sin crear otra (`created: false`).
+   * Registra una matriz en curso. Si ya hay una del repositorio con el mismo alcance y la misma
+   * configuración, la devuelve sin crear otra (`created: false`); un pedido con `refresh` no se
+   * suma a una que no lo tiene.
    */
   start(
     repoName: string,
     scope: MatrixScope,
+    request: MatrixRequestKey,
     startedAt: string,
   ): { matrix: TraceMatrix; created: boolean } {
     const repo = repoName.toLowerCase();
     const scopeJson = JSON.stringify(scope);
+    const refresh = request.refresh ? 1 : 0;
     const running = this.#db.prepare(
-      `SELECT id FROM tracematrix_matrices WHERE repo = ? AND scope_json = ? AND status = 'running'`,
+      `SELECT id FROM tracematrix_matrices
+       WHERE repo = ? AND scope_json = ? AND request_key = ? AND refresh >= ?
+         AND status = 'running'
+       ORDER BY refresh DESC LIMIT 1`,
     );
     const insert = this.#db.prepare(
-      `INSERT INTO tracematrix_matrices (repo, scope_json, status, started_at)
-       VALUES (?, ?, 'running', ?)`,
+      `INSERT INTO tracematrix_matrices
+         (repo, scope_json, request_key, refresh, status, started_at)
+       VALUES (?, ?, ?, ?, 'running', ?)`,
     );
     const { id, created } = this.#db.transaction(() => {
-      const existing = running.get(repo, scopeJson) as { id: number } | undefined;
-      if (existing) return { id: existing.id, created: false };
-      return { id: Number(insert.run(repo, scopeJson, startedAt).lastInsertRowid), created: true };
+      const found = running.get(repo, scopeJson, request.config, refresh) as
+        { id: number } | undefined;
+      if (found) return { id: found.id, created: false };
+      const added = insert.run(repo, scopeJson, request.config, refresh, startedAt);
+      return { id: Number(added.lastInsertRowid), created: true };
     })();
     return { matrix: this.get(id)!, created };
   }
@@ -191,14 +207,15 @@ export class MatrixStore {
     }
   }
 
-  /** Por repositorio y alcance, la fallida más nueva; las anteriores se borran (sin filas). */
+  /** De cada pedido igual queda la fallida más nueva; las anteriores se borran (sin filas). */
   #keepLastFailed(): void {
     this.#db
       .prepare(
         `DELETE FROM tracematrix_matrices WHERE status = 'failed' AND id < (
            SELECT MAX(id) FROM tracematrix_matrices AS m
            WHERE m.repo = tracematrix_matrices.repo AND m.scope_json = tracematrix_matrices.scope_json
-             AND m.status = 'failed'
+             AND m.request_key = tracematrix_matrices.request_key
+             AND m.refresh = tracematrix_matrices.refresh AND m.status = 'failed'
          )`,
       )
       .run();

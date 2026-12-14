@@ -41,8 +41,6 @@ export const TraceScanWarning = z.enum([
   'TEST_FILES_SKIPPED',
   /** Hay más archivos de prueba que el máximo que se lee en un escaneo: los demás no se leyeron. */
   'TEST_FILES_TRUNCATED',
-  /** Hay PRs abiertos sin ID de los que no se leyeron todos los commits. */
-  'PULL_COMMITS_TRUNCATED',
 ]);
 export type TraceScanWarning = z.infer<typeof TraceScanWarning>;
 

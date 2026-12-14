@@ -84,8 +84,8 @@ export class ScanStore {
     );
     const insertPull = this.#db.prepare(
       `INSERT OR IGNORE INTO tracematrix_pulls
-         (scan_id, number, title, url, state, base_ref, head_ref)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+         (scan_id, number, title, url, state, base_ref, head_ref, head_sha)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     const insertCommit = this.#db.prepare(
       `INSERT OR IGNORE INTO tracematrix_commits (scan_id, sha, title, url, pulls_json)
@@ -139,8 +139,8 @@ export class ScanStore {
         }
       }
       for (const pull of result.pulls) {
-        const { number, title, url, state, baseRef, headRef } = pull;
-        insertPull.run(scanId, number, title, url, state, baseRef, headRef);
+        const { number, title, url, state, baseRef, headRef, headSha } = pull;
+        insertPull.run(scanId, number, title, url, state, baseRef, headRef, headSha);
       }
       for (const commit of result.commits) {
         const { sha, title, url } = commit;
@@ -219,7 +219,8 @@ export class ScanStore {
       .all(scanId) as StoredSimilarRef[];
     const pulls = this.#db
       .prepare(
-        `SELECT number, title, url, state, base_ref AS baseRef, head_ref AS headRef
+        `SELECT number, title, url, state, base_ref AS baseRef, head_ref AS headRef,
+                head_sha AS headSha
          FROM tracematrix_pulls WHERE scan_id = ? ORDER BY number`,
       )
       .all(scanId) as ScannedPull[];

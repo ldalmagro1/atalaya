@@ -70,7 +70,7 @@ const ISSUES = [
   issue(7, { sprintIds: ['5'] }),
   issue(12, { type: 'task' }),
   issue(13, { type: 'epic' }),
-  issue(14, { type: 'subtask' }),
+  issue(14, { type: 'subtask', parentKey: 'DEMO-30' }),
   issue(30),
 ];
 
@@ -80,6 +80,8 @@ interface World {
   issues?: TaskIssue[];
   jira?: WithTaskReader;
   db?: Db;
+  /** La lectura del proyecto llega al tope y solo trae los issues con estos números. */
+  firstPage?: number[];
 }
 
 function setup(world: World = {}) {
@@ -97,6 +99,11 @@ function setup(world: World = {}) {
       if (query.scope === 'sprint') {
         found = issues.filter((item) => item.sprintIds.includes(query.sprintId!));
       }
+      const warnings = ['STORY_POINTS_FIELD_NOT_CONFIGURED'];
+      if (query.scope === 'project' && world.firstPage) {
+        found = issues.filter((item) => world.firstPage!.includes(Number(item.id)));
+        warnings.push('JIRA_MAX_PAGES_REACHED');
+      }
       if (query.scope === 'keys') {
         found = issues.filter((item) => query.keys!.includes(item.key));
         // Como Jira: una clave que no existe hace fallar la búsqueda entera.
@@ -105,7 +112,7 @@ function setup(world: World = {}) {
         }
       }
       return {
-        data: { issues: found, warnings: ['STORY_POINTS_FIELD_NOT_CONFIGURED'] },
+        data: { issues: found, warnings },
         cachedAt: NOW.toISOString(),
         stale: false,
       };
@@ -181,9 +188,8 @@ describe('POST /matrices', () => {
     expect(matrix.coverage.total).toBe(5);
     expect(matrix.coverage.byStatus.covered).toBe(covered.length);
     expect(matrix.coverage.percent).toBe(Math.round((covered.length * 1000) / 5) / 10);
-    // El proyecto entero y, aparte, las keys referenciadas que no vinieron en él.
-    expect(searches[0]).toEqual({ query: { scope: 'project' }, refresh: false });
-    expect(searches.slice(1).every((search) => search.query.scope === 'keys')).toBe(true);
+    // Con el proyecto entero leído, lo que no está no existe: no se pide nada más.
+    expect(searches).toEqual([{ query: { scope: 'project' }, refresh: false }]);
     // Una key que Jira no tiene, referenciada por una prueba, es un hallazgo y no una fila.
     const unknown = matrix.findings.filter((f) => f.type === 'test_unknown_issue');
     expect(unknown.map((f) => f.issueKey)).toContain('DEMO-20');
@@ -200,7 +206,81 @@ describe('POST /matrices', () => {
     searches.length = 0;
     const sprint = await build({ scope: { sprintId: '5' } });
     expect(ids(sprint)).toEqual(['DEMO-7', 'commits']);
-    expect(searches[0]!.query).toEqual({ scope: 'sprint', sprintId: '5' });
+    expect(searches.map((search) => search.query)).toEqual([
+      { scope: 'project' },
+      { scope: 'sprint', sprintId: '5' },
+    ]);
+  });
+
+  it('si la lectura del proyecto llega al tope, pide por key lo que falta', async () => {
+    const { build, searches } = setup({ firstPage: [1, 2] });
+    const matrix = await build();
+    expect(ids(matrix)).toEqual(['DEMO-1', 'DEMO-2', 'commits']);
+    expect(matrix.warnings).toContain('JIRA_MAX_PAGES_REACHED');
+    expect(searches.some((search) => search.query.scope === 'keys')).toBe(true);
+    // DEMO-12 existe aunque no vino en la primera lectura; DEMO-20 no existe.
+    const unknown = matrix.findings.filter((f) => f.type === 'test_unknown_issue');
+    expect(unknown.map((f) => f.issueKey)).toContain('DEMO-20');
+    expect(unknown.map((f) => f.issueKey)).not.toContain('DEMO-12');
+  });
+
+  it('las referencias a una subtarea cuentan para su historia', async () => {
+    const fixture = loadFixture();
+    fixture.commits.push({
+      sha: '8'.repeat(40),
+      html_url: 'https://github.com/acme/api/commit/8',
+      commit: { message: 'DEMO-14: la subtarea' },
+    });
+    const { build } = setup({ fixture });
+    const row = (await build()).rows.find((item) => item.id === 'DEMO-30')!;
+    expect(row.refs).toContainEqual(expect.objectContaining({ id: '8'.repeat(40) }));
+  });
+
+  it('lee los commits de un PR fusionado que parece huérfano (rebase u otra rama)', async () => {
+    const fixture = loadFixture();
+    fixture.pulls.push({
+      ...fixture.pulls[1]!,
+      number: 9,
+      title: 'Cambio',
+      body: null,
+      head: { ref: 'cambio-9', sha: '9'.repeat(40) },
+      base: { ref: 'develop' },
+    });
+    fixture.pullCommits = {
+      '9': [
+        {
+          sha: '7'.repeat(40),
+          html_url: 'https://github.com/acme/api/commit/7',
+          commit: { message: 'DEMO-30: avance' },
+        },
+      ],
+    };
+    const { build } = setup({ fixture });
+    const matrix = await build();
+    expect(ids(matrix)).not.toContain('pr:9');
+    expect(matrix.rows.find((row) => row.id === 'DEMO-30')!.status).toBe('in_progress');
+  });
+
+  it('un PR que solo nombra una key inexistente se resuelve por sus commits', async () => {
+    const fixture = loadFixture();
+    fixture.pulls.push({
+      ...fixture.pulls[0]!,
+      number: 9,
+      title: 'DEMO-999: número equivocado',
+      body: null,
+      head: { ref: 'cambio-9', sha: '9'.repeat(40) },
+    });
+    fixture.pullCommits = {
+      '9': [
+        {
+          sha: '7'.repeat(40),
+          html_url: 'https://github.com/acme/api/commit/7',
+          commit: { message: 'DEMO-30: avance' },
+        },
+      ],
+    };
+    const { build } = setup({ fixture });
+    expect(ids(await build())).not.toContain('pr:9');
   });
 
   it('un PR abierto sin ID no es huérfano si sus commits nombran un issue', async () => {
@@ -224,10 +304,11 @@ describe('POST /matrices', () => {
 
     expect(ids(matrix)).toContain('pr:9');
     expect(ids(matrix)).not.toContain('pr:8');
-    expect(matrix.rows.find((row) => row.id === 'DEMO-30')).toMatchObject({
-      status: 'in_progress',
-      refs: [{ type: 'pull_request', id: '8', locations: ['commits'] }],
-    });
+    const row = matrix.rows.find((item) => item.id === 'DEMO-30')!;
+    expect(row.status).toBe('in_progress');
+    expect(row.refs).toContainEqual(
+      expect.objectContaining({ type: 'pull_request', id: '8', locations: ['commits'] }),
+    );
     // Solo los dos PRs que no nombran nada; con la misma punta no se vuelven a pedir.
     expect(github.calls['pulls.listCommits']).toBe(2);
     await build({ refresh: true });
@@ -254,6 +335,30 @@ describe('POST /matrices', () => {
     });
     const second = setup({ db: first.db, repo: changed });
     expect((await second.build()).scanId).toBe(2);
+  });
+
+  it('un pedido con refresh u otra configuración no se suma a la matriz en curso', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((done) => (release = done));
+    const jira: WithTaskReader = async () => {
+      await gate;
+      throw new AppError('JIRA_AUTH', 'x', 502);
+    };
+    const config = repo();
+    const { post, settled } = setup({ jira, repo: config });
+    const id = async (body?: object) => (await post(body)).body.matrixId as number;
+
+    const plain = await id();
+    const fresh = await id({ refresh: true });
+    expect(fresh).not.toBe(plain);
+    // Sin `refresh` sirve la que lo tiene: es más nueva.
+    expect(await id()).toBe(fresh);
+    expect(await id({ refresh: true })).toBe(fresh);
+    config.config.jira!.doneStatuses = ['Cerrado'];
+    const changed = await id();
+    expect(changed).not.toBe(fresh);
+    release();
+    for (const matrixId of [plain, fresh, changed]) await settled(matrixId);
   });
 
   it('mientras corre, otro pedido con el mismo alcance devuelve la misma matriz', async () => {
