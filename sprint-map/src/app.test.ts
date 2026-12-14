@@ -8,11 +8,10 @@ import {
   SprintSummaryLatest,
   type Repo,
 } from '@atalaya/contracts';
-import { INTERNAL_TOKEN_HEADER, openDatabase, type Db } from '@atalaya/core';
+import { INTERNAL_TOKEN_HEADER, openDatabase, type Db, createTaskAccess } from '@atalaya/core';
 import { buildApp } from './app.js';
 import { migrate } from './db.js';
 import { createGatewayClient } from './gateway-client.js';
-import { createJiraAccess } from './jira.js';
 import { SnapshotStore } from './snapshots.js';
 import { SummaryStore } from './summaries/store.js';
 
@@ -120,7 +119,7 @@ function setup(world: World = {}) {
       return json(200, world.repo ?? repo());
     },
   });
-  const jira = createJiraAccess({
+  const jira = createTaskAccess({
     db,
     gateway,
     apiToken:

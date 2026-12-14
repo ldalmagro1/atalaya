@@ -5,9 +5,9 @@ import {
   settingsValidator,
   type CreateServiceAppOptions,
   type Db,
+  type WithTaskReader,
 } from '@atalaya/core';
 import type { GatewayClient } from './gateway-client.js';
-import type { WithJira } from './jira.js';
 import { editRoutes } from './edit/routes.js';
 import { summaryPrompt } from './mcp/prompt.js';
 import { summaryTools } from './mcp/tools.js';
@@ -20,7 +20,7 @@ import { TOOL_ID } from './tool.js';
 
 export type BuildAppOptions = Pick<CreateServiceAppOptions, 'internalToken' | 'logger'> & {
   gateway: GatewayClient;
-  jira: WithJira;
+  jira: WithTaskReader;
   /** Base ya migrada (ver `migrate`). */
   db: Db;
   /** Para los tests. */

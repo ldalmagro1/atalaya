@@ -3,6 +3,7 @@ import {
   AppError,
   MAX_BLOB_BYTES,
   type BranchSummary,
+  type PullRequestSummary,
   type RepoProvider,
   type RepoRef,
   type TreeFile,
@@ -15,6 +16,7 @@ import {
 } from '../extract/sources.js';
 import { extractFromTestFile } from '../extract/tests.js';
 import type { Extraction } from '../extract/types.js';
+import { attributeCommits } from './attribution.js';
 import { matchesAny } from './globs.js';
 import { mapLimit } from './limit.js';
 
@@ -103,13 +105,48 @@ export interface ScanRow extends Extraction {
   source: Source;
 }
 
+/** Un PR del repositorio, nombre o no un issue. */
+export interface ScannedPull {
+  number: number;
+  title: string;
+  url: string;
+  /** `closed` es cerrado sin fusionar. */
+  state: 'open' | 'merged' | 'closed';
+  baseRef: string;
+  headRef: string;
+  headSha: string;
+}
+
+/** Un commit de la rama base, nombre o no un issue. */
+export interface ScannedCommit {
+  sha: string;
+  /** Primera línea del mensaje. */
+  title: string;
+  url: string;
+  /** PRs fusionados que lo trajeron. */
+  pulls: number[];
+}
+
 export interface ScanResult {
+  /** Ver `scanConfigKey`. */
+  configKey: string;
   baseBranch: string;
   headSha: string;
   testFiles: number;
   warnings: TraceScanWarning[];
   rows: ScanRow[];
+  pulls: ScannedPull[];
+  commits: ScannedCommit[];
 }
+
+/** Resume lo que cambia el resultado de un escaneo, para saber si uno guardado sigue sirviendo. */
+export function scanConfigKey(input: Omit<ScanInput, 'provider' | 'ref'>): string {
+  const { idPattern, projectKey, testGlobs, baseBranch, ignoreBranches } = input;
+  return JSON.stringify([idPattern, projectKey, testGlobs, baseBranch, ignoreBranches]);
+}
+
+const pullState = (pull: PullRequestSummary): ScannedPull['state'] =>
+  pull.merged ? 'merged' : pull.state;
 
 /**
  * La URL de una referencia: en una prueba, apunta a la línea (`ruta:línea` en `location`); en el
@@ -211,11 +248,32 @@ export async function scanRepository(input: ScanInput): Promise<ScanResult> {
     );
   });
 
+  const attributed = attributeCommits(
+    commits.items,
+    pulls.items.filter((pull) => pull.merged),
+  );
+
   return {
+    configKey: scanConfigKey(input),
     baseBranch,
     headSha: base.sha,
     testFiles: contents.filter((content) => content !== null).length,
     warnings,
     rows,
+    pulls: pulls.items.map((pull) => ({
+      number: pull.number,
+      title: pull.title,
+      url: pull.htmlUrl,
+      state: pullState(pull),
+      baseRef: pull.baseRef,
+      headRef: pull.headRef,
+      headSha: pull.headSha,
+    })),
+    commits: commits.items.map((commit) => ({
+      sha: commit.sha,
+      title: commit.message.split('\n')[0] ?? '',
+      url: commit.htmlUrl,
+      pulls: attributed.get(commit.sha) ?? [],
+    })),
   };
 }

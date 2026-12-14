@@ -1,21 +1,23 @@
 import type { JiraCredentialsResponse } from '@atalaya/contracts';
-import {
-  AppError,
-  createCachedTaskReader,
-  createDelegatedTaskProvider,
-  createTaskProvider,
-  type CachedTaskReader,
-  type Db,
-  type TaskFetch,
-  type TaskProvider,
-} from '@atalaya/core';
-import type { SprintMapConfig } from './config.js';
-import type { GatewayClient } from './gateway-client.js';
+import type { Db } from '../db/open.js';
+import { AppError } from '../lib/errors.js';
+import { createDelegatedTaskProvider, createTaskProvider, type TaskFetch } from './provider.js';
+import type { TaskProvider } from './types.js';
+import { createCachedTaskReader, type CachedTaskReader } from '../jira/cached-reader.js';
 
-export interface JiraAccessOptions {
+/** Las credenciales del token de API, o `null` si el servicio no las tiene. */
+export type TaskApiToken = { baseUrl: string; email: string; apiToken: string } | null;
+
+/** De dónde sale la conexión OAuth: el gateway, que la guarda y la renueva. */
+export interface TaskCredentialsSource {
+  /** `null` si no hay ninguna conexión. */
+  getJiraCredentials(): Promise<JiraCredentialsResponse | null>;
+}
+
+export interface TaskAccessOptions {
   db: Db;
-  gateway: GatewayClient;
-  apiToken: SprintMapConfig['jiraApiToken'];
+  gateway: TaskCredentialsSource;
+  apiToken: TaskApiToken;
   maxPages?: number;
   cacheTtlSeconds?: number;
   /** Para inyectar un Jira falso en los tests. */
@@ -24,7 +26,7 @@ export interface JiraAccessOptions {
 }
 
 /** Hace una lectura de Jira con la credencial vigente y explica sus fallos. */
-export type WithJira = <T>(work: (reader: CachedTaskReader) => Promise<T>) => Promise<T>;
+export type WithTaskReader = <T>(work: (reader: CachedTaskReader) => Promise<T>) => Promise<T>;
 
 const notConfigured = () =>
   new AppError(
@@ -68,7 +70,7 @@ export function explainApiTokenError(error: unknown): unknown {
  * Elige en cada pedido cómo hablar con Jira, porque conectar y desconectar pasa con el servicio
  * andando: la conexión OAuth que guarda el gateway y, solo si no hay ninguna, el token de API.
  */
-export function createJiraAccess(options: JiraAccessOptions): WithJira {
+export function createTaskAccess(options: TaskAccessOptions): WithTaskReader {
   const { db, gateway, apiToken, maxPages, cacheTtlSeconds, fetchFn, now } = options;
   let built: { key: string; reader: CachedTaskReader } | null = null;
 

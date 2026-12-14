@@ -78,6 +78,7 @@ function fakeGitHub() {
           base: { sha: 'b'.repeat(40), ref: 'main' },
         },
       }),
+      listCommits: async () => ({ data: [] }),
       listFiles: async () => ({
         data: [
           {

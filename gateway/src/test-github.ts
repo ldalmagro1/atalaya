@@ -31,6 +31,7 @@ export function fakeGitHub(overrides: Overrides = {}): GitHubApi {
       list: async () => ({ data: [] }),
       get: async () => ({ data: {} }),
       listFiles: async () => ({ data: [] }),
+      listCommits: async () => ({ data: [] }),
       createReview: async () => ({ data: {} }),
       ...overrides.pulls,
     },

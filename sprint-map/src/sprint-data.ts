@@ -10,7 +10,7 @@ import type {
   TaskSprint,
 } from '@atalaya/contracts';
 import { SPRINT_MAP_PAGE_SIZE } from '@atalaya/contracts';
-import { AppError, type CachedTaskReader } from '@atalaya/core';
+import { AppError, readIssuesByKeys as readByKeys, type CachedTaskReader } from '@atalaya/core';
 import { listIssues, type IssueFilters } from './analysis/issue-list.js';
 import {
   analyzeSprint,
@@ -24,8 +24,6 @@ import {
 } from './analysis/map.js';
 import { compareKeys } from './analysis/graph.js';
 
-const KEYS_PER_SEARCH = 100;
-
 /** Alguna clave nombrada por el sprint no se pudo leer: queda sin título. */
 export const WARNING_ISSUES_NOT_READABLE = 'ISSUES_NOT_READABLE';
 
@@ -35,46 +33,6 @@ function freshness(reads: Cached<unknown>[]): { readAt: string; stale: boolean }
     readAt: reads.map((read) => read.cachedAt).sort()[0]!,
     stale: reads.some((read) => read.stale),
   };
-}
-
-/**
- * Issues sueltos por clave (bloqueos de otro sprint, épicas, vínculos). La búsqueda solo alcanza
- * al proyecto vinculado. Jira rechaza la búsqueda entera si una clave no se puede ver: se parte en
- * mitades hasta aislarla, para que las demás no se queden sin datos.
- */
-async function readByKeys(
-  reader: CachedTaskReader,
-  config: RepoConfig,
-  keys: string[],
-  read: TaskReadOptions,
-): Promise<{ issues: Map<string, TaskIssue>; reads: Cached<unknown>[]; unreadable: boolean }> {
-  const prefix = `${config.jira?.projectKey}-`;
-  const own = [...new Set(keys)].filter((key) => key.startsWith(prefix)).sort(compareKeys);
-  const issues = new Map<string, TaskIssue>();
-  const reads: Cached<unknown>[] = [];
-  let unreadable = false;
-
-  async function search(batch: string[]): Promise<void> {
-    try {
-      const found = await reader.searchIssues(config, { scope: 'keys', keys: batch }, read);
-      reads.push(found);
-      for (const issue of found.data.issues) issues.set(issue.key, issue);
-    } catch (error) {
-      if (!(error instanceof AppError) || error.code !== 'JIRA_QUERY_INVALID') throw error;
-      if (batch.length === 1) {
-        unreadable = true;
-        return;
-      }
-      const half = Math.ceil(batch.length / 2);
-      await search(batch.slice(0, half));
-      await search(batch.slice(half));
-    }
-  }
-
-  for (let from = 0; from < own.length; from += KEYS_PER_SEARCH) {
-    await search(own.slice(from, from + KEYS_PER_SEARCH));
-  }
-  return { issues, reads, unreadable };
 }
 
 export async function readSprints(

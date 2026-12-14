@@ -12,7 +12,27 @@ describe('config de la matriz', () => {
       dbPath: resolve(REPO_ROOT, 'data', 'atalaya.db'),
       gatewayUrl: 'http://127.0.0.1:3001',
       githubToken: null,
+      jiraApiToken: null,
+      jiraMaxPages: 20,
+      jiraCacheTtlSeconds: 300,
     });
+  });
+
+  it('arma las credenciales del token de API solo si están las tres', () => {
+    const jira = {
+      JIRA_BASE_URL: 'https://ejemplo.atlassian.net/',
+      JIRA_EMAIL: 'ana@example.com',
+      JIRA_API_TOKEN: 'token-de-ejemplo',
+    };
+    expect(loadConfig({ ...base, ...jira }).jiraApiToken).toEqual({
+      baseUrl: 'https://ejemplo.atlassian.net',
+      email: 'ana@example.com',
+      apiToken: 'token-de-ejemplo',
+    });
+    expect(loadConfig({ ...base, ...jira, JIRA_EMAIL: ' ' }).jiraApiToken).toBeNull();
+    expect(() => loadConfig({ ...base, JIRA_BASE_URL: 'http://otro.sitio' })).toThrow(
+      'JIRA_BASE_URL',
+    );
   });
 
   it('lee el puerto, el gateway y el token de GitHub', () => {

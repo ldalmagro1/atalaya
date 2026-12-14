@@ -567,6 +567,7 @@ describe('no hay forma de aprobar, pedir cambios ni fusionar', () => {
       listPullRequests: true,
       getTree: true,
       getBlobContent: true,
+      listPullCommits: true,
     };
     expect(Object.getOwnPropertyNames(GitHubRepoProvider.prototype).sort()).toEqual(
       ['constructor', 'clearCache', ...Object.keys(contract)].sort(),

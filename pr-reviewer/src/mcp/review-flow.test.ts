@@ -112,6 +112,7 @@ describe('herramientas MCP del revisor', () => {
     listPullRequests: () => Promise.reject(new Error('no se usa')),
     getTree: () => Promise.reject(new Error('no se usa')),
     getBlobContent: () => Promise.reject(new Error('no se usa')),
+    listPullCommits: () => Promise.reject(new Error('no se usa')),
     getPull: async () => world.pull,
     listPullFiles: async () => world.files,
     getFileContent: async (_ref, path) => world.contents[path] ?? null,

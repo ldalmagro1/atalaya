@@ -2,14 +2,32 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { GitHubApi } from '@atalaya/core';
 
+export interface FakeCommit {
+  sha: string;
+  html_url: string;
+  commit: { message: string };
+  parents?: { sha: string }[];
+}
+
 /** Respuestas grabadas e inventadas de `test/fixtures/github.json`. */
 export interface GitHubFixture {
   repo: { default_branch: string; html_url: string };
   branches: { name: string; commit: { sha: string } }[];
   /** Ramas que existen pero no salen en la lista (repositorios con más de 1.000). */
   hiddenBranches?: { name: string; commit: { sha: string } }[];
-  commits: { sha: string; html_url: string; commit: { message: string } }[];
-  pulls: { number: number; title: string; body: string | null; head: { ref: string } }[];
+  commits: FakeCommit[];
+  pulls: {
+    number: number;
+    title: string;
+    body: string | null;
+    head: { ref: string; sha: string };
+    base?: { ref: string };
+    state?: string;
+    merged_at?: string | null;
+    merge_commit_sha?: string | null;
+  }[];
+  /** Commits de cada PR, por número; sin entrada no tiene ninguno. */
+  pullCommits?: Record<string, FakeCommit[]>;
   tree: {
     sha: string;
     truncated: boolean;
@@ -32,7 +50,14 @@ export function loadFixture(): GitHubFixture {
 }
 
 type Method =
-  'repos.get' | 'listBranches' | 'getBranch' | 'listCommits' | 'pulls.list' | 'getTree' | 'getBlob';
+  | 'repos.get'
+  | 'listBranches'
+  | 'getBranch'
+  | 'listCommits'
+  | 'pulls.list'
+  | 'pulls.listCommits'
+  | 'getTree'
+  | 'getBlob';
 
 export interface FakeGitHub {
   api: GitHubApi;
@@ -112,6 +137,11 @@ export function fakeGitHub(fixture: GitHubFixture = loadFixture()): FakeGitHub {
         conditional('pulls.list', params.headers, params.page === 1 ? fixture.pulls : []),
       get: unused,
       listFiles: unused,
+      listCommits: async (params) => {
+        count('pulls.listCommits');
+        const commits = fixture.pullCommits?.[String(params.pull_number)] ?? [];
+        return { data: params.page === 1 ? commits : [], headers: {} };
+      },
       createReview: unused,
     },
   };

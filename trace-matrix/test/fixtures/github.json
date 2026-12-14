@@ -86,7 +86,8 @@
       "merged_at": null,
       "body": null,
       "head": {
-        "ref": "demo_7-arreglo"
+        "ref": "demo_7-arreglo",
+        "sha": "cccccccccccccccccccccccccccccccccccccccc"
       },
       "base": {
         "ref": "main"
@@ -104,7 +105,8 @@
       "merged_at": "2026-01-02T00:00:00Z",
       "body": "Relacionado con DEMO-13.",
       "head": {
-        "ref": "feature/DEMO-12-login"
+        "ref": "feature/DEMO-12-login",
+        "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
       },
       "base": {
         "ref": "main"

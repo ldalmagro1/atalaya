@@ -58,4 +58,47 @@ describe('ScanRunner', () => {
     await runner.idle();
     expect(log.error).toHaveBeenCalledTimes(2);
   });
+
+  /** Un proveedor que no responde hasta que el test lo suelta. */
+  function held() {
+    const releases: (() => void)[] = [];
+    const getRepo = vi.fn(
+      () =>
+        new Promise<never>((_, reject) => releases.push(() => reject(new TypeError('cortado')))),
+    );
+    return { getRepo, releases };
+  }
+  const tick = () => new Promise((done) => setTimeout(done, 0));
+
+  it.each<[string, (repo: OpenedRepo) => OpenedRepo, string | null]>([
+    ['un refresh', (repo) => repo, null],
+    [
+      'otra configuración',
+      (repo) => ({ ...repo, settings: { ...repo.settings, testGlobs: ['otros/**'] } }),
+      NOW.toISOString(),
+    ],
+  ])('%s no usa el escaneo en curso: lo espera y lanza otro', async (_, change, since) => {
+    const { getRepo, releases } = held();
+    const { runner, repo } = setup({ getRepo });
+    runner.start(repo);
+    const ensured = runner.ensure(change(repo), since).catch((error: unknown) => error);
+    await tick();
+    expect(getRepo).toHaveBeenCalledTimes(1);
+    releases[0]!();
+    await tick();
+    expect(getRepo).toHaveBeenCalledTimes(2);
+    releases[1]!();
+    await ensured;
+  });
+
+  it('con la misma configuración y sin refresh usa el que está en curso', async () => {
+    const { getRepo, releases } = held();
+    const { runner, repo } = setup({ getRepo });
+    runner.start(repo);
+    const ensured = runner.ensure(repo, NOW.toISOString()).catch((error: unknown) => error);
+    await tick();
+    releases[0]!();
+    await ensured;
+    expect(getRepo).toHaveBeenCalledTimes(1);
+  });
 });
