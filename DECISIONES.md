@@ -757,3 +757,8 @@ Corrige un fallo de ATAL-94 descubierto al instalarlo en `C:\atalaya-prod` (deta
 - **Una revisión sin hallazgos se puede publicar (pedido de Lucas, en el mismo PR aunque es del revisor).** Sale solo el resumen, como comentario y con la misma vista previa. Si hay hallazgos y ninguno está aceptado sigue sin publicarse (`NOTHING_TO_PUBLISH`).
 - **Descripciones con formato que no se puede reescribir, solo en Jira (revisión del PR).** La descripción se convierte a Markdown y de vuelta; si el documento cambia (tablas con listas o colores, menciones, paneles, casillas…), el issue llega con `descriptionLocked`, el formulario no deja editarla y la vista previa lo marca como conflicto. Ante la duda se bloquea.
 - **Las casillas de una descripción van a Jira como viñetas con `[ ]` (pedido de Lucas).** Antes se guardaban como «[contenido no soportado]». No se crean listas de tareas de Jira.
+
+## ATAL-81
+
+- **Librería del diagrama: ninguna** (rige desde ATAL-76). Las capas y el orden se calculan en `sprint-map` y la web dibuja con SVG y HTML propios.
+- **Las mejoras fuera de alcance del mapa** quedan en `sprint-map/README.md`, junto a la herramienta.
