@@ -237,7 +237,8 @@ function describe(op: ChangeOp, index: number, state: JiraState): PreviewOp {
       const conflicts = issue ? driftedFields(issue, op.before) : [];
       // Lo que la lectura no soporta (menciones, paneles, medios…) llega como un marcador: escribir
       // la descripción lo dejaría en Jira como texto y se perdería el contenido real.
-      if ('description' in op.after && issue?.description?.includes(UNSUPPORTED_TEXT)) {
+      const locked = issue?.descriptionLocked || issue?.description?.includes(UNSUPPORTED_TEXT);
+      if ('description' in op.after && locked) {
         conflicts.push('Descripción con contenido no soportado');
       }
       const rows = (Object.keys(op.after) as (keyof TaskIssueChanges)[]).map(

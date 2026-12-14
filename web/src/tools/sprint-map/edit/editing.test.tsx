@@ -85,6 +85,19 @@ describe('pendientes sobre el mapa', () => {
     expect(view.map).toBe(map);
   });
 
+  it('una historia traída por dos cambios pendientes se dibuja una sola vez', () => {
+    const move: ChangeOp = {
+      type: 'move_to_sprint',
+      sprintId: '7',
+      keys: ['DEMO-99'],
+      before: [{ key: 'DEMO-99', sprintId: null }],
+    };
+    const view = withPending(fakeMap(), [change(1, [move]), change(2, [move])]);
+
+    expect(view.map.nodes.filter((node) => node.key === 'DEMO-99')).toHaveLength(1);
+    expect(view.count).toBe(2);
+  });
+
   it('lee los bloqueos pendientes en el sentido «bloquea a»', () => {
     const inverse: ChangeOp = {
       type: 'add_link',
@@ -236,7 +249,11 @@ describe('edición desde el mapa', () => {
     // Con el diálogo abierto las teclas ya no son atajos.
     press('3');
     expect(sent).toEqual([]);
-    await userEvent.click(within(dialog).getByRole('button', { name: /^Responsable Sin/ }));
+    // Arranca en quien la tiene, y sin cambiarlo no hay nada que enviar.
+    const current = await within(dialog).findByRole('button', { name: /^Responsable Beto/ });
+    const review = within(dialog).getByRole('button', { name: 'Revisar cambio' });
+    expect((review as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.click(current);
     await userEvent.click(screen.getByRole('option', { name: 'Ana Pérez' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Revisar cambio' }));
     await reviewDialog();

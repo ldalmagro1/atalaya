@@ -99,7 +99,7 @@ function fieldChanges(
     wanted.description !== undefined &&
     normText(wanted.description) !== normText(issue.description)
   ) {
-    if (issue.description?.includes(UNSUPPORTED_TEXT)) {
+    if (issue.descriptionLocked || issue.description?.includes(UNSUPPORTED_TEXT)) {
       throw fail(
         'DESCRIPTION_NOT_EDITABLE',
         'La descripción tiene contenido que Atalaya no puede reescribir: edítala en Jira.',
@@ -160,8 +160,11 @@ async function checkCycle(
   block: Block,
   pending: Block[],
 ): Promise<void> {
-  const project = await reader.searchIssues(config, { scope: 'project' });
-  const path = blockPath([...blocksOf(project.data.issues), ...pending], block.to, block.from);
+  // Sin caché: un bloqueo recién puesto en Jira también cuenta.
+  const project = await current(
+    reader.searchIssues(config, { scope: 'project' }, { refresh: true }),
+  );
+  const path = blockPath([...blocksOf(project.issues), ...pending], block.to, block.from);
   if (!path) return;
   throw fail(
     BLOCK_CYCLE,

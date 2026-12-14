@@ -101,13 +101,20 @@ export function StoryEditor({
         options={statuses.map((name) => ({ value: name, label: name }))}
         onChange={set('status')}
       />
-      <TextField
-        label="Descripción"
-        value={values.description}
-        onChange={set('description')}
-        multiline
-        maxLength={32000}
-      />
+      {issue.descriptionLocked ? (
+        <Notice variant="info">
+          La descripción tiene un formato (casillas, menciones, paneles u otro) que se perdería al
+          guardarla desde aquí: edítala en Jira.
+        </Notice>
+      ) : (
+        <TextField
+          label="Descripción"
+          value={values.description}
+          onChange={set('description')}
+          multiline
+          maxLength={32000}
+        />
+      )}
       <FormActions
         editing={editing}
         disabled={!dirty || !values.title.trim()}

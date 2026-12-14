@@ -157,6 +157,39 @@ function block(node: AdfNode, depth: number): string {
   }
 }
 
+/** Lo que el conversor de escritura (`markdown.ts`) sabe volver a armar. */
+const WRITABLE_NODES = new Set([
+  'doc',
+  'paragraph',
+  'heading',
+  'bulletList',
+  'orderedList',
+  'listItem',
+  'codeBlock',
+  'blockquote',
+  'table',
+  'tableRow',
+  'tableCell',
+  'tableHeader',
+  'rule',
+  'hardBreak',
+  'text',
+]);
+const WRITABLE_MARKS = new Set(['strong', 'em', 'code', 'strike', 'link']);
+
+/**
+ * Si reescribir desde Markdown perdería algo del documento (casillas, menciones, paneles, colores,
+ * celdas unidas, medios…), aunque al leerlo se vea como texto corriente.
+ */
+export function losesFormat(node: unknown, depth = 0): boolean {
+  if (!isNode(node)) return false;
+  if (depth > MAX_DEPTH || !WRITABLE_NODES.has(String(node.type))) return true;
+  if (Number(attr(node, 'colspan') ?? 1) > 1 || Number(attr(node, 'rowspan') ?? 1) > 1) return true;
+  const marks = Array.isArray(node.marks) ? node.marks.filter(isNode) : [];
+  if (marks.some((mark) => !WRITABLE_MARKS.has(String(mark.type)))) return true;
+  return children(node).some((child) => losesFormat(child, depth + 1));
+}
+
 /** Convierte un documento ADF a Markdown; lo que no sea un documento ADF o esté vacío da `null`. */
 export function adfToMarkdown(doc: unknown): string | null {
   if (!isNode(doc) || doc.type !== 'doc') return null;

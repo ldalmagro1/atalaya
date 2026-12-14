@@ -755,3 +755,4 @@ Corrige un fallo de ATAL-94 descubierto al instalarlo en `C:\atalaya-prod` (deta
 - **Atajos apagados** en campos, listas, menús, formularios, diálogos y con modificadores.
 - **Sin dependencias nuevas.** El arrastre usa los eventos de puntero del navegador.
 - **Una revisión sin hallazgos se puede publicar (pedido de Lucas, en el mismo PR aunque es del revisor).** Sale solo el resumen, como comentario y con la misma vista previa. Si hay hallazgos y ninguno está aceptado sigue sin publicarse (`NOTHING_TO_PUBLISH`).
+- **Descripciones con formato que no se puede reescribir, solo en Jira (revisión del PR).** Casillas, menciones, paneles, colores, celdas unidas y medios se perderían al volver desde Markdown: el issue llega con `descriptionLocked`, el formulario no deja editar la descripción y la vista previa lo marca como conflicto.

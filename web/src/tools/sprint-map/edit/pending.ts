@@ -64,8 +64,10 @@ export function withPending(map: SprintMap, changes: BacklogChange[]): PendingVi
 
   const first = map.layers[0]?.length ?? 0;
   const addGhost = (key: string, title: string, points: number | null, change: number) => {
+    // Dos pendientes pueden traer la misma historia: se dibuja una sola vez.
+    const known = ghosts.has(key);
     ghosts.set(key, change);
-    extra.push(ghostNode(key, title, points, first + extra.length));
+    if (!known) extra.push(ghostNode(key, title, points, first + extra.length));
   };
   const touch = (keys: string[]) => {
     const shown = keys.filter((key) => drawn.has(key));

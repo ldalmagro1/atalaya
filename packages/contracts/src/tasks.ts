@@ -46,6 +46,8 @@ export const TaskIssue = z.object({
   summary: z.string(),
   /** Markdown. */
   description: z.string().nullable(),
+  /** La descripción tiene un formato que se perdería al reescribirla (ATAL-78). */
+  descriptionLocked: z.boolean().optional(),
   type: TaskIssueType,
   status: TaskStatus,
   points: z.number().nonnegative().nullable(),

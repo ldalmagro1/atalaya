@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { losesFormat } from './adf.js';
 import { defaultRepoConfig, JiraConfig } from '@atalaya/contracts';
 import { createJiraProvider, type JiraFetch } from './client.js';
 
@@ -75,5 +76,27 @@ describe('transiciones', () => {
     const fetchFn = vi.fn<JiraFetch>();
     await expect(provider(fetchFn).listTransitions(config, 'OTRO-1')).rejects.toThrow();
     expect(fetchFn).not.toHaveBeenCalled();
+  });
+});
+
+describe('descripciones que no se pueden reescribir', () => {
+  const doc = (...content: unknown[]) => ({ type: 'doc', version: 1, content });
+  const paragraph = (...content: unknown[]) => ({ type: 'paragraph', content });
+
+  it('marca las casillas, las menciones, los paneles y los colores', () => {
+    const lossy = [
+      { type: 'taskList', content: [] },
+      paragraph({ type: 'mention', attrs: { text: '@Ana' } }),
+      { type: 'panel', content: [paragraph()] },
+      paragraph({ type: 'text', text: 'a', marks: [{ type: 'textColor' }] }),
+    ];
+    for (const node of lossy) expect(losesFormat(doc(node))).toBe(true);
+  });
+
+  it('deja editar el texto, las listas y el formato básico', () => {
+    const text = { type: 'text', text: 'a', marks: [{ type: 'strong' }] };
+    const item = { type: 'listItem', content: [paragraph(text)] };
+    expect(losesFormat(doc(paragraph(text), { type: 'bulletList', content: [item] }))).toBe(false);
+    expect(losesFormat(null)).toBe(false);
   });
 });

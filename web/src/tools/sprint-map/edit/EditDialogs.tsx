@@ -108,13 +108,16 @@ function Assign({
   repo,
   editing,
   storyKey,
+  current,
 }: {
   repo: RepoRef;
   editing: Editing;
   storyKey: string;
+  current: StoryChoice['assignee'];
 }) {
   const options = useEditOptions(repo);
-  const [assignee, setAssignee] = useState('');
+  const initial = current?.id ?? '';
+  const [assignee, setAssignee] = useState(initial);
   const data = options.data;
   return (
     <form
@@ -140,10 +143,14 @@ function Assign({
       <Dropdown
         label="Responsable"
         value={assignee}
-        options={assigneeOptions(data?.assignees ?? [])}
+        options={assigneeOptions(data?.assignees ?? [], current)}
         onChange={setAssignee}
       />
-      <FormActions editing={editing} disabled={!data} onCancel={editing.closeForm} />
+      <FormActions
+        editing={editing}
+        disabled={!data || assignee === initial}
+        onCancel={editing.closeForm}
+      />
     </form>
   );
 }
@@ -152,6 +159,7 @@ function Assign({
 export interface StoryChoice {
   key: string;
   title: string | null;
+  assignee: { id: string; name: string } | null;
 }
 
 function AddBlock({
@@ -223,7 +231,14 @@ export function EditDialogs({
   } else if (form?.kind === 'assign') {
     content = {
       title: `Responsable de ${form.key}`,
-      body: <Assign repo={repo} editing={editing} storyKey={form.key} />,
+      body: (
+        <Assign
+          repo={repo}
+          editing={editing}
+          storyKey={form.key}
+          current={stories.find(({ key }) => key === form.key)?.assignee ?? null}
+        />
+      ),
     };
   } else if (form?.kind === 'block') {
     content = {
