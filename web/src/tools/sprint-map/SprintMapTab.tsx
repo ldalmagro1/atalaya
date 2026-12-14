@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { SprintMapSettings, type Repo, type TaskSprint } from '@atalaya/contracts';
 import { describeApiError } from '../../api/errorMessages';
 import { Button } from '../../components/Button';
+import { buttonClass } from '../../components/buttonClass';
 import { ErrorBox } from '../../components/ErrorBox';
 import { Notice } from '../../components/Notice';
 import { Spinner } from '../../components/Spinner';
@@ -10,8 +12,12 @@ import { warningText } from './format';
 import { EMPTY_QUERY, IssueList } from './IssueList';
 import { ActionsCard, RisksCard } from './Cards';
 import { Diagram } from './Diagram';
+import { EditDialogs } from './edit/EditDialogs';
+import { withPending } from './edit/pending';
+import { neighbor, useShortcuts } from './edit/shortcuts';
+import { useEditing } from './edit/useEditing';
 import { highlighted, type ActionList, type Focus } from './highlight';
-import type { GroupBy } from './layout';
+import { layoutDiagram, type GroupBy } from './layout';
 import { TOOL_ID } from './paths';
 import { SprintHeader } from './SprintHeader';
 import { ACTIVE_SPRINT, SprintPicker } from './SprintPicker';
@@ -43,7 +49,8 @@ export function SprintMapTab({ repo }: { repo: Repo }) {
   const [focus, setFocus] = useState<Focus | null>(null);
   const [sprints, setSprints] = useState<TaskSprint[]>([]);
   const container = useRef<HTMLDivElement>(null);
-  const { state, reload } = useSprintMap(repo, sprint, settings.staleAfterMinutes);
+  const { state, reload, refresh } = useSprintMap(repo, sprint, settings.staleAfterMinutes);
+  const editing = useEditing(repo, refresh);
 
   // La lista de sprints solo alimenta el selector: si falla, queda el activo.
   useEffect(() => {
@@ -61,6 +68,10 @@ export function SprintMapTab({ repo }: { repo: Repo }) {
   };
 
   const map = state.status === 'ready' ? state.map : null;
+  const pending = useMemo(
+    () => (map ? withPending(map, editing.pending) : null),
+    [map, editing.pending],
+  );
   const summary = useSummary(repo, map?.header.sprint.id ?? null, map?.readAt ?? null);
   const [summaryOpen, setSummaryOpen] = useState(false);
   // Al cerrar se vuelve a consultar: Claude pudo guardar un resumen mientras estaba abierto.
@@ -94,6 +105,49 @@ export function SprintMapTab({ repo }: { repo: Repo }) {
     [],
   );
 
+  // Los atajos valen sobre la historia seleccionada en el mapa.
+  const positions = useMemo(
+    () => (pending ? layoutDiagram(pending.map, group).positions : null),
+    [pending, group],
+  );
+  const shortcutKey = view === 'sprint' && editing.enabled ? storyKey : null;
+  useShortcuts(
+    shortcutKey && positions
+      ? {
+          onPoints: (position) => {
+            if (!editing.own(shortcutKey)) return;
+            const points = position === null ? null : settings.pointsScale[position - 1];
+            // Una tecla sin valor en la escala no hace nada.
+            if (points === undefined) return;
+            void editing.propose({ type: 'update', key: shortcutKey, changes: { points } });
+          },
+          onAssign: () => {
+            if (editing.own(shortcutKey)) editing.openForm({ kind: 'assign', key: shortcutKey });
+          },
+          onArrow: (arrow) => {
+            const next = neighbor(positions, shortcutKey, arrow);
+            if (!next || pending?.ghosts.has(next)) return false;
+            openStory(next);
+            return true;
+          },
+        }
+      : null,
+  );
+
+  const readOnlyReason = repo.config.jira && !editing.enabled && (
+    <p className="text-sm text-text-600">
+      Solo lectura: la escritura en Jira está deshabilitada para este repositorio.{' '}
+      <Link
+        to={`/repos/${repo.id}/settings`}
+        className="text-accent-600 hover:text-accent-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
+      >
+        Habilítala en la configuración
+      </Link>
+      .
+    </p>
+  );
+  const dialogs = <EditDialogs repo={repo} editing={editing} stories={map?.nodes ?? []} />;
+
   const note =
     focus?.kind === 'story' && highlight
       ? `Cadena de ${focus.key} resaltada: lo que la bloquea y lo que espera por ella.`
@@ -119,13 +173,17 @@ export function SprintMapTab({ repo }: { repo: Repo }) {
   // El listado es de todo el proyecto: no depende del sprint ni de que el mapa se haya podido armar.
   if (view === 'list') {
     return (
-      <IssueList
-        repo={repo}
-        query={listQuery}
-        onQuery={setListQuery}
-        staleAfterMinutes={settings.staleAfterMinutes}
-        toolbarStart={viewSwitch}
-      />
+      <>
+        <IssueList
+          repo={repo}
+          query={listQuery}
+          onQuery={setListQuery}
+          staleAfterMinutes={settings.staleAfterMinutes}
+          toolbarStart={viewSwitch}
+          editing={editing}
+        />
+        {dialogs}
+      </>
     );
   }
 
@@ -152,6 +210,8 @@ export function SprintMapTab({ repo }: { repo: Repo }) {
   }
 
   const { map: current } = state;
+  // Con el mapa listo siempre hay vista de pendientes.
+  const drawn = pending!;
   const warnings = current.warnings.map(warningText);
   return (
     <div ref={container}>
@@ -208,8 +268,37 @@ export function SprintMapTab({ repo }: { repo: Repo }) {
             {warning}
           </Notice>
         ))}
+        {readOnlyReason}
+        {editing.failure && !storyKey && !editing.form && (
+          <ErrorBox title="No se pudo preparar el cambio">
+            <p>{describeApiError(editing.failure)}</p>
+            <Button variant="secondary" className="mt-2" onClick={editing.clearFailure}>
+              Cerrar
+            </Button>
+          </ErrorBox>
+        )}
+        {drawn.count > 0 && (
+          <Notice
+            variant="info"
+            action={
+              <Link
+                to={`/repos/${repo.id}/backlog-changes`}
+                data-keep-detail
+                className={buttonClass('secondary')}
+              >
+                Revisar
+              </Link>
+            }
+          >
+            {drawn.count === 1
+              ? 'Hay 1 cambio sin aplicar sobre este sprint: se dibuja punteado.'
+              : `Hay ${drawn.count} cambios sin aplicar sobre este sprint: se dibujan punteados.`}
+          </Notice>
+        )}
         <Diagram
-          map={current}
+          map={drawn.map}
+          pending={drawn}
+          editing={editing.enabled ? editing : undefined}
           group={group}
           onGroup={setGroup}
           highlight={highlight}
@@ -248,8 +337,10 @@ export function SprintMapTab({ repo }: { repo: Repo }) {
           nodes={nodes}
           onOpen={openStory}
           onClose={closePanel}
+          editing={editing}
         />
       )}
+      {dialogs}
     </div>
   );
 }

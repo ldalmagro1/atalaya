@@ -13,6 +13,7 @@ import {
 import { AppError } from '../lib/errors.js';
 import { jiraQueryMessage, translateIssueStatus } from './errors.js';
 import { adfToMarkdown } from './adf.js';
+import { losesFormat } from './markdown.js';
 import type { JiraRequest } from './request.js';
 
 export const DEFAULT_MAX_PAGES = 20;
@@ -212,6 +213,9 @@ export function translateIssue(rawValue: unknown, ctx: Translation): TaskIssue {
     url: `${ctx.baseUrl}/browse/${encodeURIComponent(raw.key)}`,
     summary: fields.summary ?? '',
     description,
+    ...(typeof fields.description !== 'string' && losesFormat(fields.description)
+      ? { descriptionLocked: true }
+      : {}),
     type: translateType(fields.issuetype),
     status: translateStatus(fields.status, jira),
     points: typeof points === 'number' && Number.isFinite(points) && points >= 0 ? points : null,

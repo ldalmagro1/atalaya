@@ -1,12 +1,16 @@
 import {
+  BacklogChangeCreated,
   SprintMap,
+  SprintMapEditOptions,
+  SprintMapTransitions,
   SprintMapIssueDetail,
   SprintMapIssueList,
   SprintMapSprintsResponse,
   SprintSummaryLatest,
   type Repo,
+  type SprintMapChangeRequest,
 } from '@atalaya/contracts';
-import { apiGet } from '../../api/client';
+import { apiGet, apiPost } from '../../api/client';
 import { TOOL_ID } from './paths';
 
 const BASE = `/tools/${TOOL_ID}`;
@@ -39,7 +43,10 @@ function listParams({ page, ...filters }: ListQuery): string {
   return text ? `&${text}` : '';
 }
 
-/** Las rutas del mapa del sprint, siempre a través del gateway. Todas son de solo lectura. */
+/**
+ * Las rutas del mapa del sprint, siempre a través del gateway. Ninguna escribe en Jira: `propose`
+ * solo registra un cambio pendiente, que se aplica desde la vista previa.
+ */
 export const sprintMapApi = {
   sprints: (repo: RepoRef, signal?: AbortSignal) =>
     apiGet(`${BASE}/sprints?${repoQuery(repo)}`, SprintMapSprintsResponse, signal),
@@ -63,6 +70,16 @@ export const sprintMapApi = {
       SprintSummaryLatest,
       signal,
     ),
+  editOptions: (repo: RepoRef, signal?: AbortSignal) =>
+    apiGet(`${BASE}/edit-options?${repoQuery(repo)}`, SprintMapEditOptions, signal),
+  transitions: (repo: RepoRef, key: string, signal?: AbortSignal) =>
+    apiGet(
+      `${BASE}/issues/${encodeURIComponent(key)}/transitions?${repoQuery(repo)}`,
+      SprintMapTransitions,
+      signal,
+    ),
+  propose: (repo: RepoRef, request: SprintMapChangeRequest) =>
+    apiPost(`${BASE}/changes?${repoQuery(repo)}`, BacklogChangeCreated, request),
   issue: (repo: RepoRef, key: string, signal?: AbortSignal) =>
     apiGet(
       `${BASE}/issues/${encodeURIComponent(key)}?${repoQuery(repo)}`,

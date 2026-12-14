@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import type { BacklogChange, ChangePreview, PreviewOp } from '@atalaya/contracts';
+import {
+  CREATED_NOT_MOVED,
+  type BacklogChange,
+  type ChangePreview,
+  type PreviewOp,
+} from '@atalaya/contracts';
 import { api, ApiRequestError } from '../api/client';
 import { describeApiError } from '../api/errorMessages';
 import { useAsync } from '../hooks/useAsync';
@@ -224,11 +229,13 @@ export function ChangePreviewDialog({ changeId, onClose, onChanged, onLoaded }: 
                 <Notice variant={applied.status === 'applied' ? 'success' : 'error'}>
                   {applied.status === 'applied'
                     ? 'Los cambios se aplicaron en Jira.'
-                    : applied.results.some((result) => result.status === 'unconfirmed')
-                      ? 'No se pudo confirmar si una operación se aplicó: revisa el issue en Jira. Lo aplicado, y lo que sí se haya aplicado, se puede deshacer desde el historial.'
-                      : applied.status === 'partially_applied'
-                        ? 'Se aplicó solo una parte: la operación que falló detuvo el resto. Lo aplicado se puede deshacer desde el historial.'
-                        : 'No se aplicó ningún cambio.'}
+                    : applied.results.some((result) => result.code === CREATED_NOT_MOVED)
+                      ? 'La historia se creó en Jira, pero no se pudo mover al sprint: revísala allí.'
+                      : applied.results.some((result) => result.status === 'unconfirmed')
+                        ? 'No se pudo confirmar si una operación se aplicó: revisa el issue en Jira. Lo aplicado, y lo que sí se haya aplicado, se puede deshacer desde el historial.'
+                        : applied.status === 'partially_applied'
+                          ? 'Se aplicó solo una parte: la operación que falló detuvo el resto. Lo aplicado se puede deshacer desde el historial.'
+                          : 'No se aplicó ningún cambio.'}
                 </Notice>
                 <ChangeResults change={applied} />
               </>

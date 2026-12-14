@@ -2,10 +2,12 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import {
   SprintHistory,
+  TaskAssignee,
   TaskBoard,
   TaskIssue,
   TaskSearchResult,
   TaskSprint,
+  TaskStatus,
   type Cached,
   type RepoConfig,
   type TaskQuery,
@@ -26,7 +28,14 @@ const MAX_ENTRY_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const HISTORY_PREFIX = 'sprint-history:';
 
 /** Operaciones cuyas entradas borra `invalidate` si no se le piden otras (no el historial). */
-const VOLATILE_PREFIXES = ['boards', 'sprints:', 'sprint-issues:', 'issue:', 'search:'];
+const VOLATILE_PREFIXES = [
+  'boards',
+  'sprints:',
+  'sprint-issues:',
+  'issue:',
+  'search:',
+  'transitions:',
+];
 
 export interface CachedTaskReaderOptions {
   provider: TaskProvider;
@@ -70,6 +79,12 @@ export interface CachedTaskReader {
     config: RepoConfig,
     options?: CachedHistoryOptions,
   ): Promise<Cached<SprintHistory[]>>;
+  listAssignableUsers(config: RepoConfig, read?: TaskReadOptions): Promise<Cached<TaskAssignee[]>>;
+  listTransitions(
+    config: RepoConfig,
+    key: string,
+    read?: TaskReadOptions,
+  ): Promise<Cached<TaskStatus[]>>;
   /**
    * Borra las entradas del proyecto cuya clave empieza con alguno de `prefixes`; sin ellos, todas
    * menos el historial de sprints cerrados (que no cambia). Devuelve cuántas borró. Lo llama el
@@ -219,6 +234,24 @@ export function createCachedTaskReader(options: CachedTaskReaderOptions): Cached
       });
     },
     listSprints,
+    listAssignableUsers(config, read) {
+      return cached({
+        config,
+        operation: 'assignable',
+        schema: z.array(TaskAssignee),
+        load: () => provider.listAssignableUsers(config),
+        read,
+      });
+    },
+    listTransitions(config, key, read) {
+      return cached({
+        config,
+        operation: `transitions:${key}`,
+        schema: z.array(TaskStatus),
+        load: () => provider.listTransitions(config, key),
+        read,
+      });
+    },
     getSprintIssues(config, sprintId, read) {
       return cached({
         config,

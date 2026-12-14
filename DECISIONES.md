@@ -738,3 +738,22 @@ Corrige un fallo de ATAL-94 descubierto al instalarlo en `C:\atalaya-prod` (deta
 - **Abrir el resumen cierra el panel de la historia (revisión del PR).** Se cierra en el click del botón, no en el `mousedown`, porque al correrse la página el click se perdía.
 - **`CopyText` pasó a `web/src/components/`,** porque una herramienta de la web no puede importar de otra.
 - **Sin dependencias nuevas.**
+
+## ATAL-78
+
+- **El servicio arma el cambio, no la web.** `POST /changes` recibe la acción, lee Jira sin caché, arma el `ChangeSet` con su `before` y lo registra en el gateway (`originTool: sprint_map`). La web solo abre la vista previa de ATAL-49. Sin herramientas MCP nuevas.
+- **Puntos por posición en la escala (elegido por Lucas).** `pointsScale` en la configuración del mapa (por defecto 1, 2, 3, 5, 8, 13, 21; hasta 9 valores): la tecla 4 pone el cuarto, la 0 quita la estimación y una tecla sin valor no hace nada.
+- **Un ciclo avisa y deja seguir (elegido por Lucas).** Lo detecta el servicio sobre los bloqueos de todo el proyecto más los pendientes (`BLOCK_CYCLE`), así vale también en el Listado. Con «Continuar a la vista previa» se reenvía con `acceptCycle`.
+- **Edición en el mapa y en el Listado (elegido por Lucas).** El panel edita en las dos vistas; atajos, arrastre, menú del nodo y «Nueva historia» son solo del mapa.
+- **Crear en un sprint.** `create_issue` admite `sprintId`: el gateway crea y después mueve. Si mover falla, el cambio queda `partially_applied` con `CREATED_NOT_MOVED`. «Sprint siguiente» es el primer sprint futuro por fecha.
+- **Nombres en la vista previa.** El responsable se muestra como `Nombre (id)`; si no se puede listar a las personas, solo el id.
+- **Permiso `read:jira-user`.** Hace falta para listar responsables y se pide junto con los de escritura: quien conectó antes debe sumarlo en la app de Atlassian y reconectar.
+- **Solo se editan historias del proyecto.** Las de otro proyecto admiten bloqueos, escritos desde la historia propia.
+- **Pendientes sobre el mapa.** Se dibujan los de cualquier herramienta que toquen el sprint: flecha punteada para un vínculo, borde punteado para una historia y un nodo «Pendiente» para las que todavía no están. Quitar un bloqueo pendiente también se ve punteado.
+- **Desplegable propio en los formularios de edición (pedido de Lucas).** Con buscador para elegir la otra historia; acepta una clave escrita entera. La configuración del repositorio sigue con el `<select>` del navegador.
+- **Las flechas que saltan columnas rodean las historias (pedido de Lucas).** Antes pasaban por detrás y parecían duplicadas.
+- **Atajos apagados** en campos, listas, menús, formularios, diálogos y con modificadores.
+- **Sin dependencias nuevas.** El arrastre usa los eventos de puntero del navegador.
+- **Una revisión sin hallazgos se puede publicar (pedido de Lucas, en el mismo PR aunque es del revisor).** Sale solo el resumen, como comentario y con la misma vista previa. Si hay hallazgos y ninguno está aceptado sigue sin publicarse (`NOTHING_TO_PUBLISH`).
+- **Descripciones con formato que no se puede reescribir, solo en Jira (revisión del PR).** La descripción se convierte a Markdown y de vuelta; si el documento cambia (tablas con listas o colores, menciones, paneles, casillas…), el issue llega con `descriptionLocked`, el formulario no deja editarla y la vista previa lo marca como conflicto. Ante la duda se bloquea.
+- **Las casillas de una descripción van a Jira como viñetas con `[ ]` (pedido de Lucas).** Antes se guardaban como «[contenido no soportado]». No se crean listas de tareas de Jira.

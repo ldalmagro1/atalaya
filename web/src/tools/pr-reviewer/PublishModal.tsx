@@ -110,8 +110,14 @@ function Preview({ plan }: { plan: PublishPreviewResponse }) {
   return (
     <div className="space-y-3">
       <p>
-        {plural(inline, 'comentario en línea', 'comentarios en línea')} ·{' '}
-        {plural(general, 'general', 'generales')}
+        {plan.counts.accepted === 0 ? (
+          'Sin hallazgos: se publica solo el resumen.'
+        ) : (
+          <>
+            {plural(inline, 'comentario en línea', 'comentarios en línea')} ·{' '}
+            {plural(general, 'general', 'generales')}
+          </>
+        )}
       </p>
       {invalidLines > 0 && (
         <Notice variant="warning">

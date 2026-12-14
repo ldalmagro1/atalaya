@@ -14,6 +14,8 @@ export const JIRA_WRITE_SCOPES = [
   'write:jira-work',
   'write:sprint:jira-software',
   'write:board-scope:jira-software',
+  // Listar a quién asignar (ATAL-78): solo hace falta para editar.
+  'read:jira-user',
 ] as const;
 
 /** Credenciales OAuth de un sitio. Quien la implementa guarda y refresca los tokens. */
@@ -59,5 +61,6 @@ export function requiredScopes(method: string, path: string): string[] {
       ? ['read:sprint:jira-software']
       : ['read:board-scope:jira-software', 'read:project:jira'];
   }
+  if (path.startsWith('/rest/api/3/user/')) return ['read:jira-user'];
   return [read ? 'read:jira-work' : 'write:jira-work'];
 }

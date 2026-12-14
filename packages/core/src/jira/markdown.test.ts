@@ -83,6 +83,25 @@ describe('markdownToSafeAdf', () => {
     expect(JSON.stringify(doc)).toContain('"text":"a"');
   });
 
+  it('las casillas quedan como viñetas con la marca escrita, también anidadas y mezcladas', () => {
+    const doc = markdownToSafeAdf(
+      '- [x] hecha\n- [ ] falta\n  - [x] hija\n- viñeta\n\n1. [ ] numerada\n\n> - [ ] citada',
+    );
+    const text = adfToMarkdown(doc)!.replaceAll('\\', '');
+    for (const line of ['- [x] hecha', '- [ ] falta', '- [x] hija', '- viñeta']) {
+      expect(text).toContain(line);
+    }
+    expect(text).toContain('1. [ ] numerada');
+    expect(text).toContain('> - [ ] citada');
+    expect(JSON.stringify(doc)).not.toContain('taskList');
+    expect(text).not.toContain(UNSUPPORTED);
+  });
+
+  it('dentro de un bloque de código las casillas no cambian', () => {
+    const doc = markdownToSafeAdf('```\n- [ ] código\n```');
+    expect(JSON.stringify(doc)).toContain('- [ ] código');
+  });
+
   it('las imágenes no llegan a Jira', () => {
     const doc = markdownToSafeAdf('![alt](https://ejemplo.test/a.png)');
     const { nodes } = collect(doc);

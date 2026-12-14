@@ -11,6 +11,7 @@ import { Notice } from '../../components/Notice';
 import { Spinner } from '../../components/Spinner';
 import { useAsync } from '../../hooks/useAsync';
 import { sprintMapApi, type ListQuery, type RepoRef } from './api';
+import type { Editing } from './edit/useEditing';
 import { isOlderThan, timeAgo, warningText } from './format';
 import { StateBadge, StoryPanel } from './StoryPanel';
 
@@ -180,10 +181,18 @@ interface Props {
   staleAfterMinutes: number;
   /** El selector de vista, al principio de la barra. */
   toolbarStart: React.ReactNode;
+  editing: Editing;
 }
 
 /** Todos los issues del proyecto, con filtros, búsqueda y páginas. Solo lee de Jira. */
-export function IssueList({ repo, query, onQuery, staleAfterMinutes, toolbarStart }: Props) {
+export function IssueList({
+  repo,
+  query,
+  onQuery,
+  staleAfterMinutes,
+  toolbarStart,
+  editing,
+}: Props) {
   const [selected, setSelected] = useState<string | null>(null);
   const forceRefresh = useRef(false);
   const list = useAsync(
@@ -210,6 +219,15 @@ export function IssueList({ repo, query, onQuery, staleAfterMinutes, toolbarStar
       reload();
     }
   }, [data, staleAfterMinutes, reload]);
+
+  // Tras aplicar un cambio, el listado se vuelve a leer de Jira.
+  const seenVersion = useRef(editing.version);
+  useEffect(() => {
+    if (seenVersion.current === editing.version) return;
+    seenVersion.current = editing.version;
+    forceRefresh.current = true;
+    reload();
+  }, [editing.version, reload]);
 
   const change = (next: Partial<ListQuery>) => onQuery({ ...query, page: 1, ...next });
 
@@ -333,6 +351,7 @@ export function IssueList({ repo, query, onQuery, staleAfterMinutes, toolbarStar
           nodes={blocked}
           onOpen={setSelected}
           onClose={closePanel}
+          editing={editing}
         />
       )}
     </div>

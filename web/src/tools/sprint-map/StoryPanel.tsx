@@ -8,6 +8,8 @@ import { MarkdownView } from '../../components/MarkdownView';
 import { Spinner } from '../../components/Spinner';
 import { useAsync } from '../../hooks/useAsync';
 import { sprintMapApi, type RepoRef } from './api';
+import { StoryActions, StoryEditor } from './edit/StoryEditor';
+import type { Editing } from './edit/useEditing';
 import { formatDate, timeAgo } from './format';
 import { PHASE_BORDER, PHASE_FILL, phaseOf } from './status';
 
@@ -52,11 +54,14 @@ function LinkList({
   refs,
   nodes,
   onOpen,
+  onRemove,
 }: {
   title: string;
   refs: SprintMapRef[];
   nodes: Map<string, KnownState>;
   onOpen: (key: string) => void;
+  /** Con edición: proponer quitar este bloqueo. */
+  onRemove?: ((key: string) => void) | undefined;
 }) {
   return (
     <div className="space-y-1">
@@ -81,6 +86,16 @@ function LinkList({
                 {ref.title ?? 'Sin acceso al detalle'}
               </span>
               <StateBadge status={ref.status} node={nodes.get(ref.key)} />
+              {onRemove && (
+                <button
+                  type="button"
+                  aria-label={`Quitar el bloqueo con ${ref.key}`}
+                  onClick={() => onRemove(ref.key)}
+                  className={buttonClass('ghost', '', 'small')}
+                >
+                  Quitar
+                </button>
+              )}
             </li>
           ))}
         </ul>
@@ -96,6 +111,7 @@ interface Props {
   onOpen: (key: string) => void;
   /** `restoreFocus`: devolver el foco al nodo (no al cerrar con un click en otra parte). */
   onClose: (restoreFocus: boolean) => void;
+  editing: Editing;
 }
 
 /** Alto de la barra de la plataforma si se asoma por arriba (sigue el scroll); si no, 0. */
@@ -121,12 +137,28 @@ function useBarBottom(): number {
   return top;
 }
 
-/** Detalle de una historia, en un panel a la derecha. Solo lee de Jira. */
-export function StoryPanel({ repo, storyKey, nodes, onOpen, onClose }: Props) {
+/**
+ * Detalle de una historia, en un panel a la derecha. Lee de Jira y, con la escritura habilitada,
+ * propone cambios que se aplican desde la vista previa.
+ */
+export function StoryPanel({ repo, storyKey, nodes, onOpen, onClose, editing }: Props) {
+  // Tras aplicar un cambio se vuelve a leer la historia.
   const detail = useAsync(
     (signal) => sprintMapApi.issue(repo, storyKey, signal),
-    [repo.owner, repo.name, storyKey],
+    [repo.owner, repo.name, storyKey, editing.version],
   );
+  // La historia cuyos campos se están editando: al pasar a otra se deja de editar.
+  const [editedKey, setEditedKey] = useState<string | null>(null);
+  const isEditing = editedKey === storyKey;
+  const { clearFailure } = editing;
+  useEffect(() => {
+    setEditedKey(null);
+    clearFailure();
+  }, [editing.version, storyKey, clearFailure]);
+  const stopEditing = () => {
+    setEditedKey(null);
+    clearFailure();
+  };
   const top = useBarBottom();
   const closeRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLElement>(null);
@@ -134,13 +166,20 @@ export function StoryPanel({ repo, storyKey, nodes, onOpen, onClose }: Props) {
   onCloseRef.current = onClose;
 
   useEffect(() => {
+    // Con un diálogo abierto, las teclas y los clicks son suyos.
+    const modalOpen = () => document.querySelector('[aria-modal="true"]') !== null;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onCloseRef.current(true);
+      if (event.key !== 'Escape' || modalOpen()) return;
+      if (event.target instanceof Element && event.target.closest('input, textarea, select'))
+        return;
+      onCloseRef.current(true);
     };
     // Un click fuera del panel lo cierra; sobre otro nodo se abre ese, y la barra del diagrama no lo cierra.
     const onPointerDown = (event: MouseEvent) => {
       const target = event.target;
-      if (!(target instanceof Element)) return;
+      if (!(target instanceof Element) || modalOpen()) return;
+      // Un click afuera no descarta lo que se está escribiendo.
+      if (panelRef.current?.querySelector('form')) return;
       if (
         panelRef.current?.contains(target) ||
         target.closest('[data-node-key], [data-keep-detail]')
@@ -170,7 +209,10 @@ export function StoryPanel({ repo, storyKey, nodes, onOpen, onClose }: Props) {
       role="dialog"
       aria-label={`Detalle de ${storyKey}`}
       style={{ top }}
-      className="scrollbar-none fixed bottom-0 right-0 z-40 flex w-full max-w-[30rem] flex-col gap-6 overflow-y-auto border-l border-background-200 bg-background-100 p-6 shadow-sm"
+      data-story-panel
+      // Enfocable: tras un click en su contenido, las flechas lo desplazan.
+      tabIndex={-1}
+      className="scrollbar-none focus:outline-none fixed bottom-0 right-0 z-40 flex w-full max-w-[30rem] flex-col gap-6 overflow-y-auto border-l border-background-200 bg-background-100 p-6 shadow-sm"
     >
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0 space-y-2">
@@ -191,6 +233,7 @@ export function StoryPanel({ repo, storyKey, nodes, onOpen, onClose }: Props) {
         </div>
         <button
           ref={closeRef}
+          data-panel-close
           type="button"
           aria-label="Cerrar"
           title="Cerrar"
@@ -211,7 +254,27 @@ export function StoryPanel({ repo, storyKey, nodes, onOpen, onClose }: Props) {
       )}
       {detail.loading && !data && <Spinner label="Leyendo la historia de Jira…" />}
 
-      {data && issue && (
+      {data && issue && editing.enabled && !isEditing && (
+        <StoryActions
+          detail={data}
+          editing={editing}
+          onEdit={() => {
+            clearFailure();
+            setEditedKey(storyKey);
+          }}
+        />
+      )}
+      {editing.failure && !isEditing && !editing.form && (
+        <ErrorBox title="No se pudo preparar el cambio">
+          <p>{describeApiError(editing.failure)}</p>
+        </ErrorBox>
+      )}
+
+      {data && issue && isEditing && (
+        <StoryEditor repo={repo} detail={data} editing={editing} onCancel={stopEditing} />
+      )}
+
+      {data && issue && !isEditing && (
         <>
           <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3">
             <Field label="Puntos">{issue.points ?? 'Sin estimar'}</Field>
@@ -243,8 +306,28 @@ export function StoryPanel({ repo, storyKey, nodes, onOpen, onClose }: Props) {
 
           <section className="space-y-2">
             <h3 className="font-heading text-xl font-bold">Vínculos</h3>
-            <LinkList title="Bloqueada por" refs={data.blockedBy} nodes={nodes} onOpen={onOpen} />
-            <LinkList title="Bloquea a" refs={data.blocking} nodes={nodes} onOpen={onOpen} />
+            <LinkList
+              title="Bloqueada por"
+              refs={data.blockedBy}
+              nodes={nodes}
+              onOpen={onOpen}
+              onRemove={
+                editing.enabled
+                  ? (from) => void editing.propose({ type: 'remove_link', from, to: storyKey })
+                  : undefined
+              }
+            />
+            <LinkList
+              title="Bloquea a"
+              refs={data.blocking}
+              nodes={nodes}
+              onOpen={onOpen}
+              onRemove={
+                editing.enabled
+                  ? (to) => void editing.propose({ type: 'remove_link', from: storyKey, to })
+                  : undefined
+              }
+            />
           </section>
 
           <section className="space-y-3">
@@ -260,7 +343,8 @@ export function StoryPanel({ repo, storyKey, nodes, onOpen, onClose }: Props) {
 
           <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-background-200 pt-4">
             <span className="text-sm text-text-600">
-              Leído de Jira {timeAgo(data.readAt, Date.now())} · solo lectura
+              Leído de Jira {timeAgo(data.readAt, Date.now())}
+              {!editing.enabled && ' · solo lectura'}
               {data.stale && ' · Jira no respondió: es la última lectura guardada'}
             </span>
             <a

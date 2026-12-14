@@ -1,6 +1,7 @@
 import type {
   RepoConfig,
   SprintHistory,
+  TaskAssignee,
   TaskBoard,
   TaskIssue,
   TaskIssueChanges,
@@ -11,6 +12,7 @@ import type {
   TaskSearchResult,
   TaskSprint,
   TaskSprintState,
+  TaskStatus,
 } from '@atalaya/contracts';
 
 /**
@@ -41,6 +43,11 @@ export interface TaskProvider {
     config: RepoConfig,
     options?: { lastClosed?: number; onCalls?: (calls: number) => void; sprintIds?: string[] },
   ): Promise<SprintHistory[]>;
+
+  // Lo que ofrece una edición (ATAL-78).
+  listAssignableUsers(config: RepoConfig): Promise<TaskAssignee[]>;
+  /** Los estados a los que el issue puede pasar desde el que tiene ahora. */
+  listTransitions(config: RepoConfig, key: string): Promise<TaskStatus[]>;
 
   // Escritura (ATAL-49): solo desde la web, con vista previa y confirmación.
   createIssue(config: RepoConfig, draft: TaskIssueDraft): Promise<TaskIssue>;

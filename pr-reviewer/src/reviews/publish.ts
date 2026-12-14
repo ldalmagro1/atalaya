@@ -87,7 +87,9 @@ export function createPublisher(options: PublisherOptions): Publisher {
       const reason = review.status === 'discarded' ? 'está descartada' : 'ya se publicó';
       throw new AppError('REVIEW_NOT_DRAFT', `La revisión ${reason}.`, 409);
     }
-    if (review.acceptedCount === 0) {
+    // Sin hallazgos se publica el resumen solo. Con todos descartados no: el resumen puede
+    // mencionar justo lo que se descartó.
+    if (review.acceptedCount === 0 && review.findings.length > 0) {
       throw new AppError(
         'NOTHING_TO_PUBLISH',
         'La revisión no tiene hallazgos aceptados para publicar.',

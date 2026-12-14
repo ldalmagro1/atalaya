@@ -46,6 +46,8 @@ export interface JiraState {
   issues: Map<string, TaskIssue | null>;
   /** Sprints no cerrados por id; solo si alguna operación mueve issues. */
   sprints: Map<string, TaskSprint> | null;
+  /** Nombres por id de cuenta, para no mostrar ids; solo si se asigna a alguien. */
+  people?: Map<string, string>;
 }
 
 /** Lo que escribe el lector de Jira en lugar de un contenido que no soporta (adf.ts de core). */
@@ -110,13 +112,39 @@ export async function readJiraState(
     }
   };
   await Promise.all(Array.from({ length: Math.min(READ_CONCURRENCY, keys.length) }, worker));
-  const moves = ops.some((op) => op.type === 'move_to_sprint' || op.type === 'move_to_backlog');
+  const moves = ops.some(
+    (op) =>
+      op.type === 'move_to_sprint' ||
+      op.type === 'move_to_backlog' ||
+      (op.type === 'create_issue' && op.sprintId !== undefined),
+  );
   let sprints: JiraState['sprints'] = null;
   if (moves) {
     const list = await fresh(reader.listSprints(config, { refresh: true }));
     sprints = new Map(list.filter((s) => s.state !== 'closed').map((s) => [s.id, s]));
   }
-  return { issues, sprints };
+  return { issues, sprints, people: await readPeople(ops, config, reader) };
+}
+
+/** Sin la lista (p. ej. sin permiso) la vista previa muestra el id: no es motivo para no verla. */
+async function readPeople(
+  ops: ChangeOp[],
+  config: RepoConfig,
+  reader: CachedTaskReader,
+): Promise<Map<string, string>> {
+  const assigns = ops.some(
+    (op) =>
+      (op.type === 'create_issue' && op.draft.assigneeId) ||
+      (op.type === 'update_fields' && op.after.assigneeId),
+  );
+  if (!assigns) return new Map();
+  try {
+    const { data } = await reader.listAssignableUsers(config);
+    return new Map(data.map((person) => [person.id, person.name]));
+  } catch (error) {
+    if (!(error instanceof AppError)) throw error;
+    return new Map();
+  }
 }
 
 /** Sprint abierto en el que está el issue; `null` si está en el backlog. */
@@ -149,11 +177,19 @@ export function driftedFields(issue: TaskIssue, expected: TaskIssueChanges): str
     .map((field) => FIELD_LABELS[field]);
 }
 
-function show(field: keyof TaskIssueChanges, value: unknown, issue?: TaskIssue): string | null {
+function show(
+  field: keyof TaskIssueChanges,
+  value: unknown,
+  state: JiraState,
+  issue?: TaskIssue,
+): string | null {
   if (value === null || value === undefined) return null;
   if (field === 'labels') return (value as string[]).length ? (value as string[]).join(', ') : null;
   if (field === 'assigneeId') {
-    return issue?.assignee ? `${issue.assignee.name} (${issue.assignee.id})` : String(value);
+    const id = String(value);
+    const current = issue?.assignee?.id === id ? issue.assignee.name : undefined;
+    const name = current || state.people?.get(id);
+    return name ? `${name} (${id})` : id;
   }
   return clip(String(value));
 }
@@ -179,16 +215,21 @@ function describe(op: ChangeOp, index: number, state: JiraState): PreviewOp {
       ];
       for (const field of ['description', 'points', 'assigneeId', 'labels'] as const) {
         const value = draft[field];
-        const text = show(field, value);
+        const text = show(field, value, state);
         if (text !== null) rows.push({ label: FIELD_LABELS[field], before: null, after: text });
       }
       if (draft.parentKey) rows.push({ label: 'Padre', before: null, after: draft.parentKey });
       const parentMissing = draft.parentKey ? missing(draft.parentKey) : false;
+      const conflictFields = parentMissing ? ['Padre inexistente en Jira'] : [];
+      if (op.sprintId) {
+        rows.push({ label: 'Sprint', before: null, after: sprintName(op.sprintId, state) });
+        if (!state.sprints?.has(op.sprintId)) conflictFields.push('El sprint ya no está abierto');
+      }
       return {
         ...base,
         title: `Crear ${draft.type} ${quoted(draft.summary)}`,
         rows,
-        conflictFields: parentMissing ? ['Padre inexistente en Jira'] : [],
+        conflictFields,
       };
     }
     case 'update_fields': {
@@ -196,14 +237,15 @@ function describe(op: ChangeOp, index: number, state: JiraState): PreviewOp {
       const conflicts = issue ? driftedFields(issue, op.before) : [];
       // Lo que la lectura no soporta (menciones, paneles, medios…) llega como un marcador: escribir
       // la descripción lo dejaría en Jira como texto y se perdería el contenido real.
-      if ('description' in op.after && issue?.description?.includes(UNSUPPORTED_TEXT)) {
+      const locked = issue?.descriptionLocked || issue?.description?.includes(UNSUPPORTED_TEXT);
+      if ('description' in op.after && locked) {
         conflicts.push('Descripción con contenido no soportado');
       }
       const rows = (Object.keys(op.after) as (keyof TaskIssueChanges)[]).map(
         (field): PreviewRow => ({
           label: FIELD_LABELS[field],
-          before: show(field, issue ? currentValue(issue, field) : null, issue),
-          after: show(field, op.after[field]),
+          before: show(field, issue ? currentValue(issue, field) : null, state, issue),
+          after: show(field, op.after[field], state, issue),
         }),
       );
       return {

@@ -2,7 +2,7 @@ import type { SprintMap } from '@atalaya/contracts';
 import { PHASE_LABEL, PHASE_ORDER } from './status';
 
 /** Cada convención del diagrama, solo si aparece en este sprint. */
-export function legendItems(map: SprintMap): string[] {
+export function legendItems(map: SprintMap, pending = false): string[] {
   const phases = PHASE_ORDER.filter((phase) => map.nodes.some((node) => node.phase === phase));
   const items: string[] = [];
   if (phases.length > 0) {
@@ -15,11 +15,12 @@ export function legendItems(map: SprintMap): string[] {
   if (map.edges.some((edge) => edge.critical)) items.push('Línea gruesa: camino crítico');
   if (map.nodes.some((node) => node.external)) items.push('Borde punteado: fuera del sprint');
   if (map.cycles.length > 0) items.push('↻ Ciclo: se bloquean entre sí');
+  if (pending) items.push('Punteada: cambio pendiente de aplicar');
   return items;
 }
 
-export function Legend({ map }: { map: SprintMap }) {
-  const items = legendItems(map);
+export function Legend({ map, pending = false }: { map: SprintMap; pending?: boolean }) {
+  const items = legendItems(map, pending);
   if (items.length === 0) return null;
   return (
     <ul

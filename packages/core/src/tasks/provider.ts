@@ -54,7 +54,7 @@ export function createDelegatedTaskProvider(options: DelegatedTaskProviderOption
         return next;
       },
       // No se informan; si falta alguno, Atlassian lo dice y se traduce igual.
-      scopes: () => JIRA_READ_SCOPES,
+      scopes: () => [...JIRA_READ_SCOPES, 'read:jira-user'],
     },
   });
 }

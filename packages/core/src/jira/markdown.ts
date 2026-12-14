@@ -1,6 +1,6 @@
 import { markdownToAdf } from 'marklassian';
 import { AppError } from '../lib/errors.js';
-import { UNSUPPORTED } from './adf.js';
+import { adfToMarkdown, UNSUPPORTED } from './adf.js';
 
 /**
  * Markdown → ADF para escribir descripciones en Jira. Es el único archivo que importa
@@ -136,6 +136,22 @@ export function sanitizeAdf(doc: unknown): AdfDoc | null {
   return clean.length > 0 ? { version: 1, type: 'doc', content: clean } : null;
 }
 
+/** Una casilla (`[ ]`, `[x]`) al empezar un ítem de lista, también numerada o dentro de una cita. */
+const CHECKBOX = /^([ \t>]*(?:[-*+]|\d{1,9}[.)])[ \t]+)\[([ xX])\](?=\s|$)/gm;
+/** Ocupan el lugar de los corchetes mientras se convierte (uso privado de Unicode). */
+const OPEN = '\uE000';
+const CLOSE = '\uE001';
+
+/**
+ * Las casillas van a Jira como viñetas con el `[ ]` escrito: `marklassian` las vuelve un
+ * `taskList`, que no se admite, y en listas anidadas o mezcladas pierde la marca.
+ */
+function toAdf(markdown: string): unknown {
+  const hidden = markdown.replace(CHECKBOX, `$1${OPEN}$2${CLOSE}`);
+  const adf = JSON.stringify(markdownToAdf(hidden));
+  return JSON.parse(adf.replaceAll(OPEN, '[').replaceAll(CLOSE, ']')) as unknown;
+}
+
 /**
  * Descripción en Markdown a ADF seguro. Vacía (solo espacios) da `null`, que en Jira es «sin
  * descripción». Un texto demasiado largo o que la librería no pueda convertir falla con
@@ -152,7 +168,7 @@ export function markdownToSafeAdf(markdown: string): AdfDoc | null {
   if (markdown.trim() === '') return null;
   let adf: unknown;
   try {
-    adf = markdownToAdf(markdown);
+    adf = toAdf(markdown);
   } catch {
     throw new AppError(
       'JIRA_WRITE_INVALID',
@@ -161,4 +177,73 @@ export function markdownToSafeAdf(markdown: string): AdfDoc | null {
     );
   }
   return sanitizeAdf(adf);
+}
+
+/** Atributos que Jira agrega solo o que no cambian el contenido (identificadores, anchos). */
+const IGNORED_ATTRS = new Set([
+  'localId',
+  'colwidth',
+  'width',
+  'layout',
+  'displayMode',
+  'isNumberColumnEnabled',
+]);
+/** Valores que significan lo mismo que no poner el atributo. */
+const DEFAULT_ATTRS: Record<string, unknown> = {
+  colspan: 1,
+  rowspan: 1,
+  order: 1,
+  language: 'text',
+};
+
+const byKey = ([a]: [string, unknown], [b]: [string, unknown]) => a.localeCompare(b);
+
+/** El documento reducido a lo que importa, para comparar dos versiones. */
+function canonical(node: unknown, depth = 0): unknown {
+  if (!isObject(node) || depth > MAX_DEPTH) return node;
+  const attrs = Object.entries(isObject(node.attrs) ? node.attrs : {})
+    .filter(([key, value]) => !IGNORED_ATTRS.has(key) && value !== null)
+    .filter(([key, value]) => DEFAULT_ATTRS[key] !== value)
+    .sort(byKey);
+  const marks = (Array.isArray(node.marks) ? node.marks : [])
+    .map((mark) => JSON.stringify(canonical(mark, depth + 1)))
+    .sort();
+  const content: Record<string, unknown>[] = [];
+  for (const child of Array.isArray(node.content) ? node.content : []) {
+    const next = canonical(child, depth + 1) as Record<string, unknown>;
+    // Los párrafos vacíos no se conservan en Markdown y no llevan información.
+    if (next.type === 'paragraph' && !next.content) continue;
+    // El texto escapado vuelve partido en varios nodos con las mismas marcas.
+    const last = content.at(-1);
+    if (
+      last?.type === 'text' &&
+      next.type === 'text' &&
+      String(last.marks) === String(next.marks)
+    ) {
+      last.text = `${String(last.text)}${String(next.text)}`;
+    } else content.push(next);
+  }
+  return {
+    type: node.type,
+    ...(typeof node.text === 'string' ? { text: node.text } : {}),
+    ...(attrs.length > 0 ? { attrs } : {}),
+    ...(marks.length > 0 ? { marks } : {}),
+    ...(content.length > 0 ? { content } : {}),
+  };
+}
+
+/**
+ * Si guardar la descripción tal como se la lee cambiaría el documento de Jira. En vez de listar
+ * los formatos que se pierden (siempre faltaría alguno), la convierte a Markdown y de vuelta y
+ * compara. Ante la duda, se pierde.
+ */
+export function losesFormat(doc: unknown): boolean {
+  if (!isObject(doc) || doc.type !== 'doc') return false;
+  let rewritten: unknown;
+  try {
+    rewritten = markdownToSafeAdf(adfToMarkdown(doc) ?? '') ?? { type: 'doc' };
+  } catch {
+    return true;
+  }
+  return JSON.stringify(canonical(doc)) !== JSON.stringify(canonical(rewritten));
 }

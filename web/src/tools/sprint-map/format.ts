@@ -62,6 +62,8 @@ export const businessDays = (count: number): string =>
 
 /** Los avisos que el servicio entrega como código. */
 const WARNINGS: Record<string, string> = {
+  ASSIGNEES_UNAVAILABLE:
+    'La conexión con Jira no permite listar a quién asignar: vuelve a conectar la cuenta.',
   BLOCKER_STATUS_UNKNOWN:
     'No se conoce el estado de algún bloqueo de otro proyecto: se cuenta como pendiente.',
   ISSUES_NOT_READABLE: 'Jira no dejó leer algunas historias: figuran solo con su clave.',

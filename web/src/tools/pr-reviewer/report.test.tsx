@@ -118,6 +118,23 @@ describe('informe de una revisión', () => {
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false);
   });
 
+  it('sin hallazgos deja publicar el resumen solo', async () => {
+    const empty = {
+      ...plan,
+      inline: [],
+      counts: { accepted: 0, inline: 0, general: 0, outsideChanges: 0, invalidLines: 0 },
+    };
+    reviewerGateway({
+      [`GET ${API}/reviews/1`]: () => jsonResponse(fakeReview({ findings: [] })),
+      [`POST ${API}/reviews/1/publish/preview`]: () => jsonResponse(empty),
+    });
+    renderApp(REPORT);
+    await userEvent.click(await findButton('Vista previa de publicación'));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(await dialog.findByText('Sin hallazgos: se publica solo el resumen.')).toBeTruthy();
+    expect(screen.queryByText('Acepta al menos un hallazgo para publicar.')).toBeNull();
+  });
+
   it('publica solo después de la vista previa y la confirmación', async () => {
     const accepted = fakeReview({ findings: [fakeFinding(1, { status: 'accepted' })] });
     const htmlUrl = 'https://github.com/octo-ejemplo/demo';

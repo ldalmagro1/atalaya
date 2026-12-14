@@ -95,7 +95,7 @@ No es una herramienta MCP: una sesión de Claude que leyó un PR no puede escrib
 | `POST /reviews/:id/publish/preview` | `{ body, inline, general, counts, previewHash }`: lo que se publicaría. No escribe nada.                         |
 | `POST /reviews/:id/publish`         | Body `{ previewHash }`. Publica un único review de tipo `COMMENT` y responde `{ htmlUrl, downgradedToGeneral }`. |
 
-Solo entran los hallazgos aceptados. Va **en línea** el que señala un archivo entregado y líneas que están todas en el diff; el resto va en el cuerpo, y los posibles inconvenientes en un apartado propio. Si GitHub rechaza los comentarios en línea, se reintenta una vez con todo en el cuerpo (`downgradedToGeneral: true`). Nunca aprueba, pide cambios ni fusiona.
+Solo entran los hallazgos aceptados; una revisión sin ningún hallazgo publica solo el resumen. Va **en línea** el que señala un archivo entregado y líneas que están todas en el diff; el resto va en el cuerpo, y los posibles inconvenientes en un apartado propio. Si GitHub rechaza los comentarios en línea, se reintenta una vez con todo en el cuerpo (`downgradedToGeneral: true`). Nunca aprueba, pide cambios ni fusiona.
 
 En el texto que no es fijo se cortan con un espacio de ancho cero las menciones (`@`) y el HTML (`<`), y se cierran los bloques de código abiertos. El token necesita el permiso «Pull requests: Read and write».
 
@@ -107,7 +107,7 @@ En el texto que no es fijo se cortan con un espacio de ancho cero las menciones 
 | 409    | `PR_UPDATED`            | El PR tiene commits nuevos desde la revisión.                             |
 | 409    | `PREVIEW_MISMATCH`      | Lo que se publicaría cambió desde la vista previa.                        |
 | 409    | `PUBLISH_IN_PROGRESS`   | Se está publicando: tampoco se puede editar ni borrar.                    |
-| 422    | `NOTHING_TO_PUBLISH`    | No hay hallazgos aceptados.                                               |
+| 422    | `NOTHING_TO_PUBLISH`    | Tiene hallazgos, pero ninguno aceptado.                                   |
 | 422    | `PUBLISH_TOO_LARGE`     | Un texto supera los 65.536 caracteres de GitHub; incluye `chars` y `max`. |
 | 502    | `GITHUB_UNAVAILABLE`    | No se pudo confirmar: mire el PR antes de reintentar.                     |
 | 503    | `GITHUB_NOT_CONFIGURED` | Falta `GITHUB_TOKEN`.                                                     |
