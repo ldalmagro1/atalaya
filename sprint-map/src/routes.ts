@@ -1,15 +1,15 @@
+import type { WithTaskReader } from '@atalaya/core';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { NO_SPRINT } from '@atalaya/contracts';
 import type { GatewayClient } from './gateway-client.js';
-import type { WithJira } from './jira.js';
 import { fullName, openRepo as open, RepoParam, toolSettings } from './repo-access.js';
 import type { SnapshotStore } from './snapshots.js';
 import { readIssueDetail, readIssueList, readMap, readSprints } from './sprint-data.js';
 
 export interface MapRoutesOptions {
   gateway: GatewayClient;
-  jira: WithJira;
+  jira: WithTaskReader;
   snapshots: SnapshotStore;
   now: () => Date;
 }

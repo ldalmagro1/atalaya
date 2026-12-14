@@ -36,7 +36,7 @@ const rawPullRequest = (number: number, extra: Record<string, unknown> = {}) => 
   state: 'closed',
   merged_at: '2026-01-03T00:00:00Z',
   body: null,
-  head: { ref: `demo-${number}-algo` },
+  head: { ref: `demo-${number}-algo`, sha: number.toString(16).padStart(40, 'b') },
   base: { ref: 'main' },
   ...extra,
 });
@@ -107,6 +107,7 @@ describe('listCommits', () => {
       sha: '1'.padStart(40, '0'),
       message: 'DEMO-1: cambio\n\ndetalle',
       htmlUrl: 'https://github.com/acme/api/commit/1',
+      parents: [],
     });
     expect(listCommits).toHaveBeenCalledWith({
       owner: 'acme',
@@ -178,6 +179,8 @@ describe('listPullRequests', () => {
           merged: false,
           body: 'Cierra DEMO-2',
           headRef: 'demo-2-algo',
+          headSha: '2'.padStart(40, 'b'),
+          mergeCommitSha: null,
           baseRef: 'main',
         }),
         expect.objectContaining({ number: 1, author: 'ghost', merged: true, body: null }),
@@ -204,6 +207,58 @@ describe('listPullRequests', () => {
       .all()
       .map((row) => row.key);
     expect(keys).toEqual(['acme/api:pulls', 'acme/api:pulls-all:1']);
+  });
+});
+
+describe('listPullCommits', () => {
+  const HEAD = 'c'.repeat(40);
+
+  it('lee los commits con sus padres y no los vuelve a pedir con la misma punta', async () => {
+    const listCommits = vi
+      .fn()
+      .mockResolvedValue(ok([{ ...rawCommits(1)[0]!, parents: [{ sha: 'd'.repeat(40) }] }]));
+    const provider = new GitHubRepoProvider(fakeApi({ pulls: { listCommits } }), db);
+    const first = await provider.listPullCommits(REF, 7, { headSha: HEAD });
+    expect(first).toMatchObject({ truncated: false, items: [{ parents: ['d'.repeat(40)] }] });
+    await expect(provider.listPullCommits(REF, 7, { headSha: HEAD })).resolves.toEqual(first);
+    expect(listCommits).toHaveBeenCalledTimes(1);
+    expect(listCommits).toHaveBeenCalledWith({
+      owner: 'acme',
+      repo: 'api',
+      pull_number: 7,
+      per_page: 100,
+      page: 1,
+    });
+  });
+
+  it('con otra punta vuelve a pedirlos y olvida los anteriores', async () => {
+    const listCommits = vi.fn().mockResolvedValue(ok(rawCommits(1)));
+    const provider = new GitHubRepoProvider(fakeApi({ pulls: { listCommits } }), db);
+    await provider.listPullCommits(REF, 7, { headSha: HEAD });
+    await provider.listPullCommits(REF, 7, { headSha: 'e'.repeat(40) });
+    expect(listCommits).toHaveBeenCalledTimes(2);
+    const keys = db.prepare<[], { key: string }>('SELECT key FROM core_gh_cache').all();
+    expect(keys).toEqual([{ key: `acme/api:pull-commits:7:${'e'.repeat(40)}` }]);
+  });
+
+  it('avisa al llegar a los 250 que entrega GitHub', async () => {
+    const listCommits = vi
+      .fn()
+      .mockResolvedValueOnce(ok(rawCommits(100)))
+      .mockResolvedValueOnce(ok(rawCommits(100, 100)))
+      .mockResolvedValueOnce(ok(rawCommits(50, 200)));
+    const provider = new GitHubRepoProvider(fakeApi({ pulls: { listCommits } }), db);
+    const commits = await provider.listPullCommits(REF, 7, { headSha: HEAD });
+    expect(commits.items).toHaveLength(250);
+    expect(commits.truncated).toBe(true);
+  });
+
+  it('un error de GitHub se traduce', async () => {
+    const listCommits = vi.fn().mockRejectedValue(httpError(500));
+    const provider = new GitHubRepoProvider(fakeApi({ pulls: { listCommits } }), db);
+    await expect(provider.listPullCommits(REF, 7, { headSha: HEAD })).rejects.toMatchObject({
+      code: 'GITHUB_UNAVAILABLE',
+    });
   });
 });
 

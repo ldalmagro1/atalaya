@@ -43,6 +43,9 @@ export interface GitHubApi {
         },
     ): Promise<unknown>;
     get(params: RepoParams & Conditional & { pull_number: number }): Promise<unknown>;
+    listCommits(
+      params: RepoParams & { pull_number: number; per_page: number; page: number },
+    ): Promise<unknown>;
     listFiles(
       params: RepoParams & Conditional & { pull_number: number; per_page: number; page: number },
     ): Promise<unknown>;

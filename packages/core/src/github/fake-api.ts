@@ -34,6 +34,7 @@ export function fakeApi(overrides: Overrides = {}): GitHubApi {
       list: vi.fn().mockResolvedValue({ data: [] }),
       get: vi.fn().mockResolvedValue({ data: {} }),
       listFiles: vi.fn().mockResolvedValue({ data: [] }),
+      listCommits: vi.fn().mockResolvedValue({ data: [] }),
       createReview: vi.fn().mockResolvedValue({
         data: { html_url: 'https://github.com/acme/api/pull/1#pullrequestreview-1' },
       }),

@@ -65,6 +65,7 @@ describe('medición del pedido de revisión', () => {
     listPullRequests: unused,
     getTree: unused,
     getBlobContent: unused,
+    listPullCommits: unused,
   };
 
   beforeEach(() => {

@@ -82,6 +82,7 @@ function fakeProvider(overrides: Partial<RepoProvider> = {}) {
     listPullRequests: vi.fn<RepoProvider['listPullRequests']>(unused),
     getTree: vi.fn<RepoProvider['getTree']>(unused),
     getBlobContent: vi.fn<RepoProvider['getBlobContent']>(unused),
+    listPullCommits: vi.fn<RepoProvider['listPullCommits']>(unused),
     ...overrides,
   };
 }

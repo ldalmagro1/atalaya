@@ -17,7 +17,7 @@ Los equipos chicos gestionan su trabajo en plataformas que no avisan si una hist
 | **Revisor de pull requests** | Entrega a Claude el PR y el contexto del repositorio; guarda los hallazgos como borrador y los publica en GitHub solo tras una vista previa y tu confirmación | Disponible                 |
 | Linter de user stories       | Puntúa la calidad de las historias contra reglas configurables                                                                                                | Planeada                   |
 | Forecast de sprint           | Probabilidad de cerrar el sprint, por simulación de Monte Carlo                                                                                               | Planeada                   |
-| Matriz de trazabilidad       | Encuentra qué issues aparecen en ramas, commits, PRs y pruebas; luego cruzará con Jira y marcará los huecos                                                   | Escaneo listo, sin web     |
+| Matriz de trazabilidad       | Cruza los issues de Jira con ramas, commits, PRs y pruebas, con estados, huecos y cobertura                                                                   | API lista, sin web         |
 | Visualizador de dependencias | Grafo de dependencias entre módulos, con ciclos y acoplamiento                                                                                                | Planeada                   |
 | **Mapa del sprint**          | Las historias del sprint como diagrama, con bloqueos y camino crítico                                                                                         | Disponible                 |
 | Verificador de aceptación    | Prueba de punta a punta los criterios de aceptación contra la app corriendo, con Playwright y un agente con navegador; se corre bajo pedido o cada N fusiones | Idea, por refinar (SE-009) |
@@ -118,19 +118,19 @@ Pega en `INTERNAL_TOKEN` lo que imprime `node`, completa `GITHUB_TOKEN` (paso 1 
 
 El `.env` va en la raíz, nunca se sube a Git y cada servicio lee una sola vez, en su `config.ts`, solo las variables que necesita. `.env.example` explica cada una.
 
-| Variable                                                                     | Quién la lee            | Para qué                                                                      |
-| ---------------------------------------------------------------------------- | ----------------------- | ----------------------------------------------------------------------------- |
-| `INTERNAL_TOKEN`                                                             | gateway y los servicios | Obligatoria, de 32 caracteres o más: secreto entre el gateway y los servicios |
-| `SECRETS_BACKEND`                                                            | gateway y los servicios | `env` (por defecto) o `os`: dónde viven los secretos (ATAL-94, abajo)         |
-| `DB_PATH`                                                                    | gateway y los servicios | Base SQLite compartida (`./data/atalaya.db`)                                  |
-| `GATEWAY_PORT`, `PR_REVIEWER_PORT`, `SPRINT_MAP_PORT`, `TRACE_MATRIX_PORT`   | gateway y cada servicio | Puertos locales (`3001`, `3101`, `3106` y `3104`)                             |
-| `GITHUB_TOKEN`                                                               | gateway y `pr-reviewer` | Leer repositorios y PRs, y publicar comentarios                               |
-| `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`                              | gateway y `sprint-map`  | Opcionales: Jira con token de API, si no hay conexión OAuth                   |
-| `JIRA_OAUTH_CLIENT_ID`, `JIRA_OAUTH_CLIENT_SECRET`                           | gateway                 | Opcionales: conectar Jira con OAuth desde la web                              |
-| `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ACCESS_MCP_AUD`, `ACCESS_ALLOWED_EMAIL` | gateway                 | Solo en la instalación publicada (ADR-004)                                    |
-| `MAX_INPUT_CHARS`, `MAX_FILE_CHARS`                                          | `pr-reviewer`           | Tamaño de referencia (sin uso en la web) y tope por archivo                   |
-| `WEB_BASE_URL`                                                               | gateway y `pr-reviewer` | Origen de la web, para el enlace al informe                                   |
-| `BACKUP_DIR`                                                                 | comandos de producción  | Carpeta de las copias de la base                                              |
+| Variable                                                                     | Quién la lee                           | Para qué                                                                      |
+| ---------------------------------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------- |
+| `INTERNAL_TOKEN`                                                             | gateway y los servicios                | Obligatoria, de 32 caracteres o más: secreto entre el gateway y los servicios |
+| `SECRETS_BACKEND`                                                            | gateway y los servicios                | `env` (por defecto) o `os`: dónde viven los secretos (ATAL-94, abajo)         |
+| `DB_PATH`                                                                    | gateway y los servicios                | Base SQLite compartida (`./data/atalaya.db`)                                  |
+| `GATEWAY_PORT`, `PR_REVIEWER_PORT`, `SPRINT_MAP_PORT`, `TRACE_MATRIX_PORT`   | gateway y cada servicio                | Puertos locales (`3001`, `3101`, `3106` y `3104`)                             |
+| `GITHUB_TOKEN`                                                               | gateway y `pr-reviewer`                | Leer repositorios y PRs, y publicar comentarios                               |
+| `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`                              | gateway, `sprint-map` y `trace-matrix` | Opcionales: Jira con token de API, si no hay conexión OAuth                   |
+| `JIRA_OAUTH_CLIENT_ID`, `JIRA_OAUTH_CLIENT_SECRET`                           | gateway                                | Opcionales: conectar Jira con OAuth desde la web                              |
+| `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ACCESS_MCP_AUD`, `ACCESS_ALLOWED_EMAIL` | gateway                                | Solo en la instalación publicada (ADR-004)                                    |
+| `MAX_INPUT_CHARS`, `MAX_FILE_CHARS`                                          | `pr-reviewer`                          | Tamaño de referencia (sin uso en la web) y tope por archivo                   |
+| `WEB_BASE_URL`                                                               | gateway y `pr-reviewer`                | Origen de la web, para el enlace al informe                                   |
+| `BACKUP_DIR`                                                                 | comandos de producción                 | Carpeta de las copias de la base                                              |
 
 La web no lee ninguna. El servidor MCP no lee el `.env`: solo admite `ATALAYA_GATEWAY_URL` en su registro.
 

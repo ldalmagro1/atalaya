@@ -1,9 +1,8 @@
-import { listenLocal, openDatabase, resolveSecretEnv } from '@atalaya/core';
+import { listenLocal, openDatabase, resolveSecretEnv, createTaskAccess } from '@atalaya/core';
 import { buildApp } from './app.js';
 import { REPO_ROOT, loadConfig, loadEnvFile } from './config.js';
 import { migrate } from './db.js';
 import { createGatewayClient } from './gateway-client.js';
-import { createJiraAccess } from './jira.js';
 
 loadEnvFile();
 // Solo los secretos de este servicio, del almacén elegido con SECRETS_BACKEND (ATAL-94).
@@ -21,7 +20,7 @@ const gateway = createGatewayClient({
 const app = buildApp({
   internalToken: config.internalToken,
   gateway,
-  jira: createJiraAccess({
+  jira: createTaskAccess({
     db,
     gateway,
     apiToken: config.jiraApiToken,

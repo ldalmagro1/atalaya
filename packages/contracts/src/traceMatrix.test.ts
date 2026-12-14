@@ -5,6 +5,8 @@ import {
   TraceScanRequest,
   TraceScan,
   TraceScanSummary,
+  TraceMatrix,
+  TraceMatrixRequest,
 } from './traceMatrix.js';
 
 describe('TraceMatrixSettings', () => {
@@ -75,5 +77,40 @@ describe('TraceScan', () => {
 
   it('no acepta un estado desconocido', () => {
     expect(TraceScan.safeParse({ ...base, status: 'queued' }).success).toBe(false);
+  });
+});
+
+describe('TraceMatrixRequest', () => {
+  it('admite un alcance por tipo y sprint', () => {
+    const request = {
+      repo: 'acme/api',
+      scope: { types: ['story', 'bug'], sprintId: '5' },
+      refresh: true,
+    };
+    expect(TraceMatrixRequest.parse(request)).toEqual(request);
+  });
+
+  it.each([{ types: [] }, { types: ['otro'] }, { sprintId: 'activo' }, { x: 1 }])(
+    'rechaza el alcance %#',
+    (scope) => {
+      expect(TraceMatrixRequest.safeParse({ repo: 'acme/api', scope }).success).toBe(false);
+    },
+  );
+});
+
+describe('TraceMatrix', () => {
+  const base = {
+    matrixId: 1,
+    repo: 'acme/api',
+    startedAt: '2026-12-13T15:00:00.000Z',
+    scope: { types: ['story'], sprintId: null },
+  };
+
+  it('una terminada necesita cobertura, filas y hallazgos', () => {
+    expect(TraceMatrix.parse({ ...base, status: 'running' })).toEqual({
+      ...base,
+      status: 'running',
+    });
+    expect(TraceMatrix.safeParse({ ...base, status: 'done' }).success).toBe(false);
   });
 });

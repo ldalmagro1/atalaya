@@ -1,19 +1,27 @@
 # Matriz de trazabilidad (`@atalaya/trace-matrix`)
 
-Recorre el repositorio de GitHub y encuentra qué issues de Jira se mencionan en ramas, commits,
-pull requests y pruebas. Por ahora guarda las referencias; el cruce con Jira, los huecos y la web
-llegan en ATAL-64 y siguientes. Solo lee GitHub; nunca escribe en él ni en Jira. Escucha en
-`127.0.0.1:3104` (`TRACE_MATRIX_PORT`) y su id de herramienta es `trace_matrix`.
+Recorre el repositorio de GitHub, encuentra qué issues de Jira se mencionan en ramas, commits,
+pull requests y pruebas, y los cruza con los requerimientos del proyecto: una fila por cada uno,
+el código que nadie pidió, los huecos y el porcentaje de cobertura. La web llega en ATAL-65. Solo
+lee GitHub y Jira; nunca escribe en ellos. No evalúa la calidad de las pruebas: solo comprueba que
+existan y nombren el issue. Escucha en `127.0.0.1:3104` (`TRACE_MATRIX_PORT`) y su id de
+herramienta es `trace_matrix`.
+
+Para leer Jira usa la conexión OAuth que guarda el gateway y, si no hay ninguna, el token de API
+(`JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`), con la caché de `core` (`JIRA_CACHE_TTL_SECONDS`,
+`JIRA_MAX_PAGES`).
 
 ## API
 
 A través del gateway, en `/api/tools/trace_matrix/…`. Los schemas están en `@atalaya/contracts`
 (`traceMatrix.ts`).
 
-| Ruta             | Cuerpo                     | Respuesta         |
-| ---------------- | -------------------------- | ----------------- |
-| `POST /scans`    | `{ repo: 'owner/nombre' }` | `TraceScan` (202) |
-| `GET /scans/:id` | —                          | `TraceScan`       |
+| Ruta                | Cuerpo                       | Respuesta           |
+| ------------------- | ---------------------------- | ------------------- |
+| `POST /scans`       | `{ repo: 'owner/nombre' }`   | `TraceScan` (202)   |
+| `GET /scans/:id`    | —                            | `TraceScan`         |
+| `POST /matrices`    | `{ repo, scope?, refresh? }` | `TraceMatrix` (202) |
+| `GET /matrices/:id` | —                            | `TraceMatrix`       |
 
 El escaneo corre en segundo plano: `POST /scans` responde enseguida con el escaneo en `running` y
 `GET /scans/:id` devuelve `running`, `done` (con el resumen) o `failed` (con el código y el
@@ -25,6 +33,34 @@ habilitada (`TOOL_DISABLED`), vinculado a un proyecto de Jira (`JIRA_NOT_LINKED`
 `GITHUB_TOKEN` (`GITHUB_NOT_CONFIGURED`). Lo demás termina en un escaneo `failed`: la rama base no
 existe (`BASE_BRANCH_NOT_FOUND`), un error de GitHub, o un reinicio del servicio a mitad del
 escaneo (`SCAN_INTERRUPTED`).
+
+## La matriz
+
+`scope` es `{ types?, sprintId? }`: por defecto, historias, tareas y bugs de todo el proyecto. La
+matriz se arma en segundo plano (`running` → `done` o `failed`). Antes de cruzar se escanea si el
+último escaneo tiene más de 15 minutos, se hizo con otra configuración o se pide `refresh` (que
+además vuelve a leer Jira).
+
+| Estado de la fila | Condición                                                       |
+| ----------------- | --------------------------------------------------------------- |
+| `covered`         | Commit en la rama base o PR fusionado en ella, y alguna prueba  |
+| `untested`        | Implementado y sin pruebas                                      |
+| `in_progress`     | Solo ramas, PRs abiertos o PRs fusionados en otra rama          |
+| `not_implemented` | Sin ramas, commits ni PRs                                       |
+| `orphan_code`     | Un PR abierto o fusionado, o los commits sueltos, sin ningún ID |
+
+Los commits sueltos (los que no entraron por un PR) van todos en la fila `commits`. Un PR cuyos
+commits nombran un issue no es huérfano. Un PR cerrado sin fusionar se ignora, y también su rama.
+Un issue que Jira no tiene no genera fila. Con _rebase and merge_ solo se reconoce el último commit
+del PR.
+
+**Hallazgos:** `done_not_implemented` (terminado en Jira, según `doneStatuses`, y sin código),
+`implemented_untested`, `code_without_issue`, `test_unknown_issue` (una prueba nombra un issue que
+no existe) y `similar_key` (posible error de tipeo). Cada uno lleva `rowId` cuando hay una fila a
+la que ir.
+
+**Cobertura:** `covered` sobre los requerimientos del alcance; el código sin requerimiento no
+cuenta.
 
 ## Qué se recorre
 
@@ -70,4 +106,6 @@ en la lista.
 
 Se guardan los últimos 3 escaneos terminados de cada repositorio y el último fallido en
 `tracematrix_scans`, con sus referencias en `tracematrix_refs` y las keys parecidas en
-`tracematrix_similar_refs`.
+`tracematrix_similar_refs`. Todos sus PRs y commits de la base quedan en `tracematrix_pulls` y
+`tracematrix_commits`. Cada matriz guarda su cobertura en `tracematrix_matrices`; las filas
+(`tracematrix_rows`) y los hallazgos, solo las 5 más nuevas de cada repositorio.

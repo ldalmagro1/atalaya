@@ -78,6 +78,15 @@ export {
 } from './tasks/provider.js';
 export type { TaskProvider } from './tasks/types.js';
 export {
+  createTaskAccess,
+  explainApiTokenError,
+  type TaskAccessOptions,
+  type TaskApiToken,
+  type TaskCredentialsSource,
+  type WithTaskReader,
+} from './tasks/access.js';
+export { readIssuesByKeys, type IssuesByKeys } from './tasks/read-by-keys.js';
+export {
   createEnvSecretStore,
   createMachineSecretStore,
   createMachineStore,

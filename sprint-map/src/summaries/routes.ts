@@ -1,8 +1,8 @@
+import type { WithTaskReader } from '@atalaya/core';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import type { SprintSummaryLatest } from '@atalaya/contracts';
 import type { GatewayClient } from '../gateway-client.js';
-import type { WithJira } from '../jira.js';
 import { fullName, openRepo, RepoParam, toolSettings } from '../repo-access.js';
 import type { SnapshotStore } from '../snapshots.js';
 import { findSprint, readMap } from '../sprint-data.js';
@@ -11,7 +11,7 @@ import type { SummaryStore } from './store.js';
 
 export interface SummaryRoutesOptions {
   gateway: GatewayClient;
-  jira: WithJira;
+  jira: WithTaskReader;
   snapshots: SnapshotStore;
   summaries: SummaryStore;
   now: () => Date;

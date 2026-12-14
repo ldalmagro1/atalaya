@@ -6,7 +6,13 @@ import {
   TraceScanSummary,
   type Repo,
 } from '@atalaya/contracts';
-import { GitHubRepoProvider, INTERNAL_TOKEN_HEADER, openDatabase, type Db } from '@atalaya/core';
+import {
+  createTaskAccess,
+  GitHubRepoProvider,
+  INTERNAL_TOKEN_HEADER,
+  openDatabase,
+  type Db,
+} from '@atalaya/core';
 import { buildApp } from './app.js';
 import { migrate } from './db.js';
 import { createGatewayClient } from './gateway-client.js';
@@ -59,6 +65,8 @@ function setup(world: World = {}) {
     gateway,
     provider: world.github === false ? null : new GitHubRepoProvider(github.api, db),
     db,
+    // Los escaneos no leen Jira.
+    jira: createTaskAccess({ db, gateway, apiToken: null }),
     now: world.now ?? (() => NOW),
     logger: { stream: { write: () => {} } },
   });

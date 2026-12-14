@@ -762,3 +762,16 @@ Corrige un fallo de ATAL-94 descubierto al instalarlo en `C:\atalaya-prod` (deta
 
 - **Librería del diagrama: ninguna** (rige desde ATAL-76). Las capas y el orden se calculan en `sprint-map` y la web dibuja con SVG y HTML propios.
 - **Las mejoras fuera de alcance del mapa** quedan en `sprint-map/README.md`, junto a la herramienta.
+
+## ATAL-64
+
+- **Descartado es un PR cerrado sin fusionar o un issue eliminado de Jira (elegido por Lucas).** El PR no aparece en ninguna fila ni hallazgo, y tampoco su rama si no tiene otro PR abierto o fusionado. El issue que Jira no tiene no genera fila; si una prueba lo nombra, sale `test_unknown_issue`. Un issue que sigue existiendo cuenta como requerimiento aunque su estado sea «Cancelado» o «Won't Do».
+- **Código sin requerimiento: PRs fusionados y abiertos (elegido por Lucas).** Un PR cuyos commits nombran un issue no es huérfano. En los abiertos sin ID se leen sus commits (`RepoProvider.listPullCommits`, con caché por la punta del PR; hasta 100 PRs y 250 commits cada uno, con el aviso `PULL_COMMITS_TRUNCATED`), y el issue que nombren queda «En curso».
+- **Se reescanea si el último escaneo tiene más de 15 minutos (elegido por Lucas)**, si cambió la configuración que afecta al escaneo (patrón de ID, clave del proyecto, `testGlobs`, rama base, `ignoreBranches`) o si se pide `refresh`, que además relee Jira.
+- **La matriz se arma en segundo plano**, como el escaneo: `POST /matrices` responde 202 y `GET /matrices/:id` devuelve `running`, `done` o `failed`. Hay una en curso por repositorio y alcance.
+- **Alcance por pedido.** Por defecto historias, tareas y bugs; `scope` admite `types` y `sprintId`. No es una preferencia guardada. Una subtarea no suma a su historia. El código sin requerimiento se muestra con cualquier alcance y no entra en la cobertura.
+- **Implementado es un commit en la rama base o un PR fusionado en ella.** Un PR fusionado en otra rama deja el issue «En curso». Una prueba sin ramas, commits ni PR no saca al issue de «Sin implementar».
+- **Qué commits son de cada PR** sale del grafo de padres y del commit de fusión. Con _rebase and merge_ solo se reconoce el último: los anteriores sin ID figuran como sueltos.
+- **El escaneo guarda todos los PRs y commits de la base** (`tracematrix_pulls`, `tracematrix_commits`), no solo los que nombran un issue. Los escaneos anteriores se rehacen en la primera matriz.
+- **Cobertura de cada corrida; detalle de las últimas 5.** `tracematrix_matrices` conserva la cobertura de todas para ver la evolución; filas y hallazgos, solo de las 5 más nuevas de cada repositorio (las anteriores responden 404 `MATRIX_NOT_FOUND`). Fallidas, la última por repositorio y alcance.
+- **La conexión con Jira pasó a `core` (`createTaskAccess`, `readIssuesByKeys`).** Era del mapa del sprint y ahora la usan dos servicios; los nombres no llevan «Jira» porque las herramientas solo conocen `TaskProvider`.

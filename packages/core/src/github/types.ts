@@ -57,6 +57,8 @@ export interface CommitSummary {
   /** Mensaje completo, no solo la primera línea. */
   message: string;
   htmlUrl: string;
+  /** Shas de sus padres: con dos o más es un commit de fusión. */
+  parents: string[];
 }
 
 /** PR de cualquier estado, con lo necesario para buscar referencias en él. */
@@ -65,7 +67,13 @@ export interface PullRequestSummary extends PullSummary {
   merged: boolean;
   body: string | null;
   headRef: string;
+  headSha: string;
   baseRef: string;
+  /**
+   * Fusionado: el commit que dejó en la rama destino (el de fusión, el del squash o el último
+   * del rebase). Sin fusionar, GitHub informa uno de prueba que no está en ninguna rama.
+   */
+  mergeCommitSha: string | null;
 }
 
 /** Archivo de un árbol; las carpetas y los submódulos no se incluyen. */
@@ -123,6 +131,15 @@ export interface RepoProvider {
     ref: RepoRef,
     options: { state: 'all' },
   ): Promise<CappedList<PullRequestSummary>>;
+  /**
+   * Los commits de un PR (GitHub entrega hasta 250), cacheados por el sha de su punta: si el PR
+   * no cambió, no se vuelven a pedir.
+   */
+  listPullCommits(
+    ref: RepoRef,
+    number: number,
+    options: { headSha: string },
+  ): Promise<CappedList<CommitSummary>>;
   /** Árbol recursivo de un commit (sha completo): solo los archivos. */
   getTree(ref: RepoRef, sha: string): Promise<RepoTree>;
   /** Contenido de un blob por su sha; `null` si supera 1 MB. */

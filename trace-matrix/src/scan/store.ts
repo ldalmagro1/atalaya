@@ -5,7 +5,7 @@ import type {
   TraceSourceType,
 } from '@atalaya/contracts';
 import type { Db } from '@atalaya/core';
-import { referenceUrl, type ScanResult } from './scan.js';
+import { referenceUrl, type ScannedCommit, type ScannedPull, type ScanResult } from './scan.js';
 
 /** Escaneos terminados que se guardan por repositorio; de los fallidos, solo el último. */
 export const KEPT_SCANS = 3;
@@ -14,6 +14,31 @@ export const KEPT_SCANS = 3;
 export interface ScanError {
   code: string;
   message: string;
+}
+
+/** Una referencia guardada: a un issue o, con `foundKey`, a una key parecida. */
+export interface StoredRef {
+  issueKey: string;
+  type: TraceSourceType;
+  id: string;
+  url: string;
+  location: string;
+}
+
+export interface StoredSimilarRef extends StoredRef {
+  foundKey: string;
+}
+
+/** Todo lo que dejó un escaneo terminado, para el cruce. */
+export interface ScanData {
+  scanId: number;
+  scannedAt: string;
+  baseBranch: string;
+  warnings: TraceScanWarning[];
+  refs: StoredRef[];
+  similar: StoredSimilarRef[];
+  pulls: ScannedPull[];
+  commits: ScannedCommit[];
 }
 
 const SOURCE_TYPES: readonly TraceSourceType[] = ['branch', 'commit', 'pull_request', 'test'];
@@ -54,8 +79,17 @@ export class ScanStore {
     const update = this.#db.prepare(
       `UPDATE tracematrix_scans
          SET status = 'done', finished_at = ?, base_branch = ?, head_sha = ?, test_files = ?,
-             warnings_json = ?
+             warnings_json = ?, config_key = ?
        WHERE id = ? AND status = 'running'`,
+    );
+    const insertPull = this.#db.prepare(
+      `INSERT OR IGNORE INTO tracematrix_pulls
+         (scan_id, number, title, url, state, base_ref, head_ref)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    );
+    const insertCommit = this.#db.prepare(
+      `INSERT OR IGNORE INTO tracematrix_commits (scan_id, sha, title, url, pulls_json)
+       VALUES (?, ?, ?, ?, ?)`,
     );
     const insertRef = this.#db.prepare(
       `INSERT INTO tracematrix_refs
@@ -80,6 +114,7 @@ export class ScanStore {
         result.headSha,
         result.testFiles,
         JSON.stringify(result.warnings),
+        result.configKey,
         scanId,
       );
       // Ya no está en curso (p. ej. se marcó interrumpido): no se guarda nada.
@@ -102,6 +137,14 @@ export class ScanStore {
             found.location,
           );
         }
+      }
+      for (const pull of result.pulls) {
+        const { number, title, url, state, baseRef, headRef } = pull;
+        insertPull.run(scanId, number, title, url, state, baseRef, headRef);
+      }
+      for (const commit of result.commits) {
+        const { sha, title, url } = commit;
+        insertCommit.run(scanId, sha, title, url, JSON.stringify(commit.pulls));
       }
       const { repo } = repoOf.get(scanId) as { repo: string };
       for (const { id } of oldScans.all(repo, KEPT_SCANS) as { id: number }[]) this.#delete(id);
@@ -138,6 +181,69 @@ export class ScanStore {
     })();
   }
 
+  /**
+   * El último escaneo terminado del repositorio, si se hizo con esa configuración y no antes de
+   * `since`; `null` si hay que volver a escanear.
+   */
+  findRecent(repoName: string, configKey: string, since: string): number | null {
+    const last = this.#db
+      .prepare(
+        `SELECT id, config_key, finished_at FROM tracematrix_scans
+         WHERE repo = ? AND status = 'done' ORDER BY id DESC LIMIT 1`,
+      )
+      .get(repoName.toLowerCase()) as
+      { id: number; config_key: string | null; finished_at: string } | undefined;
+    if (!last || last.config_key !== configKey || last.finished_at < since) return null;
+    return last.id;
+  }
+
+  /** Lo que dejó un escaneo terminado; `null` si no existe o no terminó. */
+  data(scanId: number): ScanData | null {
+    const scan = this.#db
+      .prepare(`SELECT * FROM tracematrix_scans WHERE id = ? AND status = 'done'`)
+      .get(scanId) as ScanRow | undefined;
+    if (!scan) return null;
+    const refs = this.#db
+      .prepare(
+        `SELECT issue_key AS issueKey, source_type AS type, source_id AS id, source_url AS url,
+                location
+         FROM tracematrix_refs WHERE scan_id = ? ORDER BY id`,
+      )
+      .all(scanId) as StoredRef[];
+    const similar = this.#db
+      .prepare(
+        `SELECT suggested_key AS issueKey, found_key AS foundKey, source_type AS type,
+                source_id AS id, source_url AS url, location
+         FROM tracematrix_similar_refs WHERE scan_id = ? ORDER BY id`,
+      )
+      .all(scanId) as StoredSimilarRef[];
+    const pulls = this.#db
+      .prepare(
+        `SELECT number, title, url, state, base_ref AS baseRef, head_ref AS headRef
+         FROM tracematrix_pulls WHERE scan_id = ? ORDER BY number`,
+      )
+      .all(scanId) as ScannedPull[];
+    const commits = this.#db
+      .prepare(
+        `SELECT sha, title, url, pulls_json FROM tracematrix_commits
+         WHERE scan_id = ? ORDER BY rowid`,
+      )
+      .all(scanId) as (Omit<ScannedCommit, 'pulls'> & { pulls_json: string })[];
+    return {
+      scanId,
+      scannedAt: scan.finished_at!,
+      baseBranch: scan.base_branch!,
+      warnings: JSON.parse(scan.warnings_json!) as TraceScanWarning[],
+      refs,
+      similar,
+      pulls,
+      commits: commits.map(({ pulls_json, ...commit }) => ({
+        ...commit,
+        pulls: JSON.parse(pulls_json) as number[],
+      })),
+    };
+  }
+
   /** El escaneo con su estado; `null` si no existe (o ya se borró). */
   get(scanId: number): TraceScan | null {
     const scan = this.#db.prepare(`SELECT * FROM tracematrix_scans WHERE id = ?`).get(scanId) as
@@ -172,6 +278,8 @@ export class ScanStore {
   #delete(scanId: number): void {
     this.#db.prepare(`DELETE FROM tracematrix_refs WHERE scan_id = ?`).run(scanId);
     this.#db.prepare(`DELETE FROM tracematrix_similar_refs WHERE scan_id = ?`).run(scanId);
+    this.#db.prepare(`DELETE FROM tracematrix_pulls WHERE scan_id = ?`).run(scanId);
+    this.#db.prepare(`DELETE FROM tracematrix_commits WHERE scan_id = ?`).run(scanId);
     this.#db.prepare(`DELETE FROM tracematrix_scans WHERE id = ?`).run(scanId);
   }
 

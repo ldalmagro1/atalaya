@@ -10,18 +10,17 @@ import {
   type TaskAssignee,
   type TaskSprint,
 } from '@atalaya/contracts';
-import { AppError, type CachedTaskReader } from '@atalaya/core';
+import { AppError, type CachedTaskReader, type WithTaskReader } from '@atalaya/core';
 import { compareKeys } from '../analysis/graph.js';
 import { initials } from '../analysis/progress.js';
 import type { GatewayClient } from '../gateway-client.js';
-import type { WithJira } from '../jira.js';
 import { openRepo, RepoParam } from '../repo-access.js';
 import { TOOL_ID } from '../tool.js';
 import { buildChange, nextSprint } from './build.js';
 
 export interface EditRoutesOptions {
   gateway: GatewayClient;
-  jira: WithJira;
+  jira: WithTaskReader;
 }
 
 const query = z.strictObject({ repo: RepoParam });

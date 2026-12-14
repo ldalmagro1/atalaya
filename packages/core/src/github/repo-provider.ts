@@ -28,6 +28,9 @@ const MAX_COMPARE_PAGES = 3;
 /** Ramas, commits y PRs de todos los estados: páginas de 100, hasta 1.000 de cada uno. */
 const LIST_PER_PAGE = 100;
 const MAX_LIST_PAGES = 10;
+/** GitHub no entrega más de 250 commits de un PR. */
+const MAX_PULL_COMMITS = 250;
+const MAX_PULL_COMMIT_PAGES = 3;
 /** Igual que `getFileContent`: GitHub no entrega el contenido de un archivo más grande. */
 export const MAX_BLOB_BYTES = 1024 * 1024;
 
@@ -106,6 +109,7 @@ const CommitPayload = z.object({
   sha: z.string(),
   message: z.string(),
   htmlUrl: z.string(),
+  parents: z.array(z.string()),
 }) satisfies z.ZodType<CommitSummary>;
 
 const CommitListPayload = z.object({
@@ -118,7 +122,9 @@ const PullRequestPayload = PullSummaryPayload.extend({
   merged: z.boolean(),
   body: z.string().nullable(),
   headRef: z.string(),
+  headSha: z.string(),
   baseRef: z.string(),
+  mergeCommitSha: z.string().nullable(),
 }) satisfies z.ZodType<PullRequestSummary>;
 
 const TreePayload = z.object({
@@ -185,11 +191,17 @@ const RawBranch = z
   .transform((branch) => ({ name: branch.name, sha: branch.commit.sha }));
 
 const RawCommit = z
-  .object({ sha: z.string(), html_url: z.string(), commit: z.object({ message: z.string() }) })
+  .object({
+    sha: z.string(),
+    html_url: z.string(),
+    commit: z.object({ message: z.string() }),
+    parents: z.array(z.object({ sha: z.string() })).default([]),
+  })
   .transform((commit) => ({
     sha: commit.sha,
     message: commit.commit.message,
     htmlUrl: commit.html_url,
+    parents: commit.parents.map((parent) => parent.sha),
   }));
 
 const RawPullRequest = z
@@ -198,8 +210,9 @@ const RawPullRequest = z
     state: z.enum(['open', 'closed']),
     merged_at: z.string().nullable(),
     body: z.string().nullable(),
-    head: z.object({ ref: z.string() }),
+    head: z.object({ ref: z.string(), sha: z.string() }),
     base: z.object({ ref: z.string() }),
+    merge_commit_sha: z.string().nullish(),
   })
   .transform((pull) => ({
     ...toSummary(pull),
@@ -207,7 +220,9 @@ const RawPullRequest = z
     merged: pull.merged_at !== null,
     body: pull.body,
     headRef: pull.head.ref,
+    headSha: pull.head.sha,
     baseRef: pull.base.ref,
+    mergeCommitSha: pull.merge_commit_sha ?? null,
   }));
 
 /** Solo los blobs: las carpetas (`tree`) y los submódulos (`commit`) se descartan. */
@@ -467,6 +482,43 @@ export class GitHubRepoProvider implements RepoProvider {
           headers,
         }),
     );
+  }
+
+  async listPullCommits(
+    ref: RepoRef,
+    number: number,
+    options: { headSha: string },
+  ): Promise<CappedList<CommitSummary>> {
+    const repo = Ref.parse(ref);
+    const pull_number = PullNumber.parse(number);
+    const head = Sha.parse(options.headSha).toLowerCase();
+    // Se guarda lo de la última punta de cada PR: la caché no crece con cada push.
+    const prefix = `${repoPrefix(repo)}pull-commits:${pull_number}:`;
+    const key = `${prefix}${head}`;
+    const cached = this.#cache.read(key, CommitListPayload);
+    if (cached) return cached.payload;
+
+    const items: CommitSummary[] = [];
+    for (let page = 1; page <= MAX_PULL_COMMIT_PAGES; page += 1) {
+      let batch: CommitSummary[];
+      try {
+        const response = await this.#api.pulls.listCommits({
+          ...params(repo),
+          pull_number,
+          per_page: LIST_PER_PAGE,
+          page,
+        });
+        batch = z.array(RawCommit).parse(Response.parse(response).data);
+      } catch (error) {
+        throw translateGitHubError(error);
+      }
+      items.push(...batch);
+      if (batch.length < LIST_PER_PAGE) break;
+    }
+    const value = { items, truncated: items.length >= MAX_PULL_COMMITS };
+    this.#cache.retain(prefix, []);
+    this.#cache.write(key, null, value);
+    return value;
   }
 
   async getTree(ref: RepoRef, sha: string): Promise<RepoTree> {

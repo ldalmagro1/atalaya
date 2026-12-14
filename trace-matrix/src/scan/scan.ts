@@ -3,6 +3,7 @@ import {
   AppError,
   MAX_BLOB_BYTES,
   type BranchSummary,
+  type PullRequestSummary,
   type RepoProvider,
   type RepoRef,
   type TreeFile,
@@ -12,9 +13,11 @@ import {
   extractFromBranch,
   extractFromCommit,
   extractFromPullRequest,
+  merge,
 } from '../extract/sources.js';
 import { extractFromTestFile } from '../extract/tests.js';
 import type { Extraction } from '../extract/types.js';
+import { attributeCommits } from './attribution.js';
 import { matchesAny } from './globs.js';
 import { mapLimit } from './limit.js';
 
@@ -22,6 +25,8 @@ import { mapLimit } from './limit.js';
 const READ_CONCURRENCY = 5;
 /** Archivos de prueba que se leen en un escaneo, como mucho; de los demás se avisa. */
 export const MAX_TEST_FILES = 1000;
+/** PRs abiertos sin ID de los que se leen los commits, como mucho; de los demás se avisa. */
+export const MAX_PULLS_WITH_COMMITS = 100;
 /** Extensiones que nunca tienen texto que leer, aunque estén en una carpeta `tests/`. */
 const BINARY_EXTENSIONS = new Set([
   'png',
@@ -103,13 +108,47 @@ export interface ScanRow extends Extraction {
   source: Source;
 }
 
+/** Un PR del repositorio, nombre o no un issue. */
+export interface ScannedPull {
+  number: number;
+  title: string;
+  url: string;
+  /** `closed` es cerrado sin fusionar. */
+  state: 'open' | 'merged' | 'closed';
+  baseRef: string;
+  headRef: string;
+}
+
+/** Un commit de la rama base, nombre o no un issue. */
+export interface ScannedCommit {
+  sha: string;
+  /** Primera línea del mensaje. */
+  title: string;
+  url: string;
+  /** PRs fusionados que lo trajeron. */
+  pulls: number[];
+}
+
 export interface ScanResult {
+  /** Ver `scanConfigKey`. */
+  configKey: string;
   baseBranch: string;
   headSha: string;
   testFiles: number;
   warnings: TraceScanWarning[];
   rows: ScanRow[];
+  pulls: ScannedPull[];
+  commits: ScannedCommit[];
 }
+
+/** Resume lo que cambia el resultado de un escaneo, para saber si uno guardado sigue sirviendo. */
+export function scanConfigKey(input: Omit<ScanInput, 'provider' | 'ref'>): string {
+  const { idPattern, projectKey, testGlobs, baseBranch, ignoreBranches } = input;
+  return JSON.stringify([idPattern, projectKey, testGlobs, baseBranch, ignoreBranches]);
+}
+
+const pullState = (pull: PullRequestSummary): ScannedPull['state'] =>
+  pull.merged ? 'merged' : pull.state;
 
 /**
  * La URL de una referencia: en una prueba, apunta a la línea (`ruta:línea` en `location`); en el
@@ -192,12 +231,28 @@ export async function scanRepository(input: ScanInput): Promise<ScanResult> {
       extractFromCommit(matcher, commit.message),
     );
   }
-  for (const pull of pulls.items) {
-    add(
-      { type: 'pull_request', id: String(pull.number), url: pull.htmlUrl },
-      extractFromPullRequest(matcher, pull),
-    );
-  }
+  // De un PR abierto que no nombra ningún issue se miran además sus commits, que no están en la
+  // rama base: si alguno lo nombra, el PR no es código sin requerimiento.
+  const extractions = pulls.items.map((pull) => extractFromPullRequest(matcher, pull));
+  const unnamed = pulls.items.flatMap((pull, index) =>
+    pullState(pull) === 'open' && extractions[index]!.refs.length === 0 ? [{ pull, index }] : [],
+  );
+  if (unnamed.length > MAX_PULLS_WITH_COMMITS) warnings.push('PULL_COMMITS_TRUNCATED');
+  await mapLimit(
+    unnamed.slice(0, MAX_PULLS_WITH_COMMITS),
+    READ_CONCURRENCY,
+    async ({ pull, index }) => {
+      const found = await provider.listPullCommits(ref, pull.number, { headSha: pull.headSha });
+      if (found.truncated && !warnings.includes('PULL_COMMITS_TRUNCATED')) {
+        warnings.push('PULL_COMMITS_TRUNCATED');
+      }
+      const messages = found.items.map((commit) => commit.message).join('\n');
+      extractions[index] = merge([extractions[index]!, matcher.scan(messages, 'commits')]);
+    },
+  );
+  pulls.items.forEach((pull, index) => {
+    add({ type: 'pull_request', id: String(pull.number), url: pull.htmlUrl }, extractions[index]!);
+  });
   testFiles.forEach((file, index) => {
     const content = contents[index];
     if (content == null) return;
@@ -211,11 +266,31 @@ export async function scanRepository(input: ScanInput): Promise<ScanResult> {
     );
   });
 
+  const attributed = attributeCommits(
+    commits.items,
+    pulls.items.filter((pull) => pull.merged),
+  );
+
   return {
+    configKey: scanConfigKey(input),
     baseBranch,
     headSha: base.sha,
     testFiles: contents.filter((content) => content !== null).length,
     warnings,
     rows,
+    pulls: pulls.items.map((pull) => ({
+      number: pull.number,
+      title: pull.title,
+      url: pull.htmlUrl,
+      state: pullState(pull),
+      baseRef: pull.baseRef,
+      headRef: pull.headRef,
+    })),
+    commits: commits.items.map((commit) => ({
+      sha: commit.sha,
+      title: commit.message.split('\n')[0] ?? '',
+      url: commit.htmlUrl,
+      pulls: attributed.get(commit.sha) ?? [],
+    })),
   };
 }

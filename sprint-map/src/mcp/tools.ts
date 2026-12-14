@@ -1,8 +1,12 @@
 import { z, ZodError } from 'zod';
 import { SubmitSprintSummaryInput } from '@atalaya/contracts';
-import { AppError, toolInputSchema, type McpToolRegistration } from '@atalaya/core';
+import {
+  AppError,
+  toolInputSchema,
+  type McpToolRegistration,
+  type WithTaskReader,
+} from '@atalaya/core';
 import type { GatewayClient } from '../gateway-client.js';
-import type { WithJira } from '../jira.js';
 import { fullName, openRepo, toolSettings } from '../repo-access.js';
 import type { SnapshotStore } from '../snapshots.js';
 import { readSprintContent } from '../sprint-data.js';
@@ -21,7 +25,7 @@ export const GetSprintStateInput = z.strictObject({
 
 export interface SummaryToolsOptions {
   gateway: GatewayClient;
-  jira: WithJira;
+  jira: WithTaskReader;
   snapshots: SnapshotStore;
   reads: StateReadStore;
   summaries: SummaryStore;
