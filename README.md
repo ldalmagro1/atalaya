@@ -4,7 +4,7 @@
 
 Atalaya se conecta a tu backlog y a tu repositorio, trae los datos tal cual están y agrega lo que Jira, Linear o GitHub no te dan: avisos sobre historias mal escritas, una probabilidad de cierre para el sprint, huecos de trazabilidad y revisiones de pull requests con contexto del proyecto. No es un gestor de tareas propio: lee y analiza lo que ya vive en tus herramientas.
 
-> **Estado: en desarrollo temprano.** Funcionan la base de la plataforma (gateway, servidor MCP y web) y la primera herramienta, el revisor de pull requests: la revisión se pide desde Claude Code, queda como borrador y se publica en GitHub desde la web, con vista previa y confirmación. Las demás herramientas están planeadas. Para usarlo, ver [Puesta en marcha](#puesta-en-marcha).
+> **Estado: en desarrollo temprano.** Funcionan la base de la plataforma (gateway, servidor MCP y web) y dos herramientas: el revisor de pull requests (la revisión se pide desde Claude Code, queda como borrador y se publica en GitHub desde la web, con vista previa y confirmación) y el mapa del sprint (las historias del sprint de Jira como diagrama de bloqueos). El resto está en curso o planeado. Para usarlo, ver [Puesta en marcha](#puesta-en-marcha).
 
 ## Por qué existe
 
@@ -19,7 +19,7 @@ Los equipos chicos gestionan su trabajo en plataformas que no avisan si una hist
 | Forecast de sprint           | Probabilidad de cerrar el sprint, por simulación de Monte Carlo                                                                                               | Planeada                   |
 | Matriz de trazabilidad       | Encuentra qué issues aparecen en ramas, commits, PRs y pruebas; luego cruzará con Jira y marcará los huecos                                                   | Escaneo listo, sin web     |
 | Visualizador de dependencias | Grafo de dependencias entre módulos, con ciclos y acoplamiento                                                                                                | Planeada                   |
-| Mapa del sprint              | Las historias del sprint como diagrama, con bloqueos y camino crítico                                                                                         | Servicio listo, sin web    |
+| **Mapa del sprint**          | Las historias del sprint como diagrama, con bloqueos y camino crítico                                                                                         | Disponible                 |
 | Verificador de aceptación    | Prueba de punta a punta los criterios de aceptación contra la app corriendo, con Playwright y un agente con navegador; se corre bajo pedido o cada N fusiones | Idea, por refinar (SE-009) |
 
 ## Cómo está pensado
@@ -32,10 +32,13 @@ flowchart LR
   C[Claude Code] -- MCP --> G
   W --> G[Gateway]
   G --> R[pr-reviewer]
+  G --> S[sprint-map]
   G --> T[Otras herramientas]
   R --> D[(Base SQLite)]
+  S --> D
   G --> D
   R --> GH[GitHub]
+  S --> J[Jira]
 ```
 
 - **Servicios aislados.** Cada herramienta tiene su proceso, su puerto, sus tablas y sus pruebas, y no importa código de otra.
@@ -117,12 +120,12 @@ El `.env` va en la raíz, nunca se sube a Git y cada servicio lee una sola vez, 
 
 | Variable                                                                     | Quién la lee            | Para qué                                                                      |
 | ---------------------------------------------------------------------------- | ----------------------- | ----------------------------------------------------------------------------- |
-| `INTERNAL_TOKEN`                                                             | gateway y `pr-reviewer` | Obligatoria, de 32 caracteres o más: secreto entre el gateway y los servicios |
-| `SECRETS_BACKEND`                                                            | gateway y `pr-reviewer` | `env` (por defecto) o `os`: dónde viven los secretos (ATAL-94, abajo)         |
-| `DB_PATH`                                                                    | gateway y `pr-reviewer` | Base SQLite compartida (`./data/atalaya.db`)                                  |
+| `INTERNAL_TOKEN`                                                             | gateway y los servicios | Obligatoria, de 32 caracteres o más: secreto entre el gateway y los servicios |
+| `SECRETS_BACKEND`                                                            | gateway y los servicios | `env` (por defecto) o `os`: dónde viven los secretos (ATAL-94, abajo)         |
+| `DB_PATH`                                                                    | gateway y los servicios | Base SQLite compartida (`./data/atalaya.db`)                                  |
 | `GATEWAY_PORT`, `PR_REVIEWER_PORT`, `SPRINT_MAP_PORT`, `TRACE_MATRIX_PORT`   | gateway y cada servicio | Puertos locales (`3001`, `3101`, `3106` y `3104`)                             |
 | `GITHUB_TOKEN`                                                               | gateway y `pr-reviewer` | Leer repositorios y PRs, y publicar comentarios                               |
-| `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`                              | gateway                 | Opcionales: vincular un proyecto de Jira                                      |
+| `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`                              | gateway y `sprint-map`  | Opcionales: Jira con token de API, si no hay conexión OAuth                   |
 | `JIRA_OAUTH_CLIENT_ID`, `JIRA_OAUTH_CLIENT_SECRET`                           | gateway                 | Opcionales: conectar Jira con OAuth desde la web                              |
 | `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ACCESS_MCP_AUD`, `ACCESS_ALLOWED_EMAIL` | gateway                 | Solo en la instalación publicada (ADR-004)                                    |
 | `MAX_INPUT_CHARS`, `MAX_FILE_CHARS`                                          | `pr-reviewer`           | Tamaño de referencia (sin uso en la web) y tope por archivo                   |
@@ -155,6 +158,15 @@ Los hace la persona dueña de las cuentas, una sola vez.
 4. En el informe, acepta o descarta hallazgos, abre la **Vista previa de publicación** y confirma. Se publica un único comentario: nunca se aprueba, se piden cambios ni se fusiona.
 
 Las herramientas, el prompt y los límites están en [`pr-reviewer/README.md`](pr-reviewer/README.md).
+
+### Ver el mapa del sprint
+
+1. Conecta Jira: con OAuth desde la configuración del repositorio o con las variables `JIRA_*` del `.env`.
+2. En `/repos/:id/settings`, sección **Jira**, vincula el proyecto, elige el **tablero** y revisa el **vínculo de bloqueo** (el que se lee «is blocked by»; por defecto `Blocks`). Sin esos vínculos en Jira el diagrama no tiene flechas.
+3. La herramienta viene habilitada: elige **Mapa del sprint** en el repositorio.
+4. Para editar desde el mapa, enciende **Escritura en Jira**; sin ella es de solo lectura. Cada cambio se confirma en una vista previa.
+
+Qué calcula, los atajos de teclado y el resumen con Claude están en [`sprint-map/README.md`](sprint-map/README.md).
 
 ## Comandos
 
@@ -204,6 +216,10 @@ La barra superior tiene la configuración, el tema y, fuera del inicio, el despl
 ### Revisor de PR
 
 En un repositorio, el revisor tiene las pestañas **Pull requests** (arma el texto para pedirle la revisión a Claude) e **Historial** (los borradores y su informe, donde se aceptan hallazgos y se publica con vista previa). La web no inicia revisiones.
+
+### Mapa del sprint
+
+En un repositorio, muestra el **Sprint actual** (diagrama, detalle de la historia, qué hacer ahora y riesgos) o el **Listado** de todo el proyecto, con filtros y búsqueda. Sus ajustes (umbral de cuello de botella, minutos antes de releer Jira y escala de puntos) están en la configuración del repositorio.
 
 ## Servidor MCP (Claude Code)
 
