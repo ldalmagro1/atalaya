@@ -28,12 +28,24 @@ export interface ShortcutActions {
   /** Teclas `1` a `9`: posición en la escala. `0`: quitar la estimación (`null`). */
   onPoints: (position: number | null) => void;
   onAssign: () => void;
-  onArrow: (arrow: Arrow) => void;
+  /** `true` si se pasó a otra historia; si no, la tecla sigue desplazando como siempre. */
+  onArrow: (arrow: Arrow) => boolean;
 }
 
 /** Donde las teclas ya tienen un uso: escribir o elegir de una lista o un menú. */
 const BUSY =
   'form, input, textarea, select, [contenteditable="true"], [role="listbox"], [role="menu"]';
+
+/**
+ * Arriba y abajo desplazan el panel cuando tiene de dónde y el foco está en su contenido. El botón
+ * de cerrar, donde cae el foco al abrirlo, no cuenta.
+ */
+function scrollsPanel(target: EventTarget | null, key: string): boolean {
+  if (key !== 'ArrowUp' && key !== 'ArrowDown') return false;
+  if (!(target instanceof Element) || target.closest('[data-panel-close]')) return false;
+  const panel = target.closest('[data-story-panel]');
+  return panel !== null && panel.scrollHeight > panel.clientHeight;
+}
 
 /**
  * Atajos sobre la historia seleccionada. Con `actions` en `null` (no hay ninguna) no se escucha
@@ -54,8 +66,8 @@ export function useShortcuts(actions: ShortcutActions | null): void {
       if (event.target instanceof Element && event.target.closest(BUSY)) return;
       if (document.querySelector('[aria-modal="true"]')) return;
       if (ARROWS.has(event.key)) {
-        event.preventDefault();
-        current.onArrow(event.key as Arrow);
+        if (scrollsPanel(event.target, event.key)) return;
+        if (current.onArrow(event.key as Arrow)) event.preventDefault();
         return;
       }
       if (event.repeat) return;

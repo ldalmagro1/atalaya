@@ -237,6 +237,21 @@ describe('edición desde el mapa', () => {
     ]);
   });
 
+  it('sin historia vecina o desplazando el panel, la flecha no se captura', async () => {
+    await openMap();
+    await userEvent.click(node('DEMO-1'));
+    const panel = await panelOf('DEMO-1');
+    const arrow = (target: Element, key: string) => fireEvent.keyDown(target, { key });
+
+    // `fireEvent` devuelve `true` si nadie canceló la tecla.
+    expect(arrow(document.body, 'ArrowLeft')).toBe(true);
+
+    Object.defineProperty(panel, 'scrollHeight', { value: 900 });
+    Object.defineProperty(panel, 'clientHeight', { value: 300 });
+    expect(arrow(panel, 'ArrowDown')).toBe(true);
+    expect(arrow(within(panel).getByRole('button', { name: 'Cerrar' }), 'ArrowRight')).toBe(false);
+  });
+
   it('las flechas cambian de historia y A abre el selector de responsable', async () => {
     const { sent } = await openMap();
     await userEvent.click(node('DEMO-1'));

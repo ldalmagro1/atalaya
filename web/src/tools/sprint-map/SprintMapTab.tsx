@@ -126,7 +126,9 @@ export function SprintMapTab({ repo }: { repo: Repo }) {
           },
           onArrow: (arrow) => {
             const next = neighbor(positions, shortcutKey, arrow);
-            if (next && !pending?.ghosts.has(next)) openStory(next);
+            if (!next || pending?.ghosts.has(next)) return false;
+            openStory(next);
+            return true;
           },
         }
       : null,

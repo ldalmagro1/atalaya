@@ -99,7 +99,11 @@ function NewStory({ repo, editing }: { repo: RepoRef; editing: Editing }) {
         ]}
         onChange={(value) => setDestination(value as SprintMapDestination)}
       />
-      <FormActions editing={editing} disabled={!title.trim()} onCancel={editing.closeForm} />
+      <FormActions
+        editing={editing}
+        disabled={!title.trim() || options.loading}
+        onCancel={editing.closeForm}
+      />
     </form>
   );
 }

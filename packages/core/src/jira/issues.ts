@@ -12,7 +12,8 @@ import {
 } from '@atalaya/contracts';
 import { AppError } from '../lib/errors.js';
 import { jiraQueryMessage, translateIssueStatus } from './errors.js';
-import { adfToMarkdown, losesFormat } from './adf.js';
+import { adfToMarkdown } from './adf.js';
+import { losesFormat } from './markdown.js';
 import type { JiraRequest } from './request.js';
 
 export const DEFAULT_MAX_PAGES = 20;

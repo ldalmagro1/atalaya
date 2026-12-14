@@ -209,7 +209,10 @@ export function StoryPanel({ repo, storyKey, nodes, onOpen, onClose, editing }: 
       role="dialog"
       aria-label={`Detalle de ${storyKey}`}
       style={{ top }}
-      className="scrollbar-none fixed bottom-0 right-0 z-40 flex w-full max-w-[30rem] flex-col gap-6 overflow-y-auto border-l border-background-200 bg-background-100 p-6 shadow-sm"
+      data-story-panel
+      // Enfocable: tras un click en su contenido, las flechas lo desplazan.
+      tabIndex={-1}
+      className="scrollbar-none focus:outline-none fixed bottom-0 right-0 z-40 flex w-full max-w-[30rem] flex-col gap-6 overflow-y-auto border-l border-background-200 bg-background-100 p-6 shadow-sm"
     >
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0 space-y-2">
@@ -230,6 +233,7 @@ export function StoryPanel({ repo, storyKey, nodes, onOpen, onClose, editing }: 
         </div>
         <button
           ref={closeRef}
+          data-panel-close
           type="button"
           aria-label="Cerrar"
           title="Cerrar"

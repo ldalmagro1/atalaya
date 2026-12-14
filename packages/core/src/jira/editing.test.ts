@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { losesFormat } from './adf.js';
+import { losesFormat } from './markdown.js';
 import { defaultRepoConfig, JiraConfig } from '@atalaya/contracts';
 import { createJiraProvider, type JiraFetch } from './client.js';
 
@@ -81,22 +81,82 @@ describe('transiciones', () => {
 
 describe('descripciones que no se pueden reescribir', () => {
   const doc = (...content: unknown[]) => ({ type: 'doc', version: 1, content });
+  const text = (value: string, ...marks: string[]) => ({
+    type: 'text',
+    text: value,
+    ...(marks.length > 0 ? { marks: marks.map((type) => ({ type })) } : {}),
+  });
   const paragraph = (...content: unknown[]) => ({ type: 'paragraph', content });
+  const item = (...content: unknown[]) => ({ type: 'listItem', content });
+  const bullets = (...content: unknown[]) => ({ type: 'bulletList', content });
+  const cell = (type: string, attrs: object, ...content: unknown[]) => ({ type, attrs, content });
+  const row = (...content: unknown[]) => ({ type: 'tableRow', content });
+  const table = (...content: unknown[]) => ({ type: 'table', attrs: { localId: 'x' }, content });
+  const header = (value: string) => cell('tableHeader', {}, paragraph(text(value)));
+  const data = (...content: unknown[]) => cell('tableCell', {}, ...content);
 
-  it('marca las casillas, las menciones, los paneles y los colores', () => {
-    const lossy = [
-      { type: 'taskList', content: [] },
-      paragraph({ type: 'mention', attrs: { text: '@Ana' } }),
-      { type: 'panel', content: [paragraph()] },
-      paragraph({ type: 'text', text: 'a', marks: [{ type: 'textColor' }] }),
-    ];
-    for (const node of lossy) expect(losesFormat(doc(node))).toBe(true);
+  it.each([
+    ['casillas', { type: 'taskList', content: [] }],
+    ['una mención', paragraph({ type: 'mention', attrs: { text: '@Ana' } })],
+    ['un panel', { type: 'panel', content: [paragraph(text('a'))] }],
+    ['un color de texto', paragraph(text('a', 'textColor'))],
+    [
+      'una lista dentro de una celda',
+      table(row(header('A')), row(data(bullets(item(paragraph(text('a'))))))),
+    ],
+    [
+      'dos párrafos en una celda',
+      table(row(header('A')), row(data(paragraph(text('a')), paragraph(text('b'))))),
+    ],
+    [
+      'un color de celda',
+      table(row(header('A')), row(cell('tableCell', { background: '#fff' }, paragraph(text('a'))))),
+    ],
+    ['una tabla sin encabezado', table(row(data(paragraph(text('a')))))],
+    ['un encabezado de fila', table(row(header('A')), row(header('b')))],
+    ['dos párrafos en una viñeta', bullets(item(paragraph(text('a')), paragraph(text('b'))))],
+    ['un texto que parece una lista', paragraph(text('- no es una lista'))],
+  ])('bloquea %s', (_, node) => {
+    expect(losesFormat(doc(node))).toBe(true);
   });
 
-  it('deja editar el texto, las listas y el formato básico', () => {
-    const text = { type: 'text', text: 'a', marks: [{ type: 'strong' }] };
-    const item = { type: 'listItem', content: [paragraph(text)] };
-    expect(losesFormat(doc(paragraph(text), { type: 'bulletList', content: [item] }))).toBe(false);
+  it.each([
+    ['texto con símbolos', paragraph(text('nombre_de_campo [x] a*b (c) < d & e | f'))],
+    [
+      'negrita, cursiva y tachado',
+      paragraph(text('a', 'strong', 'em'), text(' b '), text('c', 'strike')),
+    ],
+    [
+      'títulos y enlaces',
+      { type: 'heading', attrs: { level: 2, localId: 'y' }, content: [text('Título')] },
+    ],
+    [
+      'un enlace',
+      paragraph({
+        type: 'text',
+        text: 'ver',
+        marks: [{ type: 'link', attrs: { href: 'https://ejemplo.test/a' } }],
+      }),
+    ],
+    [
+      'listas anidadas',
+      bullets(item(paragraph(text('[ ] uno')), bullets(item(paragraph(text('dos')))))),
+    ],
+    [
+      'una lista numerada',
+      { type: 'orderedList', attrs: { order: 1 }, content: [item(paragraph(text('a')))] },
+    ],
+    [
+      'código, cita y línea',
+      { type: 'blockquote', content: [paragraph(text('a')), paragraph(text('b'))] },
+    ],
+    ['un bloque de código', { type: 'codeBlock', content: [text('const x = 1;\n- [ ] y')] }],
+    ['una tabla simple', table(row(header('A')), row(data(paragraph(text('b')))))],
+  ])('deja editar %s', (_, node) => {
+    expect(losesFormat(doc(node, { type: 'rule' }, paragraph()))).toBe(false);
+  });
+
+  it('sin documento no hay nada que perder', () => {
     expect(losesFormat(null)).toBe(false);
   });
 });
