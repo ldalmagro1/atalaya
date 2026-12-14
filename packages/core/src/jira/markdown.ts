@@ -136,6 +136,22 @@ export function sanitizeAdf(doc: unknown): AdfDoc | null {
   return clean.length > 0 ? { version: 1, type: 'doc', content: clean } : null;
 }
 
+/** Una casilla (`[ ]`, `[x]`) al empezar un ítem de lista, también numerada o dentro de una cita. */
+const CHECKBOX = /^([ \t>]*(?:[-*+]|\d{1,9}[.)])[ \t]+)\[([ xX])\](?=\s|$)/gm;
+/** Ocupan el lugar de los corchetes mientras se convierte (uso privado de Unicode). */
+const OPEN = '\uE000';
+const CLOSE = '\uE001';
+
+/**
+ * Las casillas van a Jira como viñetas con el `[ ]` escrito: `marklassian` las vuelve un
+ * `taskList`, que no se admite, y en listas anidadas o mezcladas pierde la marca.
+ */
+function toAdf(markdown: string): unknown {
+  const hidden = markdown.replace(CHECKBOX, `$1${OPEN}$2${CLOSE}`);
+  const adf = JSON.stringify(markdownToAdf(hidden));
+  return JSON.parse(adf.replaceAll(OPEN, '[').replaceAll(CLOSE, ']')) as unknown;
+}
+
 /**
  * Descripción en Markdown a ADF seguro. Vacía (solo espacios) da `null`, que en Jira es «sin
  * descripción». Un texto demasiado largo o que la librería no pueda convertir falla con
@@ -152,7 +168,7 @@ export function markdownToSafeAdf(markdown: string): AdfDoc | null {
   if (markdown.trim() === '') return null;
   let adf: unknown;
   try {
-    adf = markdownToAdf(markdown);
+    adf = toAdf(markdown);
   } catch {
     throw new AppError(
       'JIRA_WRITE_INVALID',
