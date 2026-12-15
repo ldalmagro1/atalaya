@@ -164,6 +164,12 @@ export const TraceRowIssue = z.object({
   type: TaskIssueType,
   status: TaskStatus,
   sprintIds: z.array(z.string()),
+  /** La épica a la que pertenece; `null` si no tiene (o en una matriz guardada antes de ATAL-65). */
+  epic: z.object({ key: z.string(), summary: z.string() }).nullable().default(null),
+  /** Puntos de historia; `null` si no tiene. */
+  points: z.number().nonnegative().nullable().default(null),
+  /** Nombre del responsable; `null` sin asignar. */
+  assignee: z.string().nullable().default(null),
 });
 export type TraceRowIssue = z.infer<typeof TraceRowIssue>;
 
@@ -236,6 +242,8 @@ export const TraceMatrix = z.discriminatedUnion('status', [
     scanId: ScanId,
     scannedAt: timestamp,
     issuesReadAt: timestamp,
+    /** Cobertura de la matriz anterior del mismo repositorio y alcance; `null` si no hay. */
+    previousPercent: z.number().min(0).max(100).nullable().default(null),
     /** Jira no respondió y se usó lo guardado. */
     stale: z.boolean(),
     coverage: TraceCoverage,

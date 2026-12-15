@@ -1,4 +1,5 @@
 import { usePlatform } from '../hooks/usePlatform';
+import { isHidden } from '../tools/registry';
 import { Button } from './Button';
 import { Notice } from './Notice';
 
@@ -33,7 +34,7 @@ export function HealthBanner() {
     );
   }
 
-  const down = data.tools.filter((tool) => !tool.ok);
+  const down = data.tools.filter((tool) => !tool.ok && !isHidden(tool.id));
 
   if (down.length === 0) return null;
 

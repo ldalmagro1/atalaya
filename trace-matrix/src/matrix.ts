@@ -21,6 +21,8 @@ export interface MatrixInput {
   issues: readonly TaskIssue[];
   /** Las keys referenciadas que existen en Jira, estén o no en el alcance. */
   knownKeys: ReadonlySet<string>;
+  /** Épicas conocidas: key → título. Una épica que no está se muestra con su key. */
+  epics?: ReadonlyMap<string, string>;
   /** Subtarea → su historia: lo que nombra a la subtarea cuenta también para la historia. */
   parents: ReadonlyMap<string, string>;
   /** Ramas que no se recorren: sus PRs no se muestran como código sin requerimiento. */
@@ -125,11 +127,22 @@ export function buildMatrix(input: MatrixInput): MatrixResult {
     .sort((a, b) => byKey(a.key, b.key))
     .map((issue) => {
       const found = refsByKey.get(issue.key) ?? [];
-      const { key, url, summary, type, status, sprintIds } = issue;
+      const { key, url, summary, type, status, sprintIds, points, epicKey } = issue;
+      const epic = epicKey ? { key: epicKey, summary: input.epics?.get(epicKey) ?? epicKey } : null;
       return {
         id: key,
         status: statusOf(found),
-        issue: { key, url, summary, type, status, sprintIds },
+        issue: {
+          key,
+          url,
+          summary,
+          type,
+          status,
+          sprintIds,
+          epic,
+          points,
+          assignee: issue.assignee?.name ?? null,
+        },
         refs: group(found),
       };
     });

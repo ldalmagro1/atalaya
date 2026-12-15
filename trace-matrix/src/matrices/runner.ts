@@ -147,6 +147,11 @@ export class MatrixRunner {
       buildMatrix({
         issues: backlog.scoped.filter((issue) => scope.types.includes(issue.type)),
         knownKeys: new Set(backlog.known.keys()),
+        epics: new Map(
+          [...backlog.known.values()]
+            .filter((issue) => issue.type === 'epic')
+            .map((issue) => [issue.key, issue.summary]),
+        ),
         parents: new Map(
           [...backlog.known.values()].flatMap((issue) =>
             issue.type === 'subtask' && issue.parentKey ? [[issue.key, issue.parentKey]] : [],
