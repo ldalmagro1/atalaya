@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
+import { TAB_LIST_CLASS, tabClass } from './tabStyles';
 
 export interface TabItem {
   id: string;
@@ -40,7 +41,7 @@ export function Tabs({ tabs, initialId, activeId: controlledId, onChange }: Tabs
 
   return (
     <div>
-      <div role="tablist" className="flex gap-1 border-b border-background-300">
+      <div role="tablist" className={TAB_LIST_CLASS}>
         {tabs.map((tab, index) => {
           const selected = tab.id === activeId;
           return (
@@ -54,11 +55,7 @@ export function Tabs({ tabs, initialId, activeId: controlledId, onChange }: Tabs
               tabIndex={selected ? 0 : -1}
               onClick={() => select(tab.id)}
               onKeyDown={(event) => onKeyDown(event, index)}
-              className={`-mb-px rounded-t-xl border-b-2 px-4 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 ${
-                selected
-                  ? 'border-accent-600 font-bold text-text-900'
-                  : 'border-transparent text-text-600 hover:bg-background-200'
-              }`}
+              className={tabClass(selected)}
             >
               {tab.label}
             </button>

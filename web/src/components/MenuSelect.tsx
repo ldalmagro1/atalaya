@@ -18,6 +18,7 @@ export function MenuSelect({
   options,
   onChange,
   align = 'left',
+  labelClassName = 'font-bold',
 }: {
   label: string;
   value: string;
@@ -25,6 +26,7 @@ export function MenuSelect({
   onChange: (value: string) => void;
   /** De qué borde del botón sale la lista; `right` para un control pegado al borde derecho. */
   align?: 'left' | 'right';
+  labelClassName?: string;
 }) {
   const [open, setOpen] = useState(false);
   const base = useId();
@@ -98,7 +100,7 @@ export function MenuSelect({
 
   return (
     <div className="flex items-center gap-1">
-      <span id={labelId} className="font-bold">
+      <span id={labelId} className={labelClassName}>
         {label}
       </span>
       <div ref={containerRef} className="relative">

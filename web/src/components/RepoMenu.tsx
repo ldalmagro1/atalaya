@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { usePlatform } from '../hooks/usePlatform';
 import { Button } from './Button';
 
@@ -7,6 +7,9 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
   `block rounded-xl px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 ${
     isActive ? 'bg-background-200 font-bold text-text-900' : 'text-text-800 hover:bg-background-200'
   }`;
+
+const splitPart =
+  'inline-flex items-center py-1.5 text-text-900 hover:bg-background-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500';
 
 /** Desplegable de la barra con los repositorios guardados. */
 export function RepoMenu() {
@@ -48,22 +51,42 @@ export function RepoMenu() {
 
   return (
     <div ref={containerRef} className="relative">
-      <div ref={buttonRef}>
-        <Button
-          variant="ghost"
-          aria-expanded={open}
-          aria-controls={panelId}
-          onClick={() => setOpen((current) => !current)}
-        >
-          {current ? (
-            <span className="font-bold" title={`${current.owner}/${current.name}`}>
-              {current.name}
-            </span>
-          ) : (
-            'Repositorios'
-          )}{' '}
-          <span aria-hidden="true">▾</span>
-        </Button>
+      <div
+        ref={buttonRef}
+        // Botón dividido (como «Compartir» de Google): el nombre lleva al repo, la flecha abre la lista.
+        className={current ? 'inline-flex items-stretch gap-0.5' : ''}
+      >
+        {current && (
+          <Link
+            to={`/repos/${current.id}`}
+            title={`${current.owner}/${current.name}`}
+            className={`${splitPart} rounded-l-full rounded-r-md px-4 font-bold`}
+          >
+            {current.name}
+          </Link>
+        )}
+        {current ? (
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={panelId}
+            aria-label="Cambiar de repositorio"
+            onClick={() => setOpen((value) => !value)}
+            className={`${splitPart} rounded-l-md rounded-r-full pl-3 pr-3.5`}
+          >
+            <span aria-hidden="true">▾</span>
+          </button>
+        ) : (
+          <Button
+            variant="ghost"
+            size="medium"
+            aria-expanded={open}
+            aria-controls={panelId}
+            onClick={() => setOpen((value) => !value)}
+          >
+            Repositorios <span aria-hidden="true">▾</span>
+          </Button>
+        )}
       </div>
       <nav
         id={panelId}

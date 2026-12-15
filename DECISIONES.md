@@ -791,3 +791,11 @@ Corrige un fallo de ATAL-94 descubierto al instalarlo en `C:\atalaya-prod` (deta
 - **Ramas ignoradas en la configuración**, que el diseño no trae, porque la historia pide editar `ignoreBranches`.
 - **`GET /matrices/latest` no compara la configuración (limitación conocida, ATAL-65).** Abre con la última matriz terminada del repositorio y alcance, aunque se haya cambiado después `baseBranch`, `ignoreBranches`, `testGlobs` o el proyecto de Jira; la pantalla no avisa de eso. Se deja así porque la matriz queda oculta en producción y la historia no lo pide. Si se publica, hay que devolver si el `request_key` guardado difiere del actual y mostrar «La configuración cambió desde este escaneo: escanea de nuevo».
 - **Al cambiar de repositorio la pantalla empieza de cero.** `TraceMatrixTab` se monta con `key` por `owner/name` y `useTraceMatrix` reinicia su estado al empezar a cargar; un escaneo en curso del repositorio anterior no deja `scanning` ni datos.
+
+## FIX-08 — Ajustes de la interfaz
+
+- **«Claude conectado» se mide con un aviso periódico, no con un registro.** Claude Code arranca el proceso MCP de stdio al abrir la sesión, así que ese proceso avisa al gateway cada 30 s; el MCP por HTTP lo hace en cada pedido. La presencia vive en memoria del gateway y vence a los 90 s: tras reiniciar el gateway, los procesos abiertos vuelven a avisar enseguida. Con el MCP remoto, la pregunta puede aparecer entre pedidos. Si la consulta falla, la pregunta se muestra (mejor de más que dejar a alguien sin la salida).
+- **La rama por defecto guardada manda sobre la de GitHub.** El chequeo de acceso solo la completa si está vacía; cambiarla es una elección de la web. La matriz de trazabilidad la usa como rama base si no tiene una propia.
+- **El selector del mapa es una barra de pestañas propia, no `Tabs`.** Conserva la semántica de botones con `aria-pressed` y la vista que decide el estado de `SprintMapTab`; comparte solo los estilos (`tabStyles.ts`) con `Tabs`.
+- **Sin botones «Actualizar» en el revisor ni en el listado del mapa (pedido de Lucas).** Refrescar la página vuelve a pedir los datos; el listado sigue releyendo Jira solo si la lectura está vencida o tras aplicar un cambio.
+- **Los SVG del logo traen el bloque de metadatos C2PA** tal como llegaron.

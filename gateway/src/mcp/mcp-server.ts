@@ -122,6 +122,32 @@ function gatewayBackend(options: McpServerOptions): McpBackend {
   };
 }
 
+/** Cada cuánto avisa el proceso stdio al gateway que sigue vivo (el gateway espera < 90 s). */
+const HEARTBEAT_MS = 30_000;
+
+/**
+ * Avisa al gateway que este proceso (y con él, Claude Code) está conectado: ahora y cada
+ * `intervalMs`. Un fallo no importa (el gateway puede estar apagado). Devuelve cómo detenerlo.
+ */
+export function startHeartbeat(
+  options: McpServerOptions & { intervalMs?: number } = {},
+): () => void {
+  const gatewayUrl = (options.gatewayUrl ?? DEFAULT_GATEWAY_URL).replace(/\/+$/, '');
+  const fetchFn = options.fetchFn ?? fetch;
+  const ping = () => {
+    fetchFn(`${gatewayUrl}/api/mcp/ping`, {
+      method: 'POST',
+      headers: { [CLIENT_HEADER]: CLIENT_VALUE },
+      signal: AbortSignal.timeout(5_000),
+    }).catch(() => undefined);
+  };
+  ping();
+  const timer = setInterval(ping, options.intervalMs ?? HEARTBEAT_MS);
+  // No mantiene vivo el proceso: se cierra cuando Claude Code cierra la entrada.
+  timer.unref();
+  return () => clearInterval(timer);
+}
+
 /** Arma el servidor MCP de stdio, que habla con el gateway en `gatewayUrl`. */
 export function createMcpServer(options: McpServerOptions = {}): Server {
   return buildMcpServer(gatewayBackend(options));

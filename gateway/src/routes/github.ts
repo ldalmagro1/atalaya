@@ -36,7 +36,11 @@ export const githubRoutes: FastifyPluginAsync<GitHubOptions> = async (app, { git
     if (current) {
       store.updateConfig(id, {
         ...current.config,
-        github: { ...current.config.github, defaultBranch: result.defaultBranch },
+        // Solo completa la rama si no hay una; la que se eligió en la web no se pisa.
+        github: {
+          ...current.config.github,
+          defaultBranch: current.config.github.defaultBranch ?? result.defaultBranch,
+        },
       });
     }
     return result;

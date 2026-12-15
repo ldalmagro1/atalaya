@@ -114,6 +114,18 @@ describe('MCP por HTTP', () => {
     expect(res.json().result.serverInfo.name).toBe('atalaya');
   });
 
+  it('un pedido con sesión válida cuenta como Claude conectado; uno rechazado, no', async () => {
+    const status = async () =>
+      (
+        await gateway.inject({ url: '/api/claude/status', headers: { host: '127.0.0.1:3001' } })
+      ).json().connected;
+    expect(await status()).toBe(false);
+    await post(gateway, { host: PUBLIC_HOSTNAME });
+    expect(await status()).toBe(false);
+    await post(gateway, published(await sign()));
+    expect(await status()).toBe(true);
+  });
+
   it.each([
     ['por el túnel', { host: PUBLIC_HOSTNAME }],
     ['local', { host: '127.0.0.1:3001' }],

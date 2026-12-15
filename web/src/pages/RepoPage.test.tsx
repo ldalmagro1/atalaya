@@ -94,7 +94,7 @@ describe('página de repositorio', () => {
     });
     renderApp('/repos/1');
     await screen.findByRole('heading', { name: 'octo-ejemplo/demo' });
-    await userEvent.click(screen.getByRole('button', { name: /^demo/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cambiar de repositorio' }));
     await userEvent.click(await screen.findByRole('link', { name: 'octo-ejemplo/otro' }));
     expect(await screen.findByRole('heading', { name: 'octo-ejemplo/otro' })).toBeTruthy();
     expect(location()).toBe('/repos/2');

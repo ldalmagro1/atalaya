@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Db, GitHubApi } from '@atalaya/core';
-import { Repo, RepoReadme, defaultRepoConfig } from '@atalaya/contracts';
+import { Repo, RepoBranches, RepoReadme, defaultRepoConfig } from '@atalaya/contracts';
 import { buildApp } from './app.js';
 import { createTestDb } from './test-db.js';
 import { fakeGitHub } from './test-github.js';
@@ -58,6 +58,33 @@ describe('README y textos del repositorio', () => {
     await start(withContent(vi.fn().mockRejectedValue({ status: 404 })));
     const repo = await createRepo();
     expect((await readme(repo.id)).json()).toEqual({ content: null });
+  });
+
+  it('lista las ramas de origin del repositorio', async () => {
+    const listBranches = vi.fn().mockResolvedValue({
+      data: [
+        { name: 'main', commit: { sha: 'a'.repeat(40) } },
+        { name: 'develop', commit: { sha: 'b'.repeat(40) } },
+      ],
+    });
+    const base = fakeGitHub();
+    await start(fakeGitHub({ repos: { ...base.repos, listBranches } }));
+    const repo = await createRepo();
+    const res = await app.inject({ url: `/api/repos/${repo.id}/branches` });
+    expect(res.statusCode).toBe(200);
+    expect(RepoBranches.parse(res.json())).toEqual({
+      branches: ['main', 'develop'],
+      truncated: false,
+    });
+    expect((await app.inject({ url: '/api/repos/99/branches' })).json()).toMatchObject({
+      code: 'REPO_NOT_FOUND',
+    });
+  });
+
+  it('las ramas sin token: 503 GITHUB_NOT_CONFIGURED', async () => {
+    db = createTestDb();
+    app = await buildApp({ db, internalToken: INTERNAL, tools: [], logger: { level: 'silent' } });
+    expect((await app.inject({ url: '/api/repos/1/branches' })).statusCode).toBe(503);
   });
 
   it('repo no registrado: 404', async () => {

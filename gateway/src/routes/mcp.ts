@@ -10,6 +10,7 @@ import {
 } from '@atalaya/contracts';
 import { AppError, parseServiceMcp } from '@atalaya/core';
 import type { ToolEntry } from '../tools.config.js';
+import type { McpPresence } from '../mcp/presence.js';
 import { callTool, type Upstream } from '../upstream.js';
 
 export interface McpRoutesOptions {
@@ -17,6 +18,8 @@ export interface McpRoutesOptions {
   tools: ToolEntry[];
   healthTimeoutMs: number;
   proxyTimeoutMs: number;
+  /** Quién está conectado: lo alimentan los pedidos del MCP y lo lee `/api/claude/status`. */
+  presence: McpPresence;
 }
 
 /** Lo que declara un servicio, con el id de su herramienta. `null` si no responde. */
@@ -140,7 +143,11 @@ export const mcpRoutes: FastifyPluginAsync<McpRoutesOptions> = async (app, optio
         403,
       );
     }
+    options.presence.touch();
   });
+
+  // El proceso stdio avisa que sigue vivo, aunque Claude no esté usando ninguna herramienta.
+  app.post('/mcp/ping', async (_request, reply) => reply.code(204).send());
 
   app.get('/mcp/manifest', async (request) => (await gateway.buildManifest(request.log)).manifest);
 

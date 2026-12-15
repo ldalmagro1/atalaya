@@ -7,6 +7,7 @@ import {
   RepoConfig,
   RepoName,
   RepoOwner,
+  type RepoBranches,
   type RepoDetail,
   type RepoReadme,
 } from '@atalaya/contracts';
@@ -59,6 +60,18 @@ export const repoRoutes: FastifyPluginAsync<RepoRoutesOptions> = async (app, opt
     const repo = store.get(id);
     if (!repo) throw repoNotFound(id);
     return { content: await repoProvider.getReadme({ owner: repo.owner, name: repo.name }) };
+  });
+
+  app.get('/repos/:id/branches', async (request): Promise<RepoBranches> => {
+    const { id } = IdParams.parse(request.params);
+    if (!repoProvider) throw githubNotConfigured();
+    const repo = store.get(id);
+    if (!repo) throw repoNotFound(id);
+    const { items, truncated } = await repoProvider.listBranches({
+      owner: repo.owner,
+      name: repo.name,
+    });
+    return { branches: items.map((branch) => branch.name), truncated };
   });
 
   app.put('/repos/:id/config', async (request) => {

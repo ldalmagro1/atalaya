@@ -173,17 +173,17 @@ export function SprintMapTab({ repo }: { repo: Repo }) {
   // El listado es de todo el proyecto: no depende del sprint ni de que el mapa se haya podido armar.
   if (view === 'list') {
     return (
-      <>
+      <div className="space-y-4">
+        {viewSwitch}
         <IssueList
           repo={repo}
           query={listQuery}
           onQuery={setListQuery}
           staleAfterMinutes={settings.staleAfterMinutes}
-          toolbarStart={viewSwitch}
           editing={editing}
         />
         {dialogs}
-      </>
+      </div>
     );
   }
 
@@ -191,10 +191,8 @@ export function SprintMapTab({ repo }: { repo: Repo }) {
     // El selector sigue a la vista: si el sprint elegido falla se puede elegir otro o volver al activo.
     return (
       <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          {viewSwitch}
-          <SprintPicker sprints={sprints} sprint={sprint} onSprint={changeSprint} />
-        </div>
+        {viewSwitch}
+        <SprintPicker sprints={sprints} sprint={sprint} onSprint={changeSprint} />
         {state.status === 'loading' ? (
           <Spinner label="Leyendo el sprint…" />
         ) : (
@@ -219,6 +217,7 @@ export function SprintMapTab({ repo }: { repo: Repo }) {
         // Con el panel abierto, la página se corre para que el mapa no quede tapado.
         className={`space-y-6 ${storyKey ? 'mr-[max(0px,calc(30rem-(100vw-100%)/2))]' : ''}`}
       >
+        {viewSwitch}
         <SprintHeader
           header={current.header}
           sprints={sprints}
@@ -305,7 +304,6 @@ export function SprintMapTab({ repo }: { repo: Repo }) {
           highlightNote={note}
           selectedKey={storyKey}
           onSelect={openStory}
-          toolbarStart={viewSwitch}
         />
         <section className="grid grid-cols-[repeat(auto-fit,minmax(17.5rem,1fr))] items-stretch gap-6">
           <ActionsCard

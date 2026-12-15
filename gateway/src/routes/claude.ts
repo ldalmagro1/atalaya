@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from 'fastify';
-import type { ClaudeManifest } from '@atalaya/contracts';
+import type { ClaudeManifest, ClaudeStatus } from '@atalaya/contracts';
 import { fetchDeclaration, type McpRoutesOptions } from './mcp.js';
 
 /**
@@ -8,6 +8,11 @@ import { fetchDeclaration, type McpRoutesOptions } from './mcp.js';
  * también sirve por el túnel, donde `/api/mcp/*` no se ofrece (ADR-004).
  */
 export const claudeRoutes: FastifyPluginAsync<McpRoutesOptions> = async (app, options) => {
+  /** Para saber si ya hay un Claude Code conectado y no mostrar cómo conectarlo. */
+  app.get('/claude/status', async (): Promise<ClaudeStatus> => ({
+    connected: options.presence.connected(),
+  }));
+
   app.get('/claude/manifest', async (request): Promise<ClaudeManifest> => {
     const declarations = await Promise.all(
       options.tools.map(async (tool) => ({

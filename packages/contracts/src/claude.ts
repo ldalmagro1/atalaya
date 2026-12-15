@@ -25,6 +25,10 @@ export const MCP_REMOTE_REGISTER_COMMAND = `claude mcp add --scope user --transp
 export const mcpRemoteRegisterCommand = (hostname: string): string =>
   MCP_REMOTE_REGISTER_COMMAND.replace(PUBLIC_HOSTNAME_PLACEHOLDER, hostname);
 
+/** Respuesta de `GET /api/claude/status`: si algún Claude Code está conectado al MCP ahora. */
+export const claudeStatusSchema = z.object({ connected: z.boolean() });
+export type ClaudeStatus = z.infer<typeof claudeStatusSchema>;
+
 /** Una herramienta MCP tal como la muestra la web: sin el esquema de su entrada. */
 export const claudeToolSchema = mcpToolDefSchema.pick({ name: true, description: true }).extend({
   access: mcpAccessSchema,

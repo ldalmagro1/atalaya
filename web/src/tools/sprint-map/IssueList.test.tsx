@@ -91,7 +91,7 @@ describe('listado del proyecto', () => {
     expect(row('DEMO-3').textContent).toContain('Bloqueada');
     expect(row('DEMO-3').textContent).toContain('Sin responsable');
 
-    await user.click(screen.getByRole('button', { name: 'Sprint actual' }));
+    await user.click(screen.getByRole('button', { name: 'Mapa' }));
     expect(await screen.findByRole('heading', { name: 'Sprint 7' })).toBeTruthy();
   });
 
@@ -162,21 +162,19 @@ describe('listado del proyecto', () => {
     const pressed = () => screen.getByRole('button', { name: 'Listado' });
     expect(document.activeElement).toBe(pressed());
 
-    screen.getByRole('button', { name: 'Sprint actual' }).focus();
+    screen.getByRole('button', { name: 'Mapa' }).focus();
     await user.keyboard('{Enter}');
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Sprint actual' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Mapa' }));
   });
 
-  it('vuelve a leer de Jira si la lectura es vieja y también con «Actualizar»', async () => {
-    const { user, fetchMock } = await openList({
+  it('vuelve a leer de Jira si la lectura es vieja', async () => {
+    const { fetchMock } = await openList({
       ...listRoute('', fakeList({ readAt: minutesAgo(30) })),
       ...listRoute('&refresh=true'),
     });
     const fresh = `${LIST_URL}&refresh=true`;
     await waitFor(() => expect(asked(fetchMock, fresh)).toBe(1));
-
-    await user.click(screen.getByRole('button', { name: 'Actualizar' }));
-    await waitFor(() => expect(asked(fetchMock, fresh)).toBe(2));
+    expect(screen.queryByRole('button', { name: 'Actualizar' })).toBeNull();
   });
 
   it('avisa lo que quedó incompleto y cuando no hay resultados', async () => {

@@ -34,6 +34,7 @@ import { accessAlertRoutes } from './routes/access-alerts.js';
 import { healthRoutes } from './routes/health.js';
 import { githubRoutes } from './routes/github.js';
 import { jiraRoutes } from './routes/jira.js';
+import { McpPresence } from './mcp/presence.js';
 import { claudeRoutes } from './routes/claude.js';
 import { systemRoutes } from './routes/system.js';
 import { mcpRoutes } from './routes/mcp.js';
@@ -183,6 +184,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     tools,
     healthTimeoutMs: options.healthTimeoutMs ?? 1500,
     proxyTimeoutMs: options.proxyTimeoutMs ?? 30_000,
+    presence: new McpPresence(),
   };
   // CORS solo en el contexto de `/api`: la ruta interna no lleva cabeceras CORS.
   await app.register(async (web) => {
