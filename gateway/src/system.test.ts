@@ -76,7 +76,6 @@ describe('GET /api/system/version', () => {
 
   it('al día, con lo que anotó el actualizador', async () => {
     installed();
-    updater('agenda.json', { revision: Date.now(), automatica: Date.now() - HOUR });
     updater(
       'actualizacion.log',
       '2026-03-15T07:00:00.000Z Resultado: error.\nsalida de npm\n' +
@@ -85,31 +84,18 @@ describe('GET /api/system/version', () => {
     const status = await version(github(identical));
     expect(status.state).toBe('up-to-date');
     expect(status.installed).toBe(INSTALLED);
-    expect(status.updater?.stale).toBe(false);
     expect(status.updater?.lastResult).toEqual({
       at: '2026-03-15T08:00:00.000Z',
       result: 'actualizada',
     });
   });
 
-  it('un cambio reciente, posterior a la última corrida, está pendiente', async () => {
+  it('un cambio sin instalar está pendiente', async () => {
     installed();
-    updater('agenda.json', { revision: Date.now(), automatica: Date.now() - 5 * HOUR });
     const status = await version(github(ahead(HOUR)));
     expect(status.state).toBe('pending');
     expect(status.remote).toMatchObject({ ok: true, head: HEAD, totalPending: 1 });
     expect(status.remote.ok && status.remote.pending[0]?.title).toBe('Cambio');
-  });
-
-  it.each([
-    ['la corrida ya pasó', 2 * HOUR, HOUR],
-    ['tiene más de un día', 30 * HOUR, 40 * HOUR],
-  ])('está atrasada si %s', async (_caso, age, lastRun) => {
-    installed();
-    updater('agenda.json', { revision: Date.now() - HOUR, automatica: Date.now() - lastRun });
-    const status = await version(github(ahead(age)));
-    expect(status.state).toBe('overdue');
-    expect(status.updater?.stale).toBe(true);
   });
 
   it('informa una actualización fallida o en marcha', async () => {
@@ -119,7 +105,6 @@ describe('GET /api/system/version', () => {
     updater('senal.json', { latido: Date.now() });
     const status = await version(github(ahead(HOUR)));
     expect(status.state).toBe('updating');
-    expect(status.updater?.stale).toBe(false);
   });
 
   it('sin actualizador usa el commit de HEAD', async () => {
@@ -202,27 +187,24 @@ describe('GET /api/system/instance', () => {
     return instanceInfoSchema.parse(res.json());
   };
 
-  it('en una instalación local no hay acceso público y la corrida es a las 04:00', async () => {
+  it('en una instalación local no hay acceso público y no hay nada más que informar', async () => {
     expect(await run({})).toEqual({
       accessEnabled: false,
       publicHostname: null,
-      updateTime: '04:00',
     });
   });
 
-  it('con Access informa el dominio publicado y la hora configurada', async () => {
+  it('con Access informa el dominio publicado y nada más', async () => {
     const info = await run({
       access: {
         publicHostname: 'atalaya.ejemplo.test',
         teamDomain: 'equipo-falso.cloudflareaccess.com',
         audience: 'a'.repeat(64),
       },
-      updateTime: '02:15',
     });
     expect(info).toEqual({
       accessEnabled: true,
       publicHostname: 'atalaya.ejemplo.test',
-      updateTime: '02:15',
     });
   });
 });

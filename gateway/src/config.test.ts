@@ -248,31 +248,26 @@ describe('loadConfig', () => {
   });
 
   describe('valores propios de la instalación', () => {
-    it('por defecto: orígenes de desarrollo, sin repositorio de actualización y a las 04:00', () => {
+    it('por defecto: orígenes de desarrollo, sin repositorio de actualización', () => {
       const config = loadConfig({ INTERNAL_TOKEN: TOKEN });
       expect(config.allowedOrigins).toEqual(['http://127.0.0.1:5173', 'http://localhost:5173']);
       expect(config.updateRepo).toBeNull();
-      expect(config.updateTime).toBe('04:00');
     });
 
-    it('lee ALLOWED_ORIGINS, UPDATE_REPO y UPDATE_TIME', () => {
+    it('lee ALLOWED_ORIGINS y UPDATE_REPO', () => {
       const config = loadConfig({
         INTERNAL_TOKEN: TOKEN,
         ALLOWED_ORIGINS: 'https://uno.ejemplo.test, http://127.0.0.1:5199',
         UPDATE_REPO: 'organizacion/proyecto',
-        UPDATE_TIME: '23:30',
       });
       expect(config.allowedOrigins).toEqual(['https://uno.ejemplo.test', 'http://127.0.0.1:5199']);
       expect(config.updateRepo).toEqual({ owner: 'organizacion', name: 'proyecto' });
-      expect(config.updateTime).toBe('23:30');
     });
 
     it.each([
       ['ALLOWED_ORIGINS', 'https://uno.ejemplo.test/ruta'],
       ['ALLOWED_ORIGINS', 'uno.ejemplo.test'],
       ['UPDATE_REPO', 'sin-barra'],
-      ['UPDATE_TIME', '25:00'],
-      ['UPDATE_TIME', '4:00'],
     ])('rechaza %s con «%s», nombrando la variable', (name, value) => {
       expect(() => loadConfig({ INTERNAL_TOKEN: TOKEN, [name]: value })).toThrow(
         new RegExp(`${name}:`),
@@ -284,11 +279,9 @@ describe('loadConfig', () => {
         INTERNAL_TOKEN: TOKEN,
         ALLOWED_ORIGINS: '',
         UPDATE_REPO: ' ',
-        UPDATE_TIME: '',
       });
       expect(config.allowedOrigins).toHaveLength(2);
       expect(config.updateRepo).toBeNull();
-      expect(config.updateTime).toBe('04:00');
     });
   });
 });

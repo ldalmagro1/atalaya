@@ -10,10 +10,6 @@ import { z } from 'zod';
 const Commit = z.string().regex(/^[0-9a-f]{40}$/);
 
 const State = z.object({ instalado: Commit.optional(), fallido: Commit.optional() });
-const Schedule = z.object({
-  revision: z.number().int().positive().optional(),
-  automatica: z.number().int().positive().optional(),
-});
 const Signal = z.object({ latido: z.number().int().positive() });
 
 /** Igual que `VIGENCIA_ACTUALIZACION_MS` de la actualización. */
@@ -71,10 +67,8 @@ function readLastResult(path: string): { at: string; result: string } | null {
 export interface Installation {
   installed: string | null;
   updating: boolean;
-  /** `null` sin actualizador (desarrollo). Los momentos, en milisegundos. */
+  /** `null` sin actualizador (desarrollo). */
   updater: {
-    lastCheck: number | null;
-    lastScheduledRun: number | null;
     lastResult: { at: string; result: string } | null;
     failedCommit: string | null;
   } | null;
@@ -84,14 +78,11 @@ export function readInstallation(root: string, now = Date.now()): Installation {
   const folder = join(root, 'operacion', 'actualizador');
   const state = readJson(join(folder, 'estado.json'), State);
   if (!state) return { installed: readHead(root), updating: false, updater: null };
-  const schedule = readJson(join(folder, 'agenda.json'), Schedule);
   const signal = readJson(join(folder, 'senal.json'), Signal);
   return {
     installed: state.instalado ?? readHead(root),
     updating: signal !== null && Math.abs(now - signal.latido) < SIGNAL_TTL_MS,
     updater: {
-      lastCheck: schedule?.revision ?? null,
-      lastScheduledRun: schedule?.automatica ?? null,
       lastResult: readLastResult(join(folder, 'actualizacion.log')),
       failedCommit: state.fallido ?? null,
     },

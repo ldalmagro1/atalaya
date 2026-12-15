@@ -10,7 +10,7 @@ import {
   type JiraFetch,
   type JiraSetup,
 } from '@atalaya/core';
-import { DEFAULT_UPDATE_TIME, publicOrigin } from '@atalaya/contracts';
+import { publicOrigin } from '@atalaya/contracts';
 import type { JWTVerifyGetKey } from 'jose';
 import {
   ACCESS_JWT_HEADER,
@@ -89,8 +89,6 @@ export interface BuildAppOptions {
   allowedOrigins?: readonly string[];
   /** Repositorio `{ owner, name }` contra cuyo `main` se compara la versión (`UPDATE_REPO`). */
   updateRepo?: { readonly owner: string; readonly name: string } | null;
-  /** Hora de la corrida diaria del actualizador (`UPDATE_TIME`). */
-  updateTime?: string;
   /** Claves falsas para los tests; sin ellas se descargan las del equipo de Access. */
   accessKeys?: JWTVerifyGetKey;
   /** Raíz de la instalación cuya versión se informa. */
@@ -230,7 +228,6 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
           github,
           installDir: options.installDir ?? null,
           updateRepo: options.updateRepo ?? null,
-          updateTime: options.updateTime ?? DEFAULT_UPDATE_TIME,
           publicHostname: access?.publicHostname ?? null,
         });
         await api.register(mcpRoutes, mcpOptions);

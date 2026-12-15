@@ -39,7 +39,7 @@ function npm({ raiz, cacheNpm }: Ajustes, args: string[], registro: Registro): P
   return new Promise((resolver, rechazar) => {
     const hijo = spawn(process.execPath, [npmCli(), ...args], {
       cwd: raiz,
-      // Caché propia: la cuenta de actualización no comparte la de nadie.
+      // Caché propia, separada de la de tu usuario.
       env: { ...entornoConNode(), npm_config_cache: cacheNpm },
       stdio: ['ignore', 'pipe', 'pipe'],
       timeout: LIMITE_COMANDO_MS,
@@ -93,7 +93,7 @@ export async function pausarServicio(
   const responde = async () => (await problema(puerto)) !== 'el gateway no responde';
 
   // Si ya se lo vio en esta corrida y no está, se está relanzando porque cambiaron sus scripts:
-  // se espera a la tarea programada, que lo vuelve a lanzar cada minuto.
+  // se espera a la tarea Servicio, que lo vuelve a lanzar cada minuto.
   const limiteRelanzamiento = Date.now() + (huboServicio ? relanzamientoMs : 0);
   let consulta = consultarServicio(ajustes.informe);
   while (!consulta.informe && Date.now() < limiteRelanzamiento) {
@@ -182,15 +182,10 @@ function exigirAncla(ajustes: Ajustes): void {
 }
 
 /**
- * `porTarea`: corre con la cuenta de actualización, separada de la del servicio. Sin tareas
- * (`actualizar:local`), todo es de la misma persona y la base se restaura aquí.
+ * Corre con tu usuario. Si hay un servicio (con la cuenta `atalaya-servicios`, dueña de la base),
+ * es él quien restaura la base; sin servicio (primera instalación), se restaura aquí.
  */
-export function sistemaReal(
-  ajustes: Ajustes,
-  registro: Registro,
-  emisor: Emisor,
-  porTarea: boolean,
-): Sistema {
+export function sistemaReal(ajustes: Ajustes, registro: Registro, emisor: Emisor): Sistema {
   const { raiz } = ajustes;
   const ejecutableGit = rutaGit();
   const opcionesGit = {
@@ -237,11 +232,11 @@ export function sistemaReal(
       await npm(ajustes, ['run', 'build'], registro);
     },
     respaldarBase: (commit) => {
-      if (porTarea) exigirAncla(ajustes);
+      if (huboServicio) exigirAncla(ajustes);
       return respaldarBase(ajustes.base, ajustes.respaldos, commit.slice(0, 7));
     },
     restaurarBase: async (respaldo) => {
-      if (porTarea) await pedirRestauracion(ajustes, emisor, respaldo);
+      if (huboServicio) await pedirRestauracion(ajustes, emisor, respaldo);
       else restaurarBase(ajustes.base, respaldo);
     },
     pausar: async () => {

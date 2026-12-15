@@ -1,8 +1,8 @@
 # Instalación permanente de Atalaya
 
-Cómo dejar Atalaya funcionando en una computadora sin `npm run dev`: arranca al encender, se relanza si se cae y se actualiza sola desde `main`. Corresponde a los escalones A y B de [ADR-004](adr/ADR-004-hosting-y-acceso.md). Todo escucha solo en `127.0.0.1`. Para abrirla desde fuera del equipo, ver [Publicarla con Cloudflare](#publicarla-con-cloudflare).
+Cómo dejar Atalaya funcionando en una computadora sin `npm run dev`: arranca al encender, se relanza si se cae y se actualiza a mano, cuando quieras, desde `main` (`npm run actualizar`). Corresponde a los escalones A y B de [ADR-004](adr/ADR-004-hosting-y-acceso.md). Todo escucha solo en `127.0.0.1`. Para abrirla desde fuera del equipo, ver [Publicarla con Cloudflare](#publicarla-con-cloudflare).
 
-La guía habla de «la persona que instala»: todo lo propio de cada instalación (dominio, sitio de Jira, repositorio, hora de actualización) va en su `.env`, nunca en el código. La [tabla de variables](#variables-del-env) las lista todas, con su valor por defecto y si son obligatorias. `<su-dominio>` es el dominio que elija.
+La guía habla de «la persona que instala»: todo lo propio de cada instalación (dominio, sitio de Jira, repositorio) va en su `.env`, nunca en el código. La [tabla de variables](#variables-del-env) las lista todas, con su valor por defecto y si son obligatorias. `<su-dominio>` es el dominio que elija.
 
 La separación en cuentas de Windows está instalada y en uso en un equipo. El instalador comprueba los permisos y no instala las tareas si algo no da bien.
 
@@ -10,26 +10,26 @@ La separación en cuentas de Windows está instalada y en uso en un equipo. El i
 
 - Un **clon aparte** en `main`, fuera de `C:\Users`, con su propio `.env` y su propia base.
 - La tarea **Servicio** corre al encender el equipo, sin iniciar sesión, con la cuenta `atalaya-servicios`, y se vuelve a lanzar si se cayó. Mantiene vivos el gateway (que sirve la web en `http://127.0.0.1:3001`) y las herramientas.
-- La tarea **Actualización** corre con la cuenta `atalaya-update`: revisa cada minuto si pediste una actualización y, todos los días a la hora de `UPDATE_TIME` (por defecto, las 4:00), actualiza desde `main`.
-- Ninguna de las dos cuentas es administradora ni puede iniciar sesión.
+- **Nada se actualiza solo.** Cuando quieras una versión nueva, corres `npm run actualizar` en una consola normal (ver [Actualizaciones](#actualizaciones)). No hay tarea ni cuenta de actualización.
+- La cuenta `atalaya-servicios` no es administradora ni puede iniciar sesión.
 - El servicio [copia la base una vez por día](#respaldos-de-la-base) en una carpeta fuera del clon.
 
 ## Quién puede qué
 
-| Carpeta del clon         | `atalaya-servicios` | `atalaya-update` | Tu usuario |
-| ------------------------ | ------------------- | ---------------- | ---------- |
-| Código, `.git`, `.env`   | Lee                 | Escribe          | Todo       |
-| `data/` (base y logs)    | Escribe             | Lee              | Todo       |
-| `operacion/actualizador` | Lee                 | Escribe          | Todo       |
-| `operacion/control`      | Lee                 | Escribe          | Todo       |
+| Carpeta del clon         | `atalaya-servicios` | Tu usuario |
+| ------------------------ | ------------------- | ---------- |
+| Código, `.git`, `.env`   | Lee                 | Todo       |
+| `data/` (base y logs)    | Escribe             | Todo       |
+| `operacion/actualizador` | Lee                 | Todo       |
+| `operacion/control`      | Lee                 | Todo       |
 
-Fuera del clon, en la carpeta de respaldos, `atalaya-servicios` escribe, `atalaya-update` no entra y tu usuario tiene todo. La carpeta es del administrador y tiene su propia `ancla.txt`.
+Fuera del clon, en la carpeta de respaldos, `atalaya-servicios` escribe y tu usuario tiene todo. La carpeta es del administrador y tiene su propia `ancla.txt`.
 
-El servicio y la actualización no se hablan por un canal: dejan archivos, cada uno donde solo él puede escribir. Un servicio comprometido no puede cambiar el código que se ejecuta, ni pedir actualizaciones, ni tocar el estado de la actualización. Además, el instalador niega tu perfil a las dos cuentas y les impide crear carpetas por encima del clon (Node busca módulos ahí).
+El servicio y la actualización no se hablan por un canal: dejan archivos, cada uno donde solo él puede escribir. Un servicio comprometido no puede cambiar el código que se ejecuta ni tocar el estado de la actualización. Además, el instalador niega tu perfil a la cuenta del servicio y le impide crear carpetas por encima del clon (Node busca módulos ahí).
 
 En `data/` escribe el servicio, así que lo que haya ahí puede ser un enlace plantado. Por eso:
 
-- La actualización no escribe en `data/`: la base la restaura el propio servicio, a pedido y con sus permisos.
+- Con el servicio instalado, la actualización no escribe en `data/`: la base la restaura el propio servicio, a pedido y con sus permisos.
 - `data/ancla.txt` es del administrador y las cuentas no pueden borrarlo. Mientras exista, `data/` no se puede convertir en un enlace. No lo borres.
 - Como administrador, `servicio:comprobar` detiene primero los procesos de las cuentas y revisa que no haya enlaces.
 - Con los servicios detenidos (pausa o `servicio:detener`), el servicio termina cualquier otro proceso de su cuenta y lo avisa en `servicio.log` con `ATENCIÓN`.
@@ -39,7 +39,7 @@ En `data/` escribe el servicio, así que lo que haya ahí puede ser un enlace pl
 
 ## Lo que esto no cubre
 
-- **Todo lo que llegue a `main` se ejecuta en este equipo,** con acceso a los tokens del `.env` y, cuando corres comandos o el MCP desde el clon, con tu usuario. Incluye las dependencias que se fusionen desde Dependabot. La actualización no verifica firmas: cualquiera con tu cuenta de GitHub o con un token que pueda fusionar (incluido el de `gh` que usan los agentes) puede llevar código a `main`. Mantén la protección de `main` (PR obligatorio y chequeos en verde) y el doble factor en GitHub. Para actualizar solo a pedido, cambia `UPDATE_TIME`, o deshabilita la tarea Actualización (entonces tampoco atiende pedidos).
+- **Todo lo que llegue a `main` se ejecuta en este equipo,** con acceso a los tokens del `.env` y, cuando corres comandos o el MCP desde el clon, con tu usuario. Incluye las dependencias que se fusionen desde Dependabot. La actualización no verifica firmas: cualquiera con tu cuenta de GitHub o con un token que pueda fusionar (incluido el de `gh` que usan los agentes) puede llevar código a `main`. Mantén la protección de `main` (PR obligatorio y chequeos en verde) y el doble factor en GitHub. La actualización es siempre manual: solo corre cuando ejecutas `npm run actualizar`, así que puedes mirar qué hay en `main` antes de instalarlo.
 - **Un servicio comprometido sigue leyendo el `.env` y la base** y puede salir a la red. Da a los tokens los permisos mínimos y una fecha de vencimiento.
 - Las dos cuentas leen lo que cualquier cuenta local pueda leer fuera de tu perfil. Guarda ahí fuera solo lo que no te importe que lean.
 - Varias instalaciones en el mismo equipo comparten las dos cuentas.
@@ -77,7 +77,6 @@ notepad .env
 - `GITHUB_TOKEN`: un fine-grained PAT con los permisos que indica `.env.example`.
 - `JIRA_BASE_URL`, `JIRA_EMAIL` y `JIRA_API_TOKEN`: las tres, o deja vacías las dos últimas.
 - `UPDATE_REPO`: el repositorio de Atalaya desde el que actualizas, en la forma `owner/name`. Con él la web compara la versión instalada con su `main`; sin él lo avisa y no compara.
-- `UPDATE_TIME`: hora de la actualización diaria (`HH:MM`, 24 horas). Vacía, 04:00.
 - `WEB_BASE_URL`: el origen del gateway, `http://127.0.0.1:3001` (el valor de ejemplo es el de desarrollo). Con él se arma el enlace al informe de cada revisión.
 - `BACKUP_DIR`: déjala vacía para que las copias de la base vayan a `<clon>-respaldos` (por ejemplo, `C:\atalaya-prod-respaldos`). Si la cambias, usa una carpeta nueva o vacía, de un disco NTFS local y fuera de `C:\Users`.
 
@@ -106,7 +105,6 @@ Todas se leen una sola vez al arrancar, en el `config.ts` del servicio que las u
 | `WEB_BASE_URL` | No | `http://127.0.0.1:5173` | Origen que sirve la web, para los enlaces a los informes. En la instalación permanente: `http://127.0.0.1:3001` o su dominio. |
 | `ALLOWED_ORIGINS` | No | `http://127.0.0.1:5173,http://localhost:5173` | Orígenes con CORS en el gateway, separados por comas, sin ruta. Con acceso público se suma el dominio publicado. |
 | `UPDATE_REPO` | No | — | Repositorio de Atalaya (`owner/name`) contra cuyo `main` se compara la versión instalada. |
-| `UPDATE_TIME` | No | `04:00` | Hora de la actualización diaria (`HH:MM`, 24 horas). |
 | `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `PUBLIC_HOSTNAME` | Solo para publicar (las tres o ninguna) | — | Equipo y aplicación de Cloudflare Access, y dominio publicado. |
 | `ACCESS_ALLOWED_EMAIL` | Con publicación | — | Único correo que puede entrar por el dominio. Sin él, el acceso público queda cerrado. |
 | `ACCESS_MCP_AUD` | No | — | Aplicación de Access de `/mcp`, para usar el MCP desde otra computadora. |
@@ -114,7 +112,7 @@ Todas se leen una sola vez al arrancar, en el `config.ts` del servicio que las u
 ## 4. Primera instalación
 
 ```powershell
-npm run actualizar:local
+npm run actualizar
 ```
 
 Instala las dependencias, compila y anota la versión instalada. Comprobación: la última línea es `Resultado: actualizada.` (el aviso de que el servicio no está corriendo es esperable).
@@ -127,7 +125,7 @@ En una consola de PowerShell **como administrador**, dentro del clon:
 npm run servicio:instalar
 ```
 
-Crea las dos cuentas y la carpeta de respaldos, ajusta los permisos y, antes de registrar las tareas, corre una comprobación con cada cuenta. Cada línea debe empezar con `bien`; con alguna `FALLA` no se instala nada que quede corriendo. Para otra hora, pon `UPDATE_TIME=05:00` en el `.env`: la tarea la lee en cada revisión, sin reinstalar. Si instalaste las tareas antes de ATAL-95, llevan la hora fija `--hora 04:00`: reinstálalas una vez (`npm run servicio:instalar`) para que sigan `UPDATE_TIME`; hasta entonces la web muestra la hora del `.env`, pero la corrida real sigue siendo a las 04:00.
+Crea la cuenta del servicio y la carpeta de respaldos, ajusta los permisos y, antes de registrar la tarea, corre una comprobación con la cuenta. Cada línea debe empezar con `bien`; con alguna `FALLA` no se instala nada que quede corriendo.
 
 Cada cuenta recibe una contraseña aleatoria nueva en cada instalación y en cada `servicio:comprobar`. No se muestra ni se escribe en ningún archivo: la guarda solo el Programador de tareas, en el almacén protegido de Windows, que únicamente leen SYSTEM y los administradores. Windows no deja registrar tareas sin contraseña (S4U) para otra cuenta, ni siquiera a un administrador. Aunque alguien la conociera, las cuentas no pueden iniciar sesión en pantalla, por escritorio remoto ni por la red.
 
@@ -135,14 +133,14 @@ Comprobaciones:
 
 1. `npm run servicio:estado` informa `Salud: bien`.
 2. `http://127.0.0.1:3001` abre la web, y recargar en `http://127.0.0.1:3001/configuracion` sigue funcionando.
-3. `npm run servicio:tareas` muestra las dos tareas, cada una con su cuenta.
+3. `npm run servicio:tareas` muestra la tarea Servicio con su cuenta.
 4. En una consola **normal**, `npm run actualizar` termina con `Resultado: sin-cambios.`
 
 `npm run servicio:comprobar` (como administrador) repite la comprobación de permisos. Detiene el servicio unos segundos y lo vuelve a lanzar; si hay una actualización en marcha, no corre.
 
 ## 6. Energía del equipo
 
-Para que Atalaya esté disponible y la actualización corra a su hora, desactiva la suspensión con el equipo enchufado (consola como administrador):
+Para que Atalaya esté disponible, desactiva la suspensión con el equipo enchufado (consola como administrador):
 
 ```powershell
 powercfg /change standby-timeout-ac 0
@@ -158,9 +156,7 @@ powercfg /setactive SCHEME_CURRENT
 
 Comprobación: `powercfg /query SCHEME_CURRENT SUB_SLEEP STANDBYIDLE` muestra `0x00000000` en corriente alterna.
 
-Si el equipo estaba apagado o suspendido a la hora de `UPDATE_TIME` (por defecto, las 4:00), la actualización corre apenas esté disponible; la tarea no lo despierta.
-
-**Ahorro de energía.** Mientras está activo, Windows demora las tareas de Atalaya. Al encender el equipo, déjalo unos minutos sin ahorro de energía para que la actualización corra. **Configuración → Versión instalada** muestra si quedó atrasada.
+**Ahorro de energía.** Mientras está activo, Windows demora la tarea Servicio. Al encender el equipo, déjalo unos minutos sin ahorro de energía para que Atalaya arranque.
 
 **Inicio rápido de Windows.** Con el inicio rápido activo, apagar y encender puede no disparar el arranque; el disparador de cada minuto lo cubre. Para un arranque completo siempre, desactívalo en Panel de control → Opciones de energía → Elegir la acción de los botones.
 
@@ -386,8 +382,7 @@ Los comandos se corren en el clon instalado.
 | `npm run respaldo:restaurar`   | Lista las copias de la base y [restaura una](#restaurar)      |
 | `npm run servicio:detener`     | Detiene los servicios hasta `iniciar`, también tras reiniciar |
 | `npm run servicio:iniciar`     | Los vuelve a arrancar                                         |
-| `npm run actualizar`           | Pide actualizar ahora y muestra el resultado                  |
-| `npm run actualizar:local`     | Sin tareas instaladas: actualiza en la consola                |
+| `npm run actualizar`           | Actualiza ahora, a mano, y muestra el resultado               |
 | `npm run servicio:comprobar`   | Comprueba los permisos de las cuentas (como administrador)    |
 | `npm run servicio:tareas`      | Estado de las tareas programadas                              |
 | `npm run servicio:desinstalar` | Quita tareas y cuentas (como administrador); no borra datos   |
@@ -397,18 +392,32 @@ Los comandos se corren en el clon instalado.
 
 ## Actualizaciones
 
-`npm run actualizar` no toca el código con tu usuario: deja un pedido en `operacion/control` que la tarea atiende en un minuto como máximo. El pedido no dice qué instalar. Cada corrida, programada o pedida:
+La actualización es **manual**: ninguna tarea la lanza, ni al encender el equipo ni a una hora. Cuando quieras una versión nueva, en una consola **normal** (no de administrador), dentro del clon:
+
+```powershell
+npm run actualizar
+```
+
+No hace falta detener el servicio antes ni iniciarlo después: el comando lo pausa y lo vuelve a levantar. La **Versión instalada** de la web (Configuración → Status Checks) muestra si hay commits de `main` por instalar; no actualiza, solo avisa.
 
 1. No toca nada si el clon tiene cambios locales, está en otra rama o tiene commits que no están en `origin/main`.
 2. Si `main` es la versión instalada, no reinicia. Compara con lo instalado, así que un `git pull` hecho a mano también se aplica con `npm run actualizar`.
 3. Detiene el servicio, respalda la base, avanza `main`, instala, compila, arranca y espera hasta tres minutos a que todo responda.
-4. Si algo falla, vuelve a la versión anterior y, si la nueva llegó a arrancar, le pide al servicio que restaure la base. Si el servicio no está para hacerlo, la vuelta atrás queda pendiente y se reintenta. La corrida programada no reintenta ese commit; `npm run actualizar` sí.
+4. Si algo falla, vuelve a la versión anterior y, si la nueva llegó a arrancar, le pide al servicio que restaure la base. Si el servicio no está para hacerlo, la vuelta atrás queda pendiente hasta el próximo `npm run actualizar`. Volver a correrlo reintenta el commit que falló.
 
-Si se corta a medias (por ejemplo, por un corte de luz), el servicio no arranca hasta que la tarea Actualización la deshaga, lo que intenta enseguida y después cada diez minutos.
+Si se corta a medias (por ejemplo, por un corte de luz), el servicio no arranca hasta que corras `npm run actualizar`: lo primero que hace es deshacer lo que quedó a medias. `npm run servicio:estado` lo avisa.
 
 El resultado queda en `operacion/actualizador/actualizacion.log`. Comprobación: la última línea `Resultado:` dice `actualizada` o `sin-cambios`.
 
 **Si dice `No se pudo volver atrás`:** los servicios quedan detenidos. Revisa en el log qué comando falló (suele ser la red), corrígelo y corre `npm run actualizar`, que primero completa la vuelta atrás.
+
+### Quitar la actualización automática de una instalación anterior (FIX-09)
+
+Las instalaciones hechas antes de FIX-09 tienen la tarea «Actualizacion» y la cuenta `atalaya-update`. El orden:
+
+1. En una consola normal, en el clon: `npm run actualizar`. La tarea vieja atiende el pedido y trae el código nuevo. Si responde «La tarea de actualización no está revisando pedidos» (por ejemplo, por el ahorro de energía), usa `npm run actualizar:local`: el código viejo todavía lo tiene y actualiza en la consola. Hasta el paso 2, la tarea vieja sigue registrada pero no hace nada.
+2. En una consola de PowerShell **como administrador**, en el clon, **una sola vez**: `npm run servicio:instalar`. Quita la tarea «Actualizacion» y la cuenta `atalaya-update`, vuelve a dejar los permisos y registra de nuevo la tarea Servicio, que se reinicia.
+3. Comprobación: `npm run servicio:tareas` muestra solo la tarea Servicio y `npm run servicio:estado` informa `Salud: bien`.
 
 ## Respaldos de la base
 

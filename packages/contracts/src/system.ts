@@ -1,12 +1,6 @@
 import { z } from 'zod';
 import { publicHostnameSchema } from './access.js';
 
-/** Hora de la corrida diaria del actualizador (`UPDATE_TIME`), en formato HH:MM de 24 horas. */
-export const DEFAULT_UPDATE_TIME = '04:00';
-export const updateTimeSchema = z
-  .string()
-  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'debe tener la forma HH:MM (24 horas)');
-
 /** Repositorio (`owner/name`) contra cuyo `main` se compara la versión instalada (`UPDATE_REPO`). */
 export const updateRepoSchema = z
   .string()
@@ -21,17 +15,13 @@ export const instanceInfoSchema = z.object({
   accessEnabled: z.boolean(),
   /** Dominio publicado (`PUBLIC_HOSTNAME`); `null` si la instalación es solo local. */
   publicHostname: publicHostnameSchema.nullable(),
-  /** Hora de la corrida diaria del actualizador. */
-  updateTime: updateTimeSchema,
 });
 export type InstanceInfo = z.infer<typeof instanceInfoSchema>;
 
 export const versionStateSchema = z.enum([
   'up-to-date',
-  /** Hay cambios en `main` que todavía le toca instalar al actualizador. */
+  /** Hay cambios en `main` que todavía no se instalaron (la actualización es manual). */
   'pending',
-  /** Hay cambios en `main` que ya deberían estar instalados. */
-  'overdue',
   /** La instalación del último commit de `main` falló. */
   'failed',
   'updating',
@@ -49,12 +39,8 @@ export const pendingCommitSchema = z.object({
 });
 export type PendingCommit = z.infer<typeof pendingCommitSchema>;
 
-/** Lo que anota el actualizador de una instalación permanente. Las fechas van en ISO 8601. */
+/** Lo que anota la última actualización de una instalación permanente. Las fechas van en ISO 8601. */
 export const updaterStatusSchema = z.object({
-  lastCheck: z.string().nullable(),
-  /** Lleva demasiado sin revisar si hay algo que hacer. */
-  stale: z.boolean(),
-  lastScheduledRun: z.string().nullable(),
   lastResult: z.object({ at: z.string(), result: z.string() }).nullable(),
   failedCommit: z.string().nullable(),
 });

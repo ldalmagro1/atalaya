@@ -17,13 +17,10 @@ const upToDate: VersionStatus = {
   remote: { ok: true, head: installed, pending: [], totalPending: 0 },
 };
 
-const overdue: VersionStatus = {
+const failed: VersionStatus = {
   ...upToDate,
-  state: 'overdue',
+  state: 'failed',
   updater: {
-    lastCheck: '2026-03-15T10:00:00.000Z',
-    stale: true,
-    lastScheduledRun: '2026-03-15T07:00:00.000Z',
     lastResult: { at: '2026-03-15T07:01:00.000Z', result: 'revertida' },
     failedCommit: head,
   },
@@ -43,17 +40,16 @@ describe('Versión instalada', () => {
     withStatus(upToDate);
     renderApp('/configuracion/version');
     expect(await screen.findByText('Está al día.')).toBeTruthy();
-    expect(screen.getByText(/no tiene actualizador/)).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: 'Actualizador' })).toBeNull();
+    expect(screen.getByText(/no se actualiza con/)).toBeTruthy();
+    expect(screen.queryByText('Último resultado')).toBeNull();
   });
 
-  it('atrasada: lista los pendientes y avisa que el actualizador está frenado', async () => {
-    withStatus(overdue);
+  it('fallida: lista los pendientes y el último resultado', async () => {
+    withStatus(failed);
     renderApp('/configuracion/version');
-    expect(await screen.findByText('Quedó atrasada.')).toBeTruthy();
+    expect(await screen.findByText('La última actualización falló.')).toBeTruthy();
     expect(screen.getByText(/Cambio de ejemplo/)).toBeTruthy();
     expect(screen.getByText('Se muestran 1.')).toBeTruthy();
-    expect(screen.getByText(/ahorro de energía/)).toBeTruthy();
     expect(screen.getByText(/falló y quedó la versión anterior\./)).toBeTruthy();
     expect(screen.getByText(/Commit que falló/)).toBeTruthy();
   });
@@ -76,13 +72,11 @@ describe('Versión instalada', () => {
     expect(calls.length).toBe(2);
   });
 
-  it('muestra la hora de la corrida diaria que informa el gateway', async () => {
-    fakeGateway({
-      'GET /api/system/version': () => jsonResponse({ ...overdue, state: 'pending' }),
-      'GET /api/system/instance': () =>
-        jsonResponse({ accessEnabled: false, publicHostname: null, updateTime: '02:15' }),
-    });
+  it('pendiente: dice que la actualización es manual, sin hora ni corrida diaria', async () => {
+    withStatus({ ...failed, state: 'pending' });
     renderApp('/configuracion/version');
-    expect(await screen.findByText(/a las 02:15/)).toBeTruthy();
+    expect(await screen.findByText('Hay cambios por instalar.')).toBeTruthy();
+    expect(screen.getAllByText(/npm run actualizar/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/corrida diaria/i)).toBeNull();
   });
 });
