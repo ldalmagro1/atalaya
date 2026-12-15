@@ -62,7 +62,16 @@ export function useTraceMatrix(repo: RepoRef) {
     const own = new AbortController();
     controller.current?.abort();
     controller.current = own;
-    setState((previous) => ({ ...previous, loading: true, loadError: null }));
+    // Un escaneo en curso queda abortado: se empieza de cero para no mostrar datos de otro repo
+    // ni dejar `scanning` atascado.
+    setState({
+      loading: true,
+      loadError: null,
+      matrix: null,
+      scanning: false,
+      failure: null,
+      scan: null,
+    });
     void (async () => {
       try {
         const matrix = await traceMatrixApi.latest(repo, own.signal);

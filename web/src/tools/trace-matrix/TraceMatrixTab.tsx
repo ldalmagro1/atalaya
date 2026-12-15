@@ -87,7 +87,12 @@ function FailureView({
   );
 }
 
+/** Con `key` por repositorio: al cambiar de repo se empieza de cero (filtros, selección y detalle). */
 export function TraceMatrixTab({ repo }: { repo: Repo }) {
+  return <MatrixScreen key={`${repo.owner}/${repo.name}`} repo={repo} />;
+}
+
+function MatrixScreen({ repo }: { repo: Repo }) {
   const { state, scan, reload } = useTraceMatrix(repo);
   const { matrix } = state;
   const [sprints, setSprints] = useState<TaskSprint[]>([]);
