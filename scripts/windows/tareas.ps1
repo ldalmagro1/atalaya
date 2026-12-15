@@ -452,7 +452,8 @@ function Test-Permisos([string]$node) {
     # La raiz de un disco termina en \, que escaparia la comilla de cierre.
     $argumentosSuperiores = (Get-CarpetasSuperiores |
             ForEach-Object { "--superior `"$($_ -replace '\\$', '\\')`"" }) -join ' '
-    foreach ($prueba in @(@($cuentaServicios, 'servicios'))) {
+    # La coma evita que PowerShell aplane el par (cuenta, rol) en dos valores sueltos.
+    foreach ($prueba in @(,@($cuentaServicios, 'servicios'))) {
         $cuenta, $rol = $prueba
         $nombre = "Comprobacion $rol ($sufijo)"
         $resultado = Join-Path $raiz "data\permisos-$rol.json"
