@@ -1,14 +1,15 @@
 /**
- * Coordinación entre el servicio, la actualización y los comandos manuales, que corren con cuentas
- * distintas. No hay canal que escuche órdenes: cada uno escribe archivos en una carpeta donde solo
- * él puede escribir, así que quién puede pedir qué lo deciden los permisos del sistema.
+ * Coordinación entre el servicio y la actualización o los comandos manuales (que corre el
+ * usuario), con cuentas distintas. No hay canal que escuche órdenes: cada uno escribe archivos en
+ * una carpeta donde solo él puede escribir, así que quién puede pedir qué lo deciden los permisos
+ * del sistema.
  *
  *   data/servicio.json               lo escribe el servicio: latido, procesos, pausa atendida y
  *                                    restauración hecha
  *   operacion/actualizador/senal.json  lo escribe la actualización: latido, pausa y restauración
  *                                    pedidas
- *   operacion/control/               lo escribe el usuario: detenido y pedidos de actualización
- *                                    y de restauración (ver restauracion.ts)
+ *   operacion/control/               lo escribe el usuario: detenido y pedidos de restauración
+ *                                    (ver restauracion.ts)
  *
  * Lo que escribe el servicio es dato no confiable para el resto: se valida campo por campo. Por
  * eso la actualización nunca borra ni escribe en `data/`: un enlace plantado ahí llevaría esa
@@ -286,7 +287,7 @@ export interface OpcionesCoordinador {
 
 /**
  * Lado del servicio: detiene los procesos mientras la actualización lo pida, y también si una
- * actualización quedó a medias y nadie la está atendiendo (la versión nueva no debe tocar la base).
+ * actualización quedó a medias y nadie la deshizo (la versión nueva no debe tocar la base).
  * Con los procesos detenidos, busca procesos sueltos de la cuenta y atiende la restauración.
  */
 export class Coordinador {
@@ -320,7 +321,7 @@ export class Coordinador {
         this.#avisar(
           retener === 'pausa'
             ? 'Pausa pedida: se detienen los servicios.'
-            : 'Hay una actualización sin terminar: se espera a que la recupere la actualización.',
+            : 'Hay una actualización sin terminar: corre «npm run actualizar» para que la deshaga.',
         );
         if (!antes) void this.#supervisor.pausar();
       } else {
@@ -348,7 +349,7 @@ export class Coordinador {
     if (bloqueo && !this.#bloqueado) {
       this.#avisar(
         `ATENCIÓN: la plataforma sigue detenida. La recuperación de la actualización falló ${bloqueo.fallos} veces: ${bloqueo.error}. ` +
-          'Revisa «npm run servicio:estado» y el log de la actualización.',
+          'Revisa «npm run servicio:estado» y el log de la actualización, y vuelve a correr «npm run actualizar».',
       );
     }
     this.#bloqueado = bloqueo !== null;

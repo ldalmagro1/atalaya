@@ -178,7 +178,7 @@ Se corren desde la raíz del repositorio, después de `npm install`.
 | `npm run build`              | Compila todos los workspaces y empaqueta los servicios en `<servicio>/dist/index.js`  |
 | `npm run prod`               | Compila y arranca la versión de producción en `127.0.0.1:3001`                        |
 | `npm start`                  | Arranca lo ya compilado y relanza los servicios que se caigan                         |
-| `npm run actualizar`         | En una instalación permanente: pide actualizar ahora y muestra el resultado           |
+| `npm run actualizar`         | En una instalación permanente: actualiza a mano desde `main` y muestra el resultado   |
 | `npm run respaldo:restaurar` | Lista las copias de la base y restaura una                                            |
 | `npm test`                   | Corre los tests de todos los workspaces                                               |
 | `npm run test:coverage`      | Corre los tests con cobertura y falla si un workspace baja de su umbral               |
@@ -193,7 +193,7 @@ Se corren desde la raíz del repositorio, después de `npm install`.
 
 ## Instalación permanente
 
-En producción no corren Vite ni `tsx`: el gateway sirve la web compilada y la API en `http://127.0.0.1:3001`. La [guía de instalación](docs/documentacion-proyecto/documentos-dinamicos/guia-instalacion.md) explica cómo dejarla arrancando al encender el equipo, con actualización diaria desde `main`, y cómo moverla a otra computadora. En producción el servicio [copia la base una vez por día](docs/documentacion-proyecto/documentos-dinamicos/guia-instalacion.md#respaldos-de-la-base) y guarda las copias dos semanas, fuera del clon. También explica cómo [publicarla en su propio dominio](docs/documentacion-proyecto/documentos-dinamicos/guia-instalacion.md#publicarla-con-cloudflare), con inicio de sesión de GitHub.
+En producción no corren Vite ni `tsx`: el gateway sirve la web compilada y la API en `http://127.0.0.1:3001`. La [guía de instalación](docs/documentacion-proyecto/documentos-dinamicos/guia-instalacion.md) explica cómo dejarla arrancando al encender el equipo, con actualización manual desde `main` (`npm run actualizar`), y cómo moverla a otra computadora. En producción el servicio [copia la base una vez por día](docs/documentacion-proyecto/documentos-dinamicos/guia-instalacion.md#respaldos-de-la-base) y guarda las copias dos semanas, fuera del clon. También explica cómo [publicarla en su propio dominio](docs/documentacion-proyecto/documentos-dinamicos/guia-instalacion.md#publicarla-con-cloudflare), con inicio de sesión de GitHub.
 
 ## Web
 

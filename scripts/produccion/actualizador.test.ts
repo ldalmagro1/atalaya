@@ -168,15 +168,10 @@ describe('actualizar', () => {
     expect(mundo.estado).toEqual({ instalado: VIEJO, fallido: NUEVO });
   });
 
-  it('la corrida programada no reintenta un commit que falló; la manual sí', async () => {
-    const estado = { instalado: VIEJO, fallido: NUEVO };
-    const programada = preparar({ estado });
-    expect(await actualizar({ ...programada.opciones, automatica: true })).toBe('omitida');
-    expect(programada.mundo.pasos).toEqual([]);
-
-    const manual = preparar({ estado });
-    expect(await actualizar(manual.opciones)).toBe('actualizada');
-    expect(manual.mundo.estado).toEqual({ instalado: NUEVO });
+  it('reintenta un commit que falló antes', async () => {
+    const { mundo, opciones } = preparar({ estado: { instalado: VIEJO, fallido: NUEVO } });
+    expect(await actualizar(opciones)).toBe('actualizada');
+    expect(mundo.estado).toEqual({ instalado: NUEVO });
   });
 
   it('si tampoco se puede volver atrás, lo deja anotado para recuperarlo', async () => {

@@ -3,13 +3,6 @@ import { writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  decidir,
-  leerAgenda,
-  leerPedido,
-  REINTENTO_RECUPERACION_MS,
-  ultimoHorario,
-} from './agenda.ts';
 import { leerAjustes, type Ajustes } from './ajustes.ts';
 import { respaldarBase, restaurarBase } from './base.ts';
 import {
@@ -387,47 +380,6 @@ describe('pausarServicio', () => {
   });
 });
 
-describe('agenda', () => {
-  const ahora = new Date(2026, 10, 29, 12, 0).getTime();
-  const alDia = { automatica: ahora };
-  const base = { estado: {}, agenda: alDia, pedido: null, hora: '04:00', ahora };
-  const enCurso = { enCurso: { anterior: 'a', nuevo: 'b', arrancado: false } };
-
-  it('el último horario es el de hoy o el de ayer', () => {
-    expect(ultimoHorario('04:00', ahora)).toBe(new Date(2026, 10, 29, 4, 0).getTime());
-    expect(ultimoHorario('23:30', ahora)).toBe(new Date(2026, 10, 28, 23, 30).getTime());
-    expect(() => ultimoHorario('25:00', ahora)).toThrow(/Hora inválida/);
-  });
-
-  it('corre la diaria una vez, también si el equipo estaba apagado a la hora', () => {
-    expect(decidir({ ...base, agenda: {} })).toBe('auto');
-    expect(decidir(base)).toBeNull();
-    const anteayer = new Date(2026, 10, 27, 4, 0).getTime();
-    expect(decidir({ ...base, agenda: { automatica: anteayer } })).toBe('auto');
-  });
-
-  it('atiende cada pedido una sola vez', () => {
-    expect(decidir({ ...base, pedido: 'p1' })).toBe('manual');
-    const atendido = { ...alDia, pedido: { id: 'p1' } };
-    expect(decidir({ ...base, agenda: atendido, pedido: 'p1' })).toBeNull();
-  });
-
-  it('recupera lo que quedó a medias, sin reintentar cada minuto', () => {
-    expect(decidir({ ...base, estado: enCurso, agenda: {} })).toBe('recuperar');
-    const reciente = { recuperacion: ahora - 60_000 };
-    expect(decidir({ ...base, estado: enCurso, agenda: reciente })).toBeNull();
-    const vieja = { recuperacion: ahora - REINTENTO_RECUPERACION_MS };
-    expect(decidir({ ...base, estado: enCurso, agenda: vieja })).toBe('recuperar');
-  });
-
-  it('del pedido solo toma un identificador válido', () => {
-    escribir(ajustes.pedido, '{"id":"abc","rama":"otra"}');
-    expect(leerPedido(ajustes.pedido)).toBe('abc');
-    escribir(ajustes.pedido, '{"id":"a b; rm"}');
-    expect(leerPedido(ajustes.pedido)).toBeNull();
-  });
-});
-
 describe('respaldo con enlaces plantados en data/', () => {
   it('no copia ni restaura a través de un enlace duro', () => {
     const ajeno = join(raiz, 'codigo.ts');
@@ -452,25 +404,5 @@ describe('nivelElevado', () => {
     expect(nivelElevado('"Etiqueta","Label","S-1-16-12288",""')).toBe(true);
     expect(nivelElevado('"Etiqueta","Label","S-1-16-16384",""')).toBe(true);
     expect(nivelElevado('"Etiqueta","Label","S-1-16-8192",""')).toBe(false);
-  });
-});
-
-describe('leerAgenda', () => {
-  it.each([
-    ['llena de ceros', String.fromCharCode(0).repeat(164)],
-    ['vacía', ''],
-    ['que no es un objeto', 'null'],
-  ])('trata como vacía una agenda %s y lo avisa', (_caso, contenido) => {
-    const carpeta = mkdtempSync(join(tmpdir(), 'agenda-'));
-    const ruta = join(carpeta, 'agenda.json');
-    writeFileSync(ruta, contenido);
-    const avisos: string[] = [];
-    expect(leerAgenda(ruta, (mensaje) => avisos.push(mensaje))).toEqual({});
-    expect(avisos).toHaveLength(1);
-    rmSync(carpeta, { recursive: true, force: true });
-  });
-
-  it('propaga los errores que no son de contenido', () => {
-    expect(() => leerAgenda(tmpdir())).toThrow(/EISDIR/);
   });
 });

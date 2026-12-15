@@ -6,15 +6,12 @@ import { Notice, type NoticeVariant } from '../components/Notice';
 import { Spinner } from '../components/Spinner';
 import { SubpageHeader } from '../components/SubpageHeader';
 import { useAsync } from '../hooks/useAsync';
-import { usePlatform } from '../hooks/usePlatform';
 
 const short = (commit: string) => commit.slice(0, 7);
 const when = (date: string | null) =>
   date ? new Date(date).toLocaleString('es-AR') : 'sin registro';
 
-const summaries = (
-  updateTime: string | null,
-): Record<VersionState, { variant: NoticeVariant; title: string; text: string }> => ({
+const summaries: Record<VersionState, { variant: NoticeVariant; title: string; text: string }> = {
   'up-to-date': {
     variant: 'success',
     title: 'Está al día.',
@@ -23,12 +20,7 @@ const summaries = (
   pending: {
     variant: 'info',
     title: 'Hay cambios por instalar.',
-    text: `Se instalan en la próxima corrida${updateTime ? `: a las ${updateTime}` : ' diaria'} o, si el equipo no estaba disponible, apenas vuelva.`,
-  },
-  overdue: {
-    variant: 'warning',
-    title: 'Quedó atrasada.',
-    text: 'Hay cambios que ya deberían estar instalados.',
+    text: 'La actualización es manual: para instalarlos, corre «npm run actualizar» en el equipo.',
   },
   failed: {
     variant: 'error',
@@ -50,7 +42,7 @@ const summaries = (
     title: 'No se pudo comprobar.',
     text: 'Revisa el detalle de abajo.',
   },
-});
+};
 
 const outcomes: Record<string, string> = {
   actualizada: 'se instaló una versión nueva',
@@ -64,8 +56,8 @@ function installedCheck({ installed, updater }: VersionStatus): Check {
   return {
     name: 'Versión instalada',
     validates: updater
-      ? 'El último commit que el actualizador instaló y comprobó.'
-      : 'El commit del código: esta instalación no tiene actualizador (desarrollo).',
+      ? 'El último commit que «npm run actualizar» instaló y comprobó.'
+      : 'El commit del código: esta instalación no se actualiza con «npm run actualizar» (desarrollo).',
     result: installed ? 'ok' : 'fail',
     detail: installed ? <span className="font-mono">{short(installed)}</span> : 'No se pudo leer.',
   };
@@ -107,26 +99,12 @@ function mainCheck({ remote }: VersionStatus): Check {
 }
 
 function updaterChecks(updater: UpdaterStatus): Check[] {
-  const { lastCheck, stale, lastScheduledRun, lastResult, failedCommit } = updater;
+  const { lastResult, failedCommit } = updater;
   const bad = lastResult?.result === 'error' || lastResult?.result === 'revertida';
   return [
     {
-      name: 'Actualizador',
-      validates: 'Que la tarea que revisa cada minuto siga corriendo.',
-      result: stale ? 'warning' : 'ok',
-      detail: stale
-        ? `No revisa desde: ${when(lastCheck)}. Con el ahorro de energía activo, Windows frena la tarea: desactívalo unos minutos.`
-        : `Última revisión: ${when(lastCheck)}.`,
-    },
-    {
-      name: 'Corrida diaria',
-      validates: 'Cuándo fue la última actualización programada.',
-      result: 'info',
-      detail: `Última corrida: ${when(lastScheduledRun)}.`,
-    },
-    {
       name: 'Último resultado',
-      validates: 'Cómo terminó la última vez que intentó actualizar.',
+      validates: 'Cómo terminó la última vez que se actualizó.',
       result: !lastResult ? 'info' : bad ? 'fail' : 'ok',
       detail: (
         <>
@@ -146,8 +124,8 @@ function updaterChecks(updater: UpdaterStatus): Check[] {
   ];
 }
 
-function Report({ status, updateTime }: { status: VersionStatus; updateTime: string | null }) {
-  const { variant, title, text } = summaries(updateTime)[status.state];
+function Report({ status }: { status: VersionStatus }) {
+  const { variant, title, text } = summaries[status.state];
   return (
     <>
       <Notice variant={variant}>
@@ -167,7 +145,6 @@ function Report({ status, updateTime }: { status: VersionStatus; updateTime: str
 
 export function VersionStatusPage() {
   const status = useAsync((signal) => api.versionStatus(signal));
-  const { instance } = usePlatform();
 
   return (
     <>
@@ -182,7 +159,7 @@ export function VersionStatusPage() {
         </Notice>
       ) : status.data ? (
         <div className="space-y-3" aria-busy={status.loading}>
-          <Report status={status.data} updateTime={instance.data?.updateTime ?? null} />
+          <Report status={status.data} />
         </div>
       ) : (
         <Spinner label="Comprobando la versión instalada…" />

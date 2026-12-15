@@ -21,7 +21,7 @@ export interface RecuperacionFallida {
 export interface Estado {
   /** Último commit instalado y comprobado. */
   instalado?: string;
-  /** Último commit que falló: la actualización diaria no lo reintenta. */
+  /** Último commit que falló; solo informa, `npm run actualizar` lo reintenta. */
   fallido?: string;
   enCurso?: EnCurso;
   /** Se borra cuando la recuperación termina. */

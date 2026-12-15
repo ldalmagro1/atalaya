@@ -33,8 +33,6 @@ export interface Opciones {
   avisar(mensaje: string): void;
   /** Rama de la instalación; distinta de `main` solo para probar. */
   rama?: string;
-  /** Corrida programada: no reintenta un commit que ya falló. */
-  automatica?: boolean;
 }
 
 export type Resultado =
@@ -98,7 +96,7 @@ export async function recuperar(opciones: Opciones): Promise<Resultado> {
 }
 
 export async function actualizar(opciones: Opciones): Promise<Resultado> {
-  const { sistema, avisar, rama = 'main', automatica = false } = opciones;
+  const { sistema, avisar, rama = 'main' } = opciones;
 
   if (opciones.leer().enCurso && (await recuperar(opciones)) === 'error') return 'error';
   const estado = opciones.leer();
@@ -132,11 +130,6 @@ export async function actualizar(opciones: Opciones): Promise<Resultado> {
     avisar(`Sin cambios (${corto(nuevo)}).`);
     return 'sin-cambios';
   }
-  if (automatica && estado.fallido === nuevo) {
-    avisar(`Sin actualizar: ${corto(nuevo)} ya falló. Para reintentarlo, «npm run actualizar».`);
-    return 'omitida';
-  }
-
   const enCurso: EnCurso = { anterior: estado.instalado ?? actual, nuevo, arrancado: false };
   avisar(`Actualizando de ${corto(enCurso.anterior)} a ${corto(nuevo)}.`);
 

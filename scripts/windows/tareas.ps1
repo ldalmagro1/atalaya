@@ -1,12 +1,13 @@
 # Instala, comprueba, consulta o quita las tareas programadas de Atalaya en Windows.
 #   Servicio:      al encender (y cada minuto, por si se cayo), con la cuenta atalaya-servicios,
 #                  que no puede escribir el codigo.
-#   Actualizacion: cada minuto con la cuenta atalaya-update; atiende los pedidos y, a la hora
-#                  indicada, actualiza.
+#   La actualizacion es manual (npm run actualizar, con tu usuario): no hay tarea ni cuenta para
+#   ella. "instalar" y "desinstalar" quitan la tarea Actualizacion y la cuenta atalaya-update de
+#   una instalacion anterior.
 #   Secretos:      "secretos" carga, borra, lista o migra los secretos en el almacen de equipo que
 #                  lee la cuenta atalaya-servicios (npm run secretos:servicio -- -Operacion set ...).
-# Ninguna de las dos cuentas es administradora ni puede iniciar sesion. Sus contrasenas son
-# aleatorias, nuevas en cada instalacion o comprobacion, y solo las guarda el Programador de tareas.
+# La cuenta no es administradora ni puede iniciar sesion. Su contrasena es aleatoria, nueva en cada
+# instalacion o comprobacion, y solo la guarda el Programador de tareas.
 # Todo menos "estado" requiere una consola de PowerShell "como administrador".
 # Los nombres de las tareas incluyen la carpeta del clon, para que dos instalaciones no se pisen.
 # Sin tildes a proposito: Windows PowerShell 5.1 lee este archivo como ANSI.
@@ -14,9 +15,6 @@ param(
     [Parameter(Mandatory = $true)]
     [ValidateSet('instalar', 'comprobar', 'estado', 'desinstalar', 'secretos')]
     [string]$Accion,
-    # Vacia: la hora sale de UPDATE_TIME del .env (04:00 si falta).
-    [ValidatePattern('^(([01]?\d|2[0-3]):[0-5]\d)?$')]
-    [string]$Hora = '',
     # Solo para "secretos".
     [ValidateSet('set', 'delete', 'list', 'migrar')]
     [string]$Operacion,
@@ -30,10 +28,12 @@ $raiz = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $sufijo = Split-Path $raiz -Leaf
 $carpeta = '\Atalaya\'
 $tareaServicio = "Servicio ($sufijo)"
+$nombres = @($tareaServicio)
+# De instalaciones anteriores a FIX-09: la actualizacion dejo de ser una tarea.
 $tareaActualizacion = "Actualizacion ($sufijo)"
-$nombres = @($tareaServicio, $tareaActualizacion)
 $cuentaServicios = 'atalaya-servicios'
 $cuentaActualizacion = 'atalaya-update'
+# Cuentas que se buscan al quitar procesos y tareas: la de actualizacion ya no se crea.
 $cuentas = @($cuentaServicios, $cuentaActualizacion)
 $ocultas = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\SpecialAccounts\UserList'
 # Pueden correr tareas; no pueden iniciar sesion en pantalla, por escritorio remoto ni por la red.
@@ -165,6 +165,33 @@ function Stop-ProcesosDeCuentas {
         Start-Sleep -Milliseconds 500
     }
     throw 'Quedan procesos de las cuentas de Atalaya: reinicia el equipo y vuelve a intentarlo.'
+}
+
+# La actualizacion ya no tiene tarea ni cuenta: se quita la de una instalacion anterior. Sin
+# procesos suyos vivos (ver Stop-ProcesosDeCuentas). Las cuentas se comparten entre instalaciones:
+# si otra instalacion sigue con su tarea Actualizacion, la cuenta se queda hasta reinstalarla.
+function Remove-CuentaActualizacion {
+    $cuenta = Get-LocalUser -Name $cuentaActualizacion -ErrorAction SilentlyContinue
+    if (-not $cuenta) { return }
+    $sid = $cuenta.SID.Value
+    $usadas = @(Get-ScheduledTask -TaskPath $carpeta -ErrorAction SilentlyContinue | Where-Object {
+            $id = "$($_.Principal.UserId)"
+            $id -match "(^|\\)$([regex]::Escape($cuentaActualizacion))$" -or $id -eq $sid
+        })
+    if ($usadas) {
+        $lista = ($usadas | ForEach-Object { $_.TaskName }) -join ', '
+        Write-Output "La cuenta $cuentaActualizacion sigue en uso por: $lista. Reinstala esa instalacion para quitarla."
+        return
+    }
+    Invoke-Icacls $raiz /remove "*$sid" /T /C
+    Invoke-Icacls $env:USERPROFILE /remove:d "*$sid" /C
+    foreach ($superior in Get-CarpetasSuperiores) { Invoke-Icacls $superior /remove:d "*$sid" }
+    Set-DerechosDeCuenta $sid $false
+    $perfil = Get-CimInstance Win32_UserProfile -Filter "SID='$sid'"
+    if ($perfil -and -not $perfil.Loaded) { $perfil | Remove-CimInstance -Confirm:$false }
+    Remove-ItemProperty -Path $ocultas -Name $cuentaActualizacion -ErrorAction SilentlyContinue
+    Remove-LocalUser -Name $cuentaActualizacion
+    Write-Output "Cuenta quitada: $cuentaActualizacion (la actualizacion ahora es manual)"
 }
 
 # En data/ escribe el servicio. Un enlace plantado ahi haria que un cambio de permisos hecho como
@@ -321,27 +348,26 @@ function Assert-Requisitos([string]$node) {
     }
     if ($baseFuera) { throw 'DB_PATH debe ser un archivo directamente dentro de data/.' }
     if (-not (Test-Path (Join-Path $raiz 'operacion\actualizador\estado.json'))) {
-        throw 'Primero corre: npm run actualizar:local'
+        throw 'Primero corre: npm run actualizar'
     }
     Assert-CarpetaDeRespaldos (Get-CarpetaDeRespaldos $node)
 }
 
-# Solo estas identidades acceden al clon: el servicio lee, la actualizacion escribe.
-function Set-PermisosDelClon([string]$usuario, [string]$servicios, [string]$actualizacion) {
+# Solo estas identidades acceden al clon: el servicio lee, y tu usuario (que actualiza) escribe.
+function Set-PermisosDelClon([string]$usuario, [string]$servicios) {
     $datos = Join-Path $raiz 'data'
     Assert-SinEnlaces $datos
     Invoke-Icacls $raiz /inheritance:r /grant:r `
         '*S-1-5-18:(OI)(CI)(F)' '*S-1-5-32-544:(OI)(CI)(F)' "*${usuario}:(OI)(CI)(F)" `
-        "*${servicios}:(OI)(CI)(RX)" "*${actualizacion}:(OI)(CI)(M)"
+        "*${servicios}:(OI)(CI)(RX)"
     # Todo lo de adentro vuelve a heredar, sin permisos propios que hayan quedado.
     Invoke-Icacls "$raiz\*" /reset /T /C
     New-Item -ItemType Directory -Force $datos | Out-Null
     # Se crea ya, para que la comprobacion pruebe sus permisos y no una carpeta que falta.
     New-Item -ItemType Directory -Force (Join-Path $raiz 'operacion\control') | Out-Null
-    # data/ no hereda del clon: la actualizacion solo la lee (la base la restaura el servicio).
+    # data/ no hereda del clon.
     Invoke-Icacls $datos /inheritance:r /grant:r `
-        '*S-1-5-18:(OI)(CI)(F)' '*S-1-5-32-544:(OI)(CI)(F)' "*${usuario}:(OI)(CI)(F)" `
-        "*${actualizacion}:(OI)(CI)(RX)"
+        '*S-1-5-18:(OI)(CI)(F)' '*S-1-5-32-544:(OI)(CI)(F)' "*${usuario}:(OI)(CI)(F)"
     # En data/ el servicio lista, crea y modifica archivos, pero no puede borrar ni renombrar la
     # carpeta. Sin herencia del clon, la lectura de la propia carpeta hay que darla aparte.
     Invoke-Icacls $datos /grant "*${servicios}:(RX)" "*${servicios}:(W)" "*${servicios}:(OI)(CI)(IO)(M)"
@@ -353,7 +379,7 @@ function Set-PermisosDelClon([string]$usuario, [string]$servicios, [string]$actu
         'exista, data/ no se puede convertir en un enlace. No lo borres.')
     Invoke-Icacls $ancla /setowner '*S-1-5-32-544'
     Invoke-Icacls $ancla /inheritance:r /grant:r '*S-1-5-18:(F)' '*S-1-5-32-544:(F)' "*${usuario}:(F)" `
-        "*${servicios}:(R)" "*${actualizacion}:(R)"
+        "*${servicios}:(R)"
 }
 
 # El ancla existe, es un archivo comun, solo la leen las cuentas y ni ella ni data/ son de ellas.
@@ -379,7 +405,8 @@ function Assert-Ancla([string[]]$sids) {
     }
 }
 
-# Una actualizacion en marcha (latido reciente) se cortaria al detener los procesos.
+# Una actualizacion en marcha (la que lanzaste a mano; latido reciente) se cortaria al detener los
+# procesos.
 function Assert-SinActualizacion {
     $senal = Join-Path $raiz 'operacion\actualizador\senal.json'
     if (-not (Test-Path -LiteralPath $senal)) { return }
@@ -401,10 +428,7 @@ function Register-Tareas([string]$node) {
     $definiciones = @(
         @{ Nombre = $tareaServicio; Cuenta = $cuentaServicios; Limite = [TimeSpan]::Zero
             Texto = 'gateway, servicios y web'
-            Argumentos = 'scripts\produccion\servicio.ts --tarea' },
-        @{ Nombre = $tareaActualizacion; Cuenta = $cuentaActualizacion; Limite = (New-TimeSpan -Hours 1)
-            Texto = 'actualiza desde main'
-            Argumentos = ("scripts\produccion\actualizar.ts --tarea" + $(if ($Hora) { " --hora $Hora" } else { '' })) }
+            Argumentos = 'scripts\produccion\servicio.ts --tarea' }
     )
     foreach ($d in $definiciones) {
         $ajustes = New-ScheduledTaskSettingsSet `
@@ -428,15 +452,13 @@ function Test-Permisos([string]$node) {
     # La raiz de un disco termina en \, que escaparia la comilla de cierre.
     $argumentosSuperiores = (Get-CarpetasSuperiores |
             ForEach-Object { "--superior `"$($_ -replace '\\$', '\\')`"" }) -join ' '
-    foreach ($prueba in @(@($cuentaServicios, 'servicios'), @($cuentaActualizacion, 'actualizacion'))) {
+    foreach ($prueba in @(@($cuentaServicios, 'servicios'))) {
         $cuenta, $rol = $prueba
         $nombre = "Comprobacion $rol ($sufijo)"
-        # El resultado de la actualizacion va donde el servicio no puede escribir.
-        $destino = if ($rol -eq 'servicios') { 'data' } else { 'operacion\actualizador' }
-        $resultado = Join-Path $raiz "$destino\permisos-$rol.json"
+        $resultado = Join-Path $raiz "data\permisos-$rol.json"
         if (Test-Path $resultado) { Remove-Item $resultado -Force }
         $accionNode = New-ScheduledTaskAction -Execute $node -WorkingDirectory $raiz `
-            -Argument "scripts\produccion\permisos.ts --rol $rol $argumentosAjenos $argumentosSuperiores"
+            -Argument "scripts\produccion\permisos.ts $argumentosAjenos $argumentosSuperiores"
         # Sin esto, Windows no la arranca si el equipo esta a bateria (la configuracion por defecto).
         $ajustesPrueba = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
             -ExecutionTimeLimit (New-TimeSpan -Minutes 5)
@@ -472,6 +494,9 @@ function Test-Permisos([string]$node) {
 }
 
 if ($Accion -eq 'estado') {
+    if (Get-TareaAtalaya $tareaActualizacion) {
+        Write-Output "${tareaActualizacion}: tarea vieja (la actualizacion ahora es manual). Corre npm run servicio:instalar como administrador para quitarla."
+    }
     foreach ($nombre in $nombres) {
         $tarea = Get-TareaAtalaya $nombre
         if (-not $tarea) {
@@ -491,7 +516,7 @@ if (-not (Test-Administrador)) {
 }
 
 if ($Accion -eq 'desinstalar') {
-    foreach ($nombre in $nombres) { Remove-TareaAtalaya $nombre }
+    foreach ($nombre in @($nombres) + $tareaActualizacion) { Remove-TareaAtalaya $nombre }
     Remove-TareasAjenas (Get-SidsDeCuentas) (Test-CarpetaDeTareas) | Out-Null
     Stop-ProcesosDeCuentas
     Assert-SinEnlaces (Join-Path $raiz 'data')
@@ -603,7 +628,6 @@ if ($Accion -eq 'comprobar') {
         Assert-Ancla $sids
         Assert-SinEnlaces (Get-CarpetaDeRespaldos $node)
         Set-ClaveDeCuenta $cuentaServicios
-        Set-ClaveDeCuenta $cuentaActualizacion
         $correcto = Test-Permisos $node
         if (-not $cerrada) {
             Write-Output "FALLA la carpeta $carpeta del Programador deja crear tareas a cualquier cuenta."
@@ -625,23 +649,22 @@ if ($Accion -eq 'comprobar') {
 
 Assert-Requisitos $node
 $cerrada = Test-CarpetaDeTareas
-foreach ($nombre in $nombres) { Remove-TareaAtalaya $nombre }
+foreach ($nombre in @($nombres) + $tareaActualizacion) { Remove-TareaAtalaya $nombre }
 Remove-TareasAjenas (Get-SidsDeCuentas) $cerrada | Out-Null
 Stop-ProcesosDeCuentas
+Remove-CuentaActualizacion
 $usuario = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $sidServicios = Install-Cuenta $cuentaServicios
-$sidActualizacion = Install-Cuenta $cuentaActualizacion
 Set-ClaveDeCuenta $cuentaServicios
-Set-ClaveDeCuenta $cuentaActualizacion
-Set-PermisosDelClon $usuario $sidServicios $sidActualizacion
-Assert-Ancla @($sidServicios, $sidActualizacion)
+Set-PermisosDelClon $usuario $sidServicios
+Assert-Ancla @($sidServicios)
 Set-PermisosDeRespaldos (Get-CarpetaDeRespaldos $node) $usuario $sidServicios
-Set-CarpetasSuperiores @($sidServicios, $sidActualizacion)
+Set-CarpetasSuperiores @($sidServicios)
 Set-CarpetaDeTareas
-# Tu perfil puede ser legible por cualquier cuenta local: se les niega a estas dos.
+# Tu perfil puede ser legible por cualquier cuenta local: se le niega a la del servicio.
 Write-Output "Negando $env:USERPROFILE a las cuentas de Atalaya (puede tardar)..."
 # Algun archivo en uso puede fallar; la comprobacion de abajo dice si lo importante quedo cerrado.
-& icacls.exe $env:USERPROFILE /deny "*${sidServicios}:(OI)(CI)(RX)" "*${sidActualizacion}:(OI)(CI)(RX)" /L /C /Q |
+& icacls.exe $env:USERPROFILE /deny "*${sidServicios}:(OI)(CI)(RX)" /L /C /Q |
     Out-Null
 
 if (-not (Test-Permisos $node)) {
@@ -653,5 +676,5 @@ $claves.Clear()
 Start-ScheduledTask -TaskPath $carpeta -TaskName $tareaServicio
 Write-Output "Instaladas en el Programador de tareas, carpeta ${carpeta}:"
 Write-Output "  $tareaServicio"
-Write-Output ("  $tareaActualizacion (actualiza " + $(if ($Hora) { "a las $Hora" } else { 'a la hora de UPDATE_TIME del .env, 04:00 por defecto' }) + ')')
+Write-Output '  La actualizacion es manual: npm run actualizar'
 Write-Output "Copias diarias de la base en $(Get-CarpetaDeRespaldos $node)"

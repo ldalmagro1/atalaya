@@ -1,12 +1,7 @@
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
-import {
-  DEFAULT_UPDATE_TIME,
-  publicHostnameSchema,
-  updateRepoSchema,
-  updateTimeSchema,
-} from '@atalaya/contracts';
+import { publicHostnameSchema, updateRepoSchema } from '@atalaya/contracts';
 import type { AccessConfig } from './access.js';
 import type { JiraOAuthSettings } from './jira/connection.js';
 import { JIRA_TOKEN_FILE } from './jira/token-file.js';
@@ -95,8 +90,6 @@ const schema = z.object({
   ALLOWED_ORIGINS: optional(z.string().transform((value, ctx) => parseOrigins(value, ctx))),
   /** Repositorio `owner/name` contra cuyo `main` se compara la versión instalada. */
   UPDATE_REPO: optional(z.string().trim().pipe(updateRepoSchema)),
-  /** Hora de la corrida diaria del actualizador. */
-  UPDATE_TIME: optional(z.string().trim().pipe(updateTimeSchema)),
 });
 
 /** URL `http` o `https` sin barra final, a la que se le agrega una ruta. */
@@ -182,8 +175,6 @@ export interface GatewayConfig {
   readonly allowedOrigins: readonly string[];
   /** Repositorio `{ owner, name }` de la comparación de versión, o `null` si no está configurado. */
   readonly updateRepo: { readonly owner: string; readonly name: string } | null;
-  /** Hora de la corrida diaria del actualizador (HH:MM). */
-  readonly updateTime: string;
 }
 
 /**
@@ -223,7 +214,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
     PUBLIC_HOSTNAME,
     ALLOWED_ORIGINS,
     UPDATE_REPO,
-    UPDATE_TIME,
   } = result.data;
   // Con una sola, alguien creyó publicar con control de acceso: mejor no arrancar.
   if (Boolean(ACCESS_TEAM_DOMAIN) !== Boolean(ACCESS_AUD)) {
@@ -315,7 +305,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
           name: UPDATE_REPO.slice(UPDATE_REPO.indexOf('/') + 1),
         })
       : null,
-    updateTime: UPDATE_TIME ?? DEFAULT_UPDATE_TIME,
   });
 }
 

@@ -49,7 +49,6 @@ const app = await buildApp({
   access: config.access,
   allowedOrigins: config.allowedOrigins,
   updateRepo: config.updateRepo,
-  updateTime: config.updateTime,
 });
 app.addHook('onClose', async () => {
   db.close();

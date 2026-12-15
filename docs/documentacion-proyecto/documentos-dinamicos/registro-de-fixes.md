@@ -218,3 +218,27 @@ Varios detalles de la interfaz, pedidos por Lucas mientras revisaba la web en lo
 ### Verificación
 
 Revisado en local con un build de producción. Tests nuevos y ajustados de la barra, los modales, el selector de vista, la presencia de Claude, la lista de ramas y el chequeo de GitHub.
+
+## FIX-09: actualizar solo a mano
+
+**Fecha:** 2026-12-15 · **Rama:** `fix-09-actualizar-manual`
+
+### Síntoma
+
+Pedido de Lucas: Atalaya no va a tener actualizaciones por ahora y la instalación no debía actualizarse sola, ni al iniciar el equipo ni a la hora diaria. `npm run actualizar` tenía que pasar a ser un comando manual, y Atalaya tenía que seguir levantándose sola al encender.
+
+### Causa
+
+La tarea programada «Actualizacion» corría cada minuto con la cuenta `atalaya-update`: atendía los pedidos de `npm run actualizar` y, a la hora de `UPDATE_TIME` (o apenas el equipo volvía a estar disponible), actualizaba sola. `npm run actualizar` solo dejaba un pedido para esa tarea.
+
+### Cambios
+
+- **`npm run actualizar` actualiza en el mismo proceso,** con el usuario, sin tarea. `actualizar:local`, `--local`, la agenda y el pedido por archivo desaparecen.
+- **`servicio:instalar` quita la tarea «Actualizacion» y la cuenta `atalaya-update`** de una instalación anterior. La tarea «Servicio» y la cuenta `atalaya-servicios` quedan igual: Atalaya sigue arrancando sola al encender el equipo. `servicio:tareas` avisa si queda una tarea vieja.
+- **Sin cuenta de actualización:** el instalador ya no da permisos a `atalaya-update` ni la comprueba (`permisos.ts` solo prueba al servicio).
+- **Web y gateway:** se quitan `UPDATE_TIME`, la hora en `/api/system/instance`, el estado `overdue` y los datos de la tarea (`lastCheck`, `stale`, `lastScheduledRun`). La pantalla de versión dice que los cambios se instalan con `npm run actualizar`.
+- **Documentación:** README, guía de instalación (con el orden para quitar la tarea en una instalación existente), `.env.example`, `DECISIONES.md` y una nota en ADR-004.
+
+### Verificación
+
+Tests de actualizador, ajustes, coordinación, gateway (`system`, `config`) y pantalla de versión ajustados. El PowerShell se comprobó por sintaxis; no se corrió `servicio:instalar` ni se tocaron las tareas del equipo (necesita administrador y afecta producción): queda para Lucas, ver la guía.

@@ -42,7 +42,7 @@ export const toolsBody = {
 };
 
 /** Instalación solo local, con la hora de actualización por defecto. */
-export const localInstance = { accessEnabled: false, publicHostname: null, updateTime: '04:00' };
+export const localInstance = { accessEnabled: false, publicHostname: null };
 
 type Handler = (body: unknown) => Response | Promise<Response>;
 
