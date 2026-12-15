@@ -242,3 +242,23 @@ La tarea programada «Actualizacion» corría cada minuto con la cuenta `atalaya
 ### Verificación
 
 Tests de actualizador, ajustes, coordinación, gateway (`system`, `config`) y pantalla de versión ajustados. El PowerShell se comprobó por sintaxis; no se corrió `servicio:instalar` ni se tocaron las tareas del equipo (necesita administrador y afecta producción): queda para Lucas, ver la guía.
+
+## FIX-10: `servicio:instalar` fallaba al comprobar permisos
+
+**Fecha:** 2026-12-15 · **Rama:** `fix-10-instalar-un-solo-rol`
+
+### Síntoma
+
+Al correr `npm run servicio:instalar` en la instalación existente tras el FIX-09, el instalador quitó las tareas y la cuenta `atalaya-update`, y después falló con «FALLA atalaya-servicios: sin resultado (la tarea no llegó a arrancar)» y «No se puede validar el argumento del parámetro 'Password'». Quedó sin registrar la tarea «Servicio» y Atalaya caída.
+
+### Causa
+
+En el FIX-09, `Test-Permisos` pasó a iterar un único par (cuenta, rol) escrito como `@(@($cuentaServicios, 'servicios'))`. Con un solo par, PowerShell aplana el arreglo y el bucle recibía dos cadenas sueltas: la cuenta con el rol vacío y después `servicios` como si fuera una cuenta, sin contraseña. Solo se había comprobado la sintaxis del script, que es válida, y no se había corrido `servicio:instalar` (necesita administrador).
+
+### Cambios
+
+- `tareas.ps1`: el par se escribe `@(,@($cuentaServicios, 'servicios'))`, que sí conserva el par.
+
+### Verificación
+
+Se comprobó en PowerShell que con la coma el bucle recibe `cuenta=atalaya-servicios` y `rol=servicios`, y que `permisos.ts` corre sin `--rol`. Queda que Lucas vuelva a correr `npm run servicio:instalar` como administrador: es la única forma de probar el instalador completo.
