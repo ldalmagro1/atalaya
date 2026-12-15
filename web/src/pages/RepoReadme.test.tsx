@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiError, fakeGateway, fakeRepo, jsonResponse, renderApp } from '../test-gateway';
@@ -78,12 +78,14 @@ describe('pantalla inicial del repositorio', () => {
     expect(screen.getByRole('button', { name: 'Reintentar' })).toBeTruthy();
   });
 
-  it('con una herramienta elegida hay un botón para volver', async () => {
+  it('con una herramienta elegida se vuelve al repositorio con el nombre de la barra', async () => {
     setup('# Inicio', fakeRepo(), { pr_reviewer: { enabled: true, settings: {} } });
     renderApp('/repos/1?tool=pr_reviewer');
-    await userEvent.click(await screen.findByRole('link', { name: 'Volver al repositorio' }));
+    await screen.findByRole('heading', { name: 'octo-ejemplo/demo' });
+    expect(screen.queryByRole('link', { name: 'Volver al repositorio' })).toBeNull();
+    const header = within(screen.getAllByRole('banner')[0]!);
+    await userEvent.click(await header.findByRole('link', { name: 'demo' }));
     expect(screen.getByTestId('location').textContent).toBe('/repos/1');
     expect(await screen.findByRole('heading', { name: 'Inicio' })).toBeTruthy();
-    expect(screen.queryByRole('link', { name: 'Volver al repositorio' })).toBeNull();
   });
 });

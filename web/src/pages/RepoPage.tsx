@@ -1,5 +1,6 @@
 import { Link, useSearchParams } from 'react-router-dom';
 import type { RepoDetailView } from '@atalaya/contracts';
+import { DefaultBranchSelect } from '../components/DefaultBranchSelect';
 import { GitHubIcon } from '../components/GitHub';
 import { PendingBacklogChanges } from '../components/PendingBacklogChanges';
 import { RepoReadmeCard } from '../components/RepoReadmeCard';
@@ -32,18 +33,11 @@ export function RepoPage() {
     // La `key` descarta el estado del repo anterior al pasar de uno a otro.
     <div key={repo.id} className="space-y-6">
       <header className="space-y-2">
-        {toolId !== null && (
-          <Link to={`/repos/${repo.id}`} className={buttonClass('ghost', '-ml-3', 'medium')}>
-            <span aria-hidden="true">←</span> Volver al repositorio
-          </Link>
-        )}
         <h1 className="break-all">
           {repo.owner}/{repo.name}
         </h1>
         {defaultBranch && (
-          <p className="text-text-600">
-            Rama por defecto: <strong className="font-bold text-text-900">{defaultBranch}</strong>
-          </p>
+          <DefaultBranchSelect repo={repo} branch={defaultBranch} onSaved={reload} />
         )}
       </header>
       {toolId !== null ? (

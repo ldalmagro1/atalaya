@@ -187,6 +187,13 @@ export type GitHubStatus = z.infer<typeof GitHubStatus>;
 export const RepoReadme = z.object({ content: z.string().nullable() });
 export type RepoReadme = z.infer<typeof RepoReadme>;
 
+/** Respuesta de `GET /api/repos/:id/branches`: las ramas de origin; `truncated` si hay más. */
+export const RepoBranches = z.object({
+  branches: z.array(z.string()),
+  truncated: z.boolean(),
+});
+export type RepoBranches = z.infer<typeof RepoBranches>;
+
 /** Respuesta de `POST /api/repos/:id/github/check`. */
 export const RepoCheckResult = z.object({
   ok: z.boolean(),

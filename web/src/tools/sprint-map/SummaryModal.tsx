@@ -1,10 +1,10 @@
-import { Link } from 'react-router-dom';
 import type {
   SprintSummary,
   SprintSummaryIssue,
   SprintSummaryItem,
   SprintSummaryLatest,
 } from '@atalaya/contracts';
+import { ConnectClaudeHint } from '../../components/ConnectClaudeHint';
 import { CopyText } from '../../components/CopyText';
 import { KeyButton, KeyText, splitKeys, type KeyLinks } from '../../components/issueKeys';
 import { MarkdownView } from '../../components/MarkdownView';
@@ -195,16 +195,7 @@ function Instructions({ repo, sprint }: { repo: string; sprint: string }) {
     <div className="space-y-3">
       <CopyText label="Comando" text={texts.command} disabled={false} />
       <CopyText label="O, en lenguaje natural" text={texts.sentence} disabled={false} />
-      <p className="text-text-600">
-        ¿Todavía no registraste el servidor?{' '}
-        <Link
-          to="/claude"
-          className="text-accent-600 hover:text-accent-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
-        >
-          Conectar con Claude
-        </Link>
-        .
-      </p>
+      <ConnectClaudeHint linkClassName="text-accent-600 hover:text-accent-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500" />
       <Notice variant="info">
         Este resumen lo hace Claude en tu sesión y consume tu plan. Atalaya solo lo guarda.
       </Notice>

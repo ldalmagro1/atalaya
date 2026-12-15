@@ -19,12 +19,7 @@ export function PullsTab({ repo }: RepoTabProps) {
   return (
     <div className="space-y-3">
       <ContextHint repoId={repo.id} />
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-xl">Pull requests abiertos</h2>
-        <Button variant="secondary" disabled={pulls.loading} onClick={pulls.reload}>
-          Actualizar
-        </Button>
-      </div>
+      <h2 className="text-xl">Pull requests abiertos</h2>
       {pulls.error ? (
         <LoadError
           title="No se pudieron cargar los pull requests."

@@ -179,20 +179,11 @@ interface Props {
   query: ListQuery;
   onQuery: (query: ListQuery) => void;
   staleAfterMinutes: number;
-  /** El selector de vista, al principio de la barra. */
-  toolbarStart: React.ReactNode;
   editing: Editing;
 }
 
 /** Todos los issues del proyecto, con filtros, búsqueda y páginas. Solo lee de Jira. */
-export function IssueList({
-  repo,
-  query,
-  onQuery,
-  staleAfterMinutes,
-  toolbarStart,
-  editing,
-}: Props) {
+export function IssueList({ repo, query, onQuery, staleAfterMinutes, editing }: Props) {
   const [selected, setSelected] = useState<string | null>(null);
   const forceRefresh = useRef(false);
   const list = useAsync(
@@ -204,10 +195,6 @@ export function IssueList({
     [repo.owner, repo.name, JSON.stringify(query)],
   );
   const { data, reload } = list;
-  const refresh = () => {
-    forceRefresh.current = true;
-    reload();
-  };
 
   // Igual que el mapa: si lo primero que llega es una lectura vieja, se vuelve a leer una vez.
   const checkedAge = useRef(false);
@@ -273,21 +260,12 @@ export function IssueList({
         >
           <div data-keep-detail>
             <div className="flex flex-wrap items-center gap-2 border-b border-background-200 px-4 py-3">
-              {toolbarStart}
               <span className="flex-1" />
               {data && (
                 <span className="text-sm text-text-600">
                   Leído de Jira {timeAgo(data.readAt, Date.now())}
                 </span>
               )}
-              <button
-                type="button"
-                disabled={list.loading}
-                onClick={refresh}
-                className={buttonClass('secondary', '', 'small')}
-              >
-                Actualizar
-              </button>
             </div>
             <Filters query={query} options={data?.options} onChange={change} />
           </div>

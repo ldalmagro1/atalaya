@@ -46,8 +46,6 @@ interface Props {
   highlightNote: string | null;
   selectedKey: string | null;
   onSelect: (key: string) => void;
-  /** El selector de vista, al principio de la barra. */
-  toolbarStart?: React.ReactNode;
   /** Lo que todavía no se aplicó; `map` ya lo incluye. */
   pending?: PendingView;
   /** Sin él, el mapa es de solo lectura. */
@@ -62,7 +60,6 @@ export function Diagram({
   highlightNote,
   selectedKey,
   onSelect,
-  toolbarStart,
   pending,
   editing,
 }: Props) {
@@ -168,7 +165,6 @@ export function Diagram({
         data-keep-detail
         className="flex flex-wrap items-center gap-2 border-b border-background-200 px-4 py-3"
       >
-        {toolbarStart}
         <MenuSelect
           label="Agrupar"
           value={group}

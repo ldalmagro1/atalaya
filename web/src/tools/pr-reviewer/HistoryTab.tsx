@@ -1,7 +1,6 @@
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import type { Repo, ReviewSummary } from '@atalaya/contracts';
 import { Badge } from '../../components/Badge';
-import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { Spinner } from '../../components/Spinner';
 import { parseRepoId } from '../../hooks/usePlatform';
@@ -67,12 +66,7 @@ function ReviewList({ repo }: { repo: Repo }) {
   return (
     <div className="space-y-3">
       <ContextHint repoId={repo.id} />
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-xl">Revisiones</h2>
-        <Button variant="secondary" onClick={refresh}>
-          Actualizar
-        </Button>
-      </div>
+      <h2 className="text-xl">Revisiones</h2>
       {error && (
         <LoadError title="No se pudo actualizar el historial." error={error} onRetry={refresh} />
       )}

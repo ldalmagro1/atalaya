@@ -50,6 +50,7 @@ export const mcpHttpRoutes: FastifyPluginAsync<McpRoutesOptions> = async (app, o
   }
 
   app.post(MCP_HTTP_PATH, async (request, reply) => {
+    options.presence.touch();
     const server = buildMcpServer(backendFor(request));
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,

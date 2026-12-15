@@ -140,6 +140,24 @@ describe('GitHub', () => {
       expect(saved.config.tools).toEqual({});
     });
 
+    it('no pisa la rama por defecto que se eligió en la web', async () => {
+      await start({ octokit: fakeOctokit() });
+      const repo = seedRepo();
+      const chosen = { ...repo.config, github: { defaultBranch: 'release' } };
+      const put = await app.inject({
+        method: 'PUT',
+        url: `/api/repos/${repo.id}/config`,
+        payload: chosen,
+      });
+      expect(put.statusCode).toBe(200);
+
+      const res = await check(repo.id);
+      // El resultado informa la rama de GitHub, pero lo guardado sigue siendo la elegida.
+      expect(res.json()).toMatchObject({ defaultBranch: 'develop' });
+      const saved = Repo.parse((await app.inject({ url: `/api/repos/${repo.id}` })).json());
+      expect(saved.config.github.defaultBranch).toBe('release');
+    });
+
     it('permiso de PRs ausente: 200 con ok false y canReadPulls false', async () => {
       await start({
         octokit: fakeOctokit({ pulls: { list: vi.fn().mockRejectedValue(httpError(403)) } }),

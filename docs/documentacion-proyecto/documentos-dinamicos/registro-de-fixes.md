@@ -190,3 +190,31 @@ Tests de la agenda llena de ceros, vacía, que no es un objeto y de un error de 
 ### Para recuperar una instalación afectada
 
 La versión instalada no puede actualizarse sola: hay que borrar antes `agenda.json` como administrador.
+
+## FIX-08: ajustes de la interfaz (barra, rama por defecto, pestañas y logo)
+
+**Fecha:** 2026-12-15 · **Rama:** `fix-08-ajustes-frontend`
+
+### Síntoma
+
+Varios detalles de la interfaz, pedidos por Lucas mientras revisaba la web en local:
+
+- Para volver al repositorio desde una herramienta había una flecha aparte, y el desplegable de repositorios de la barra no se distinguía de ir al repo.
+- «¿Todavía no registraste el servidor? Conectar con Claude» aparecía aunque Claude ya estuviera conectado.
+- La rama por defecto del repositorio solo se podía leer.
+- El selector de contenido del mapa del sprint («Sprint actual / Listado») no se parecía al del revisor («Pull requests / Historial»).
+- Los botones «Actualizar» del revisor y del listado del mapa sobraban: se refresca la página.
+- Los logos eran los anteriores.
+
+### Cambios
+
+- **Barra:** el repositorio abierto es un botón dividido. El nombre lleva a la página del repo y la flecha abre la lista para alternar. Se quita la flecha «Volver al repositorio» de la página del repo.
+- **Claude conectado:** el proceso MCP de stdio avisa al gateway cada 30 s (`POST /api/mcp/ping`) y el MCP por HTTP, en cada pedido. `GET /api/claude/status` dice si hubo un aviso en los últimos 90 s, y la pregunta solo aparece si no. Aplica al revisor y al resumen del mapa.
+- **Rama por defecto:** desplegable con las ramas de origin (`GET /api/repos/:id/branches`). El chequeo de acceso a GitHub ya no pisa la rama elegida: solo la completa si está vacía.
+- **Pestañas:** el selector del mapa usa el estilo de `Tabs`, en su propia fila, con «Mapa» y «Listado».
+- **Botones «Actualizar»** quitados del revisor (Pull requests e Historial) y del Listado del mapa.
+- **Logos:** `atalaya-icono.svg` y `atalaya-logo.svg` nuevos (barra, favicon y `docs/logo`); se borra el PNG del logo anterior. El favicon lleva `?v=2` para saltear la caché del navegador.
+
+### Verificación
+
+Revisado en local con un build de producción. Tests nuevos y ajustados de la barra, los modales, el selector de vista, la presencia de Claude, la lista de ramas y el chequeo de GitHub.

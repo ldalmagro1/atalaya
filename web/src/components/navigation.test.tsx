@@ -21,7 +21,9 @@ const findTools = async () =>
   within(await screen.findByRole('navigation', { name: 'Herramientas' }));
 const noTools = () => screen.queryByRole('navigation', { name: 'Herramientas' });
 const reposButton = () =>
-  within(screen.getAllByRole('banner')[0]!).getByRole('button', { name: /▾|Repositorios|demo/ });
+  within(screen.getAllByRole('banner')[0]!).getByRole('button', {
+    name: /Cambiar de repositorio|Repositorios/,
+  });
 
 const enabled = { enabled: true, settings: {} };
 const disabled = { enabled: false, settings: {} };
@@ -169,9 +171,15 @@ describe('navegación: desplegable de repositorios', () => {
     await userEvent.click(await repoLink());
     expect(reposButton().getAttribute('aria-expanded')).toBe('false');
     expect(screen.getByTestId('location').textContent).toBe('/repos/1');
-    expect(reposButton().textContent).toBe('demo ▾');
+    // El nombre es un enlace al repo y la flecha, el botón de la lista.
+    const header = within(screen.getAllByRole('banner')[0]!);
+    expect(header.getByRole('link', { name: 'demo' }).getAttribute('href')).toBe('/repos/1');
+    expect(reposButton().textContent).toBe('▾');
     await userEvent.click(screen.getByRole('link', { name: 'Atalaya' }));
-    expect(screen.queryByRole('button', { name: /demo|Repositorios/ })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /Cambiar de repositorio|Repositorios/ }),
+    ).toBeNull();
+    expect(screen.queryByRole('link', { name: 'demo' })).toBeNull();
   });
 
   it('sin repos solo muestra un mensaje', async () => {

@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import type { PullDetailResponse, PullFileEntry, PullSummary, Repo } from '@atalaya/contracts';
 import { Badge } from '../../components/Badge';
 import { Checkbox } from '../../components/Checkbox';
@@ -9,6 +8,7 @@ import { Spinner } from '../../components/Spinner';
 import { fieldClass } from '../../components/fieldClass';
 import { useAsync } from '../../hooks/useAsync';
 import { reviewerApi } from './api';
+import { ConnectClaudeHint } from '../../components/ConnectClaudeHint';
 import { CopyText } from '../../components/CopyText';
 import { formatNumber } from './format';
 import { focusChars, requestTexts } from './requestText';
@@ -146,13 +146,7 @@ function RequestForm({ repo, pull }: { repo: Repo; pull: PullDetailResponse }) {
           text={texts.sentence}
           disabled={blocked}
         />
-        <p className="text-text-600">
-          ¿Todavía no registraste el servidor?{' '}
-          <Link to="/claude" className={linkClass}>
-            Conectar con Claude
-          </Link>
-          .
-        </p>
+        <ConnectClaudeHint linkClassName={linkClass} />
         <Notice variant="info">
           Esta revisión la hace Claude en tu sesión y consume tu plan. Atalaya solo guarda el
           borrador.

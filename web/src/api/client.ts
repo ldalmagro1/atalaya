@@ -11,11 +11,13 @@ import {
   RepoCheckResult,
   RepoDetailView,
   RepoListResponse,
+  RepoBranches,
   RepoReadme,
   SESSION_ERROR_CODES,
   accessAlertsResponseSchema,
   apiErrorSchema,
   claudeManifestSchema,
+  claudeStatusSchema,
   healthResponseSchema,
   toolsResponseSchema,
   instanceInfoSchema,
@@ -23,6 +25,7 @@ import {
   type AccessAlertsResponse,
   type ApiError,
   type ClaudeManifest,
+  type ClaudeStatus,
   type CreateRepoBody,
   type HealthResponse,
   type InstanceInfo,
@@ -207,6 +210,8 @@ export const api = {
     apiGet('/health', healthResponseSchema, signal),
   tools: (signal?: AbortSignal): Promise<ToolsResponse> =>
     apiGet('/tools', toolsResponseSchema, signal),
+  claudeStatus: (signal?: AbortSignal): Promise<ClaudeStatus> =>
+    apiGet('/claude/status', claudeStatusSchema, signal),
   claudeManifest: (signal?: AbortSignal): Promise<ClaudeManifest> =>
     apiGet('/claude/manifest', claudeManifestSchema, signal),
   instanceInfo: (signal?: AbortSignal): Promise<InstanceInfo> =>
@@ -217,6 +222,8 @@ export const api = {
     apiGet('/repos', RepoListResponse, signal),
   repo: (id: number, signal?: AbortSignal): Promise<RepoDetailView> =>
     apiGet(`/repos/${id}`, RepoDetailView, signal),
+  repoBranches: (id: number, signal?: AbortSignal): Promise<RepoBranches> =>
+    apiGet(`/repos/${id}/branches`, RepoBranches, signal),
   repoReadme: (id: number, signal?: AbortSignal): Promise<RepoReadme> =>
     apiGet(`/repos/${id}/readme`, RepoReadme, signal),
   createRepo: (body: CreateRepoBody): Promise<Repo> => apiPost('/repos', Repo, body),
