@@ -208,6 +208,32 @@ describe('buildMatrix', () => {
     });
   });
 
+  it('suma a cada requerimiento la épica, los puntos y el responsable', () => {
+    const story = {
+      ...issue('DEMO-1'),
+      epicKey: 'DEMO-20',
+      points: 5,
+      assignee: { id: 'u1', name: 'Ana Ejemplo' },
+    };
+    const lone = { ...issue('DEMO-2'), epicKey: 'DEMO-21' };
+    const { rows } = buildMatrix(
+      input({
+        issues: [story, lone, issue('DEMO-3')],
+        epics: new Map([['DEMO-20', 'Épica de ejemplo']]),
+      }),
+    );
+    expect(rows.map((row) => row.issue)).toMatchObject([
+      {
+        epic: { key: 'DEMO-20', summary: 'Épica de ejemplo' },
+        points: 5,
+        assignee: 'Ana Ejemplo',
+      },
+      // Sin el título de la épica se muestra su key.
+      { epic: { key: 'DEMO-21', summary: 'DEMO-21' }, points: null, assignee: null },
+      { epic: null, points: null, assignee: null },
+    ]);
+  });
+
   it('redondea el porcentaje a un decimal', () => {
     const { coverage } = buildMatrix(
       input({

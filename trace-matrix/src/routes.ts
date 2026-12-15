@@ -78,6 +78,15 @@ export const matrixRoutes: FastifyPluginAsync<MatrixRoutesOptions> = async (app,
     return reply.code(202).send(matrix);
   });
 
+  /**
+   * La última matriz terminada del repositorio con el alcance por defecto, o `null` si nunca se
+   * escaneó. Solo lee lo guardado: no escanea ni toca GitHub ni Jira.
+   */
+  app.get('/matrices/latest', async (request) => {
+    const { repo } = z.object({ repo: RepoParam }).parse(request.query);
+    return matrices.latestDone(repo.join('/'), resolveScope());
+  });
+
   /** Una matriz: `running`, `done` con sus filas y hallazgos o `failed` con el error. */
   app.get('/matrices/:id', async (request) => {
     const { id } = ScanParams.parse(request.params);

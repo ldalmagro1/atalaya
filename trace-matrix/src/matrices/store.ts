@@ -37,6 +37,7 @@ interface MatrixRecord {
   id: number;
   repo: string;
   scope_json: string;
+  request_key: string;
   status: 'running' | 'done' | 'failed';
   started_at: string;
   finished_at: string | null;
@@ -151,6 +152,18 @@ export class MatrixStore {
     })();
   }
 
+  /** La última matriz terminada del repositorio y alcance, con su detalle; `null` si no hay. */
+  latestDone(repoName: string, scope: MatrixScope): TraceMatrix | null {
+    const found = this.#db
+      .prepare(
+        `SELECT id FROM tracematrix_matrices
+         WHERE repo = ? AND scope_json = ? AND status = 'done' AND findings_json IS NOT NULL
+         ORDER BY id DESC LIMIT 1`,
+      )
+      .get(repoName.toLowerCase(), JSON.stringify(scope)) as { id: number } | undefined;
+    return found ? this.get(found.id) : null;
+  }
+
   /** La matriz con su estado; `null` si no existe o ya no conserva el detalle. */
   get(matrixId: number): TraceMatrix | null {
     const record = this.#db
@@ -183,12 +196,27 @@ export class MatrixStore {
       scanId: record.scan_id!,
       scannedAt: record.scanned_at!,
       issuesReadAt: record.issues_read_at!,
+      previousPercent: this.#previousPercent(record),
       stale: record.stale === 1,
       coverage: JSON.parse(record.coverage_json!) as TraceCoverage,
       rows: rows.map((row) => JSON.parse(row.row_json) as TraceRow),
       findings: JSON.parse(record.findings_json) as TraceFinding[],
       warnings: JSON.parse(record.warnings_json!) as string[],
     };
+  }
+
+  /** La cobertura de la matriz terminada anterior del mismo repositorio, alcance y configuración. */
+  #previousPercent(record: MatrixRecord): number | null {
+    const previous = this.#db
+      .prepare(
+        `SELECT coverage_json FROM tracematrix_matrices
+         WHERE repo = ? AND scope_json = ? AND request_key = ? AND status = 'done' AND id < ?
+         ORDER BY id DESC LIMIT 1`,
+      )
+      .get(record.repo, record.scope_json, record.request_key, record.id) as
+      { coverage_json: string } | undefined;
+    if (!previous) return null;
+    return (JSON.parse(previous.coverage_json) as TraceCoverage).percent;
   }
 
   /** Del repositorio de `matrixId`, solo las últimas `KEPT_MATRICES` conservan el detalle. */

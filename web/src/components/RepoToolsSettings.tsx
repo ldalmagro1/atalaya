@@ -4,7 +4,7 @@ import type { RepoDetailView, ResolvedToolConfig, SettingsError } from '@atalaya
 import { ApiRequestError, api } from '../api/client';
 import { describeApiError } from '../api/errorMessages';
 import { usePlatform } from '../hooks/usePlatform';
-import { webTools } from '../tools/registry';
+import { isHidden, webTools } from '../tools/registry';
 import { Button } from './Button';
 import { ErrorBox } from './ErrorBox';
 import { Notice } from './Notice';
@@ -25,7 +25,9 @@ export function RepoToolsSettings({ repo, onSaved, onRetry }: { repo: RepoDetail
   const resolved = repo.toolsResolved;
   const manifests = new Map((tools.data?.tools ?? []).map((tool) => [tool.id, tool]));
   // `GET /api/tools` omite las que no responden: esas solo vienen en el detalle del repo.
-  const ids = [...new Set([...manifests.keys(), ...Object.keys(resolved ?? {})])];
+  const ids = [...new Set([...manifests.keys(), ...Object.keys(resolved ?? {})])].filter(
+    (id) => !isHidden(id),
+  );
 
   return (
     <SettingsSection title="Herramientas">

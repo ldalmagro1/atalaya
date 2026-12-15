@@ -327,6 +327,35 @@ describe('POST /matrices', () => {
     expect(searches.every((search) => search.refresh)).toBe(true);
   });
 
+  it('informa la cobertura de la matriz anterior del mismo pedido', async () => {
+    const { build, get } = setup();
+    const first = await build();
+    expect(first).toMatchObject({ status: 'done', previousPercent: null });
+    const second = await build();
+    expect(second).toMatchObject({ previousPercent: first.coverage.percent });
+    // Un alcance distinto no es la anterior.
+    const other = await build({ scope: { sprintId: '5' } });
+    expect(other.previousPercent).toBeNull();
+    expect((await get(second.matrixId as number)).body).toMatchObject({
+      previousPercent: first.coverage.percent,
+    });
+  });
+
+  it('GET /matrices/latest devuelve la última terminada, o null si nunca se escaneó', async () => {
+    const { build, send } = setup();
+    expect(await send('GET', '/matrices/latest?repo=acme/api')).toEqual({
+      status: 200,
+      body: null,
+    });
+    await build();
+    const second = await build();
+    const latest = await send('GET', '/matrices/latest?repo=Acme/API');
+    expect(latest.body).toMatchObject({ status: 'done', matrixId: second.matrixId });
+    // Otro repositorio no la ve, y un nombre inválido se rechaza.
+    expect((await send('GET', '/matrices/latest?repo=acme/otro')).body).toBeNull();
+    expect((await send('GET', '/matrices/latest?repo=sin-barra')).status).toBe(400);
+  });
+
   it('escanea de nuevo si cambió la configuración del escaneo', async () => {
     const first = setup();
     await first.build();

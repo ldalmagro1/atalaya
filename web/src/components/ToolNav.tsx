@@ -1,6 +1,7 @@
 import { Link, useSearchParams } from 'react-router-dom';
 import type { HealthResponse, RepoDetailView, ToolsResponse } from '@atalaya/contracts';
 import { usePlatform } from '../hooks/usePlatform';
+import { isHidden } from '../tools/registry';
 
 interface ToolItem {
   id: string;
@@ -21,12 +22,14 @@ function listTools(
   const names = new Map((tools?.tools ?? []).map((tool) => [tool.id, tool.name]));
   const states = new Map((health?.tools ?? []).map((tool) => [tool.id, tool.ok]));
   const ids = new Set([...names.keys(), ...states.keys()]);
-  return [...ids].map((id) => {
-    const config = repo.toolsResolved?.[id];
-    const down = states.get(id) === false || config?.unavailable === true;
-    const blocked = down ? 'sin respuesta' : config?.enabled ? null : 'no habilitada';
-    return { id, name: names.get(id) ?? id, blocked };
-  });
+  return [...ids]
+    .filter((id) => !isHidden(id))
+    .map((id) => {
+      const config = repo.toolsResolved?.[id];
+      const down = states.get(id) === false || config?.unavailable === true;
+      const blocked = down ? 'sin respuesta' : config?.enabled ? null : 'no habilitada';
+      return { id, name: names.get(id) ?? id, blocked };
+    });
 }
 
 const itemClass = 'inline-flex items-center rounded-xl px-3 py-2 text-base';
